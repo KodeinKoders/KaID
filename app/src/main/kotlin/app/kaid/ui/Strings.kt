@@ -1,0 +1,973 @@
+package app.kaid.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import app.kaid.core.Language
+import app.kaid.core.Operation
+
+/**
+ * The texts of KaID's interface, in each of its languages ([French], [English]): one property or function per text, grouped by screen. A text that
+ * says a number is a function, which knows the language's plural.
+ */
+internal interface Strings {
+    val language: Language
+
+    // The title bar and the project's menu.
+    val toggleTheme: String
+    val settings: String
+    val projectMenu: String
+    val newProject: String
+    val openProject: String
+    val renameProject: String
+    val recentProjects: String
+    val projectsInFolder: String
+    val revealProject: String
+    val closeWindow: String
+    val untitledProject: String
+    val projectName: String
+    val create: String
+    val rename: String
+    val cancel: String
+    val close: String
+    val ok: String
+    fun projectExists(name: String): String
+
+    // The tree.
+    val tree: String
+    val newDiscussion: String
+    fun expandCollapse(name: String): String
+    fun prompts(count: Int): String
+    fun images(count: Int): String
+    fun discussions(count: Int): String
+    fun strips(count: Int): String
+    fun fromImage(number: Int): String
+    val noDiscussion: String
+    val noDiscussionHint: String
+    fun operation(operation: Operation): String
+
+    // The viewer.
+    val actionsOnImage: String
+    val actionsFromRootImage: String
+    val variation: String
+    val maskEdit: String
+    val layers: String
+    val segment: String
+    val upscale: String
+    fun requires(tool: String, model: String): String
+    fun imageOf(number: Int, count: Int): String
+    fun version(letter: Char): String
+    val showSegmentation: String
+    val generating: String
+    val strip: String
+    val discussion: String
+    fun branches(count: Int): String
+    val noBranch: String
+    fun nextImage(number: Int): String
+    val cutPoint: String
+    fun versionsOf(number: Int): String
+    val continuation: String
+    fun retainedHint(letter: Char): String
+    val waitingVersionsHint: String
+    val enlarge: String
+    val imagesOfStrip: String
+    val generatedFromScratch: String
+    val noImage: String
+    val deleteVersion: String
+    val deleteImageAndAfter: String
+    val deleteRootImage: String
+    val exportImage: String
+    val copyPrompt: String
+    val retainThisVersion: String
+
+    // The composer.
+    val rootModeReprompt: String
+    val rootModeChild: String
+    val generationType: String
+    val parallelImages: String
+    val parallelVersions: String
+    val newPromptFromScratch: String
+    fun independentCalls(count: Int): String
+    val singleCallNoContext: String
+    fun generateImages(count: Int): String
+    val generate: String
+    val newBranchFrom: String
+    val newChildContext: String
+    fun createChild(versions: Int): String
+    val newImageAfter: String
+    fun newImageAfterVersion(letter: Char): String
+    fun newBranchFromVersion(letter: Char): String
+    val createBranch: String
+    val cutAndGenerate: String
+    val createSiblingBranch: String
+    fun withVersions(label: String, versions: Int): String
+    fun contextExchanges(count: Int): String
+    fun cutNote(next: Int, last: Int, title: String): String
+    fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?): String
+    val promptPlaceholderRoot: String
+    val promptPlaceholderChild: String
+    val promptPlaceholderStrip: String
+    val prompt: String
+
+    // The right panel.
+    val nodePanel: String
+    val tabParams: String
+    val tabThoughts: String
+    val tabInfo: String
+    val model: String
+    val format: String
+    val resolution: String
+    val thinkingLevel: String
+    val showThoughts: String
+    val showThoughtsSub: String
+    val thoughtsOnlyHigh: String
+    val transparentBackground: String
+    val transparentSub: String
+    fun modelRequired(model: String): String
+    val references: String
+    fun referencesCount(count: Int, max: Int): String
+    val dropReferences: String
+    val browse: String
+    val removeReference: String
+    val thoughtsEnabled: String
+    val thoughtsDisabled: String
+    val thoughtsHidden: String
+    val noThoughts: String
+    val interimImage: String
+    val type: String
+    val context: String
+    fun contextValue(count: Int): String
+    val contextRoot: String
+    val size: String
+    val created: String
+    fun modelHint(id: String): String
+    fun modelCapabilities(id: String): String
+
+    // The node's menu.
+    val createVariation: String
+    val editWithMask: String
+    val decomposeLayers: String
+    val segmentObjects: String
+    val duplicateBranch: String
+    val renameNode: String
+    val deleteNode: String
+    val deleteDiscussion: String
+    val copyName: String
+    fun confirmDelete(name: String): String
+    val delete: String
+    fun copyOf(name: String): String
+
+    // The generation.
+    fun thinkingAndDrawing(model: String): String
+    val liveThoughts: String
+    fun seconds(count: Long): String
+
+    // The errors.
+    val errorInvalidKey: String
+    val errorInvalidKeyText: String
+    val openSettings: String
+    val errorRateLimit: String
+    val errorRateLimitText: String
+    fun retryIn(seconds: Long): String
+    val errorNoImage: String
+    fun errorNoImageText(reason: String?): String
+    val editPrompt: String
+    val errorOffline: String
+    val errorOfflineText: String
+    val retry: String
+    val errorCredit: String
+    val errorCreditText: String
+    val errorOther: String
+    fun failedCalls(failed: Int, count: Int): String
+    val dismiss: String
+
+    // The new discussion's window.
+    val newDiscussionTitle: String
+    val newDiscussionPlaceholder: String
+    val callPreview: String
+    fun parallelCallsPreview(count: Int): String
+    val parallelSub: String
+
+    // The mask editor.
+    val maskEditorTitle: String
+    fun maskEditorSubtitle(node: String, model: String): String
+    val brush: String
+    val eraser: String
+    val rectangle: String
+    val ellipse: String
+    val lasso: String
+    val objectClick: String
+    val add: String
+    val subtract: String
+    val invertSelection: String
+    val clearAll: String
+    val undo: String
+    val redo: String
+    val viewImageAndMask: String
+    val viewBinaryMask: String
+    val brushSize: String
+    val hardness: String
+    val selections: String
+    fun selectionName(number: Int): String
+    val newSelection: String
+    val showHide: String
+    val binaryMaskSent: String
+    val binaryMaskExplained: String
+    fun baseImageOk(width: Int, height: Int): String
+    fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int): String
+    fun baseImageTooSmall(width: Int, height: Int): String
+    val whatToChange: String
+    val apply: String
+    fun applyVersions(versions: Int): String
+    val maskEmpty: String
+    val maskNotNative: String
+    fun zoom(percent: Int): String
+    val panHint: String
+    val clickAnObject: String
+    val findingObject: String
+    fun objectFound(name: String): String
+
+    // The results' panels.
+    val segmentationTitle: String
+    val segmentationText: String
+    val segmentationHint: String
+    val markObject: String
+    val useAsMask: String
+    fun createNodes(count: Int): String
+    val addToStrip: String
+    val layersTitle: String
+    val layersText: String
+    val layerBackground: String
+    val layerRgba: String
+    val exportLayeredSvg: String
+    val upscaleTitle: String
+    val upscaleText: String
+    val before: String
+    val after: String
+    val compare: String
+    val targetSize: String
+    fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int): String
+    val upscale8kNeeds2k: String
+    fun runUpscale(target: String): String
+    val running: String
+    val instructions: String
+    val instructionsPlaceholder: String
+    val run: String
+    fun objectNumber(number: Int): String
+    fun layerNumber(number: Int): String
+    val selectAll: String
+
+    // The settings.
+    val settingsTitle: String
+    val apiKey: String
+    val apiKeyText: String
+    val geminiApiKey: String
+    val newApiKey: String
+    val edit: String
+    val save: String
+    val testKey: String
+    val deleteKey: String
+    val manageKeys: String
+    val keyValid: String
+    fun keyValidModels(count: Int): String
+    val keyRefused: String
+    val keyTesting: String
+    val keyNone: String
+    val keyOffline: String
+    val models: String
+    val modelsText: String
+    val thoughtsAndContext: String
+    val showThoughtsDefault: String
+    val showThoughtsDefaultSub: String
+    val keepThoughts: String
+    val keepThoughtsSub: String
+    val childContext: String
+    val childContextText: String
+    val appearance: String
+    val themeLight: String
+    val themeDark: String
+    val themeSystem: String
+    val languageLabel: String
+    val languageSystem: String
+    val storage: String
+    val storageText: String
+    val projectsFolder: String
+    val change: String
+    val open: String
+
+    // The welcome window.
+    val welcomeTitle: String
+    val welcomeSubtitle: String
+    val welcomeText: String
+    val pasteKeyHint: String
+    val keyPlaceholder: String
+    val showKey: String
+    val hideKey: String
+    val modelsWithKey: String
+    val keyStaysHere: String
+    val getKey: String
+    val start: String
+
+    // The About window.
+    val about: String
+    fun versionText(version: String, commit: String): String
+}
+
+/** The language's plural: one, or more. */
+private fun plural(count: Int, one: String, many: String, french: Boolean): String =
+    "$count " + if (french && count < 2 || !french && count == 1) one else many
+
+internal object French : Strings {
+    override val language = Language.French
+
+    override val toggleTheme = "Basculer le thème clair ou sombre"
+    override val settings = "Réglages"
+    override val projectMenu = "Projets"
+    override val newProject = "Nouveau projet…"
+    override val openProject = "Ouvrir un projet…"
+    override val renameProject = "Renommer le projet…"
+    override val recentProjects = "Récents"
+    override val projectsInFolder = "Dans le dossier des projets"
+    override val revealProject = "Afficher dans le Finder"
+    override val closeWindow = "Fermer la fenêtre"
+    override val untitledProject = "Sans titre"
+    override val projectName = "Nom du projet"
+    override val create = "Créer"
+    override val rename = "Renommer"
+    override val cancel = "Annuler"
+    override val close = "Fermer"
+    override val ok = "OK"
+    override fun projectExists(name: String) = "Un dossier « $name » existe déjà."
+
+    override val tree = "Arborescence des bandes"
+    override val newDiscussion = "Nouvelle discussion"
+    override fun expandCollapse(name: String) = "Déplier ou replier $name"
+    override fun prompts(count: Int) = plural(count, "prompt", "prompts", true)
+    override fun images(count: Int) = plural(count, "image", "images", true)
+    override fun discussions(count: Int) = plural(count, "discussion", "discussions", true)
+    override fun strips(count: Int) = plural(count, "bande", "bandes", true)
+    override fun fromImage(number: Int) = "↳ image $number"
+    override val noDiscussion = "Aucune discussion"
+    override val noDiscussionHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous."
+    override fun operation(operation: Operation) = when (operation) {
+        Operation.Generation -> "Génération"
+        Operation.Variation -> "Variation"
+        Operation.MaskEdit -> "Édition par masque"
+        Operation.Layers -> "Couches"
+        Operation.Segmentation -> "Segmentation"
+        Operation.Upscaling -> "Upscaling"
+        Operation.Import -> "Import"
+    }
+
+    override val actionsOnImage = "Actions sur cette image"
+    override val actionsFromRootImage = "Depuis cette image (nœud enfant) :"
+    override val variation = "Variation"
+    override val maskEdit = "Éditer avec un masque"
+    override val layers = "Couches"
+    override val segment = "Segmenter"
+    override val upscale = "Upscaler"
+    override fun requires(tool: String, model: String) = "$tool : indisponible avec $model (Nano Banana 3 requis)"
+    override fun imageOf(number: Int, count: Int) = "Image $number sur $count"
+    override fun version(letter: Char) = "version $letter"
+    override val showSegmentation = "Afficher la segmentation"
+    override val generating = "Génération en cours…"
+    override val strip = "Bande"
+    override val discussion = "Discussion"
+    override fun branches(count: Int) = plural(count, "branche", "branches", true)
+    override val noBranch = "Aucune branche"
+    override fun nextImage(number: Int) = "+ image $number"
+    override val cutPoint = "Point de coupe"
+    override fun versionsOf(number: Int) = "Versions de l'image $number"
+    override val continuation = "suite"
+    override fun retainedHint(letter: Char) =
+        "La version $letter est celle de la suite : c'est elle qui s'affiche dans la bande. Partir d'une autre version crée un nœud frère."
+    override val waitingVersionsHint = "Les versions attendent. Celle que tu prolonges devient l'image de la bande, les autres restent consultables ici."
+    override val enlarge = "Agrandir"
+    override val imagesOfStrip = "Images de la bande"
+    override val generatedFromScratch = "générées de zéro"
+    override val noImage = "Aucune image"
+    override val deleteVersion = "Supprimer cette version"
+    override val deleteImageAndAfter = "Supprimer cette image et la suite"
+    override val deleteRootImage = "Supprimer cette image et ses branches"
+    override val exportImage = "Exporter l'image…"
+    override val copyPrompt = "Copier le prompt"
+    override val retainThisVersion = "Afficher cette version dans la bande"
+
+    override val rootModeReprompt = "Reprompter (de zéro)"
+    override val rootModeChild = "Partir de cette image"
+    override val generationType = "Type de génération"
+    override val parallelImages = "Images en parallèle"
+    override val parallelVersions = "Versions en parallèle"
+    override val newPromptFromScratch = "Nouveau prompt, à partir de zéro"
+    override fun independentCalls(count: Int) = "$count appels indépendants, lancés en parallèle, même prompt et mêmes paramètres"
+    override val singleCallNoContext = "Un seul appel, sans contexte : seul le prompt compte"
+    override fun generateImages(count: Int) = if (count > 1) "Générer $count images" else "Générer"
+    override val generate = "Générer"
+    override val newBranchFrom = "Nouvelle branche depuis"
+    override val newChildContext = "Crée un nœud enfant, la discussion ne change pas"
+    override fun createChild(versions: Int) = withVersions("Créer un nœud enfant", versions)
+    override val newImageAfter = "Nouvelle image à la suite de"
+    override fun newImageAfterVersion(letter: Char) = "Nouvelle image à la suite de la version $letter de"
+    override fun newBranchFromVersion(letter: Char) = "Nouvelle branche depuis la version $letter de"
+    override val createBranch = "Créer une branche"
+    override val cutAndGenerate = "Couper et générer"
+    override val createSiblingBranch = "Créer une branche sœur"
+    override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
+    override fun contextExchanges(count: Int) = "Contexte : historique de la branche, ${plural(count, "échange", "échanges", true)}"
+    override fun cutNote(next: Int, last: Int, title: String) =
+        "Cette image n'est pas la dernière de la bande. La bande sera coupée : " +
+            (if (last > next) "les images $next à $last deviennent" else "l'image $next devient") +
+            " un nœud « $title », frère de ta nouvelle branche."
+    override fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?) =
+        "Cette version n'est pas celle de la suite de la bande. Générer coupe la bande avant l'image $number : les versions $retained et $chosen " +
+            "deviennent la première image de deux nœuds frères, sous " + (under?.let { "l'image $it" } ?: "le nœud parent") + "."
+    override val promptPlaceholderRoot = "Écris un prompt. Les images partent de zéro, sans nœud enfant…"
+    override val promptPlaceholderChild = "Décris la variation ou la modification à générer à partir de cette image…"
+    override val promptPlaceholderStrip = "Décris la modification ou la variation à générer à partir de cette image…"
+    override val prompt = "Prompt"
+
+    override val nodePanel = "Panneau du nœud"
+    override val tabParams = "Paramètres"
+    override val tabThoughts = "Pensées"
+    override val tabInfo = "Infos"
+    override val model = "Modèle"
+    override val format = "Format"
+    override val resolution = "Résolution (image_size)"
+    override val thinkingLevel = "Niveau de réflexion (thinking_level)"
+    override val showThoughts = "Afficher les pensées"
+    override val showThoughtsSub = "include_thoughts : résumés de réflexion"
+    override val thoughtsOnlyHigh = "Le modèle n'en donne qu'au niveau high"
+    override val transparentBackground = "Fond transparent"
+    override val transparentSub = "background : transparent (PNG RGBA)"
+    override fun modelRequired(model: String) = "$model requis"
+    override val references = "Images de référence"
+    override fun referencesCount(count: Int, max: Int) = "$count sur $max maximum"
+    override val dropReferences = "Glisser des images ici, ou parcourir"
+    override val browse = "Parcourir…"
+    override val removeReference = "Retirer cette image"
+    override val thoughtsEnabled = "activé pour ce nœud"
+    override val thoughtsDisabled = "désactivé"
+    override val thoughtsHidden = "Les pensées sont masquées. Active « Afficher les pensées » dans l'onglet Paramètres avant de lancer une génération."
+    override val noThoughts = "Le modèle n'a pas donné de pensées pour cette image. Il n'en donne qu'au niveau de réflexion high."
+    override val interimImage = "Image intermédiaire"
+    override val type = "Type"
+    override val context = "Contexte"
+    override fun contextValue(count: Int) = "Historique de la branche, ${plural(count, "échange", "échanges", true)}"
+    override val contextRoot = "Le prompt seul"
+    override val size = "Taille"
+    override val created = "Créée"
+    override fun modelHint(id: String) = when (id) {
+        "gemini-nano-banana-3" -> "couches, objets, 8K"
+        "gemini-nano-banana-2.1" -> "rapide, jusqu'en 4K"
+        else -> "le plus rapide"
+    }
+    override fun modelCapabilities(id: String) = when (id) {
+        "gemini-nano-banana-3" -> "Génération, édition, couches, segmentation, upscaling jusqu'à 8K"
+        "gemini-nano-banana-2.1" -> "Génération et édition conversationnelle, jusqu'à 4K"
+        else -> "Génération et édition rapides, 1K"
+    }
+
+    override val createVariation = "Créer une variation"
+    override val editWithMask = "Éditer avec un masque…"
+    override val decomposeLayers = "Décomposer en couches"
+    override val segmentObjects = "Segmenter les objets"
+    override val duplicateBranch = "Dupliquer la branche"
+    override val renameNode = "Renommer"
+    override val deleteNode = "Supprimer le nœud et ses enfants"
+    override val deleteDiscussion = "Supprimer la discussion"
+    override val copyName = "Nom du nœud"
+    override fun confirmDelete(name: String) = "Supprimer « $name » et tout ce qui en part ? Ses images seront effacées du projet."
+    override val delete = "Supprimer"
+    override fun copyOf(name: String) = "$name (copie)"
+
+    override fun thinkingAndDrawing(model: String) = "$model réfléchit et dessine…"
+    override val liveThoughts = "Pensées, en direct"
+    override fun seconds(count: Long) = "$count s"
+
+    override val errorInvalidKey = "Clé d'API refusée"
+    override val errorInvalidKeyText = "Google a rejeté la clé enregistrée. Elle a peut-être été révoquée ou appartient à un projet désactivé."
+    override val openSettings = "Ouvrir les réglages"
+    override val errorRateLimit = "Limite de requêtes atteinte"
+    override val errorRateLimitText = "Trop de générations en peu de temps. KaID peut relancer l'appel automatiquement."
+    override fun retryIn(seconds: Long) = "Réessayer dans $seconds s"
+    override val errorNoImage = "Image non générée"
+    override fun errorNoImageText(reason: String?) =
+        "Le modèle n'a pas renvoyé d'image pour ce prompt" + (reason?.let { " ($it)" } ?: "") + "."
+    override val editPrompt = "Modifier le prompt"
+    override val errorOffline = "Hors ligne"
+    override val errorOfflineText = "Impossible de joindre l'API Gemini. Les nœuds existants restent consultables."
+    override val retry = "Réessayer"
+    override val errorCredit = "Crédit épuisé"
+    override val errorCreditText = "Le crédit prépayé du projet Google est épuisé. Recharge-le dans Google AI Studio avant de relancer."
+    override val errorOther = "Erreur de l'API"
+    override fun failedCalls(failed: Int, count: Int) = if (count > 1) "$failed appel(s) sur $count ont échoué." else ""
+    override val dismiss = "Fermer"
+
+    override val newDiscussionTitle = "Nouvelle discussion"
+    override val newDiscussionPlaceholder = "Un phare breton au crépuscule, mer calme, lumière dorée"
+    override val callPreview = "Aperçu de l'appel"
+    override fun parallelCallsPreview(count: Int) =
+        if (count > 1) "× $count appels indépendants, lancés en parallèle" else "1 appel"
+    override val parallelSub = "Appels indépendants, même prompt, calculés en parallèle"
+
+    override val maskEditorTitle = "Éditer avec un masque"
+    override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
+    override val brush = "Pinceau"
+    override val eraser = "Gomme"
+    override val rectangle = "Rectangle"
+    override val ellipse = "Ellipse"
+    override val lasso = "Lasso"
+    override val objectClick = "Objet (segmentation IA)"
+    override val add = "Ajouter"
+    override val subtract = "Soustraire"
+    override val invertSelection = "Inverser la sélection"
+    override val clearAll = "Tout effacer"
+    override val undo = "Annuler"
+    override val redo = "Rétablir"
+    override val viewImageAndMask = "Image et masque"
+    override val viewBinaryMask = "Masque binaire"
+    override val brushSize = "Taille"
+    override val hardness = "Dureté"
+    override val selections = "Sélections"
+    override fun selectionName(number: Int) = "Sélection $number"
+    override val newSelection = "Nouvelle sélection"
+    override val showHide = "Masquer ou afficher"
+    override val binaryMaskSent = "Masque binaire envoyé au modèle"
+    override val binaryMaskExplained = "PNG sans perte aux dimensions exactes de l'image. Blanc : zone modifiée. Noir : zone conservée."
+    override fun baseImageOk(width: Int, height: Int) = "Image de base, $width × $height : sous la limite de 2K des éditions par masque."
+    override fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int) =
+        "Image de base de $width × $height, au-delà de la limite de 2K des éditions par masque : elle sera envoyée en $toWidth × $toHeight."
+    override fun baseImageTooSmall(width: Int, height: Int) = "Image de base de $width × $height : l'API demande au moins 512 × 512."
+    override val whatToChange = "Que faut-il changer dans la zone ?"
+    override val apply = "Appliquer"
+    override fun applyVersions(versions: Int) = if (versions > 1) "Appliquer · $versions versions" else "Appliquer"
+    override val maskEmpty = "Sélectionne au moins une zone."
+    override val maskNotNative = "Ce modèle ne prend pas de masque : il le reçoit comme une seconde image, avec une consigne. Nano Banana 3 est plus fiable."
+    override fun zoom(percent: Int) = "Zoom $percent %"
+    override val panHint = "Espace + glisser pour déplacer"
+    override val clickAnObject = "Clique sur un objet pour le sélectionner"
+    override val findingObject = "Nano Banana 3 détoure l'objet…"
+    override fun objectFound(name: String) = "Objet sélectionné : $name"
+
+    override val segmentationTitle = "Segmentation d'objets"
+    override val segmentationText = "Chaque objet devient un détourage PNG RGBA sur fond transparent."
+    override val segmentationHint = "Scène chargée ? Entoure ou pointe l'objet avec une boîte ou une flèche rouge, le modèle utilisera ce repère."
+    override val markObject = "Marquer l'objet…"
+    override val useAsMask = "Utiliser comme masque"
+    override fun createNodes(count: Int) = if (count == 1) "Ajouter à la bande" else "Créer $count nœuds enfants"
+    override val addToStrip = "Ajouter à la bande"
+    override val layersTitle = "Décomposition en couches"
+    override val layersText = "Un fond et plusieurs couches RGBA, pleine taille, de 3 à 6 au total."
+    override val layerBackground = "Arrière-plan"
+    override val layerRgba = "RGBA, pleine taille"
+    override val exportLayeredSvg = "Exporter en SVG en couches…"
+    override val upscaleTitle = "Upscaling"
+    override val upscaleText = "Agrandit l'image sans prompt, jusqu'en 8K."
+    override val before = "Avant"
+    override val after = "Après"
+    override val compare = "Comparer"
+    override val targetSize = "Taille cible"
+    override fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int) = "Source $fromW × $fromH vers environ $toW × $toH."
+    override val upscale8kNeeds2k = "8K demande une image source d'au moins 2K."
+    override fun runUpscale(target: String) = "Upscaler en $target"
+    override val running = "En cours…"
+    override val instructions = "Précisions (facultatif)"
+    override val instructionsPlaceholder = "Par exemple : sépare le phare, le rocher et la mouette"
+    override val run = "Lancer"
+    override fun objectNumber(number: Int) = "Objet $number"
+    override fun layerNumber(number: Int) = "Couche $number"
+    override val selectAll = "Tout sélectionner"
+
+    override val settingsTitle = "Réglages"
+    override val apiKey = "Clé d'API"
+    override val apiKeyText = "KaID appelle l'API Gemini avec cette clé. Elle est stockée dans le trousseau du système."
+    override val geminiApiKey = "Clé d'API Gemini"
+    override val newApiKey = "Nouvelle clé d'API"
+    override val edit = "Modifier"
+    override val save = "Enregistrer"
+    override val testKey = "Tester la clé"
+    override val deleteKey = "Supprimer la clé"
+    override val manageKeys = "Gérer mes clés dans Google AI Studio"
+    override val keyValid = "Clé valide. Les modèles ci-dessous sont disponibles."
+    override fun keyValidModels(count: Int) =
+        "Clé valide, vérifiée à l'instant. " + when (count) {
+            0 -> "Aucun modèle de KaID accessible."
+            1 -> "Un modèle accessible."
+            2 -> "Deux modèles accessibles."
+            3 -> "Trois modèles accessibles."
+            else -> "$count modèles accessibles."
+        }
+    override val keyRefused = "La clé a été refusée par l'API. Vérifie qu'elle est complète et que le projet Google est actif."
+    override val keyTesting = "Test de la clé…"
+    override val keyNone = "Aucune clé enregistrée."
+    override val keyOffline = "Impossible de joindre l'API Gemini pour tester la clé."
+    override val models = "Modèles"
+    override val modelsText = "Choisis le modèle proposé par défaut pour une nouvelle discussion. Les actions non prises en charge sont grisées dans l'interface."
+    override val thoughtsAndContext = "Pensées et contexte"
+    override val showThoughtsDefault = "Afficher les pensées par défaut"
+    override val showThoughtsDefaultSub = "include_thoughts : résumés de réflexion du modèle, dans l'onglet Pensées"
+    override val keepThoughts = "Conserver les pensées dans le projet"
+    override val keepThoughtsSub = "Les pensées restent consultables après la génération"
+    override val childContext = "Contexte des nœuds enfants"
+    override val childContextText =
+        "Historique de la branche : chaque modification prolonge la conversation du nœud parent, pensées comprises. " +
+            "KaID envoie les échanges les plus proches, dans la limite de 14 images par appel."
+    override val appearance = "Apparence"
+    override val themeLight = "Clair"
+    override val themeDark = "Sombre"
+    override val themeSystem = "Système"
+    override val languageLabel = "Langue"
+    override val languageSystem = "Celle du système"
+    override val storage = "Stockage"
+    override val storageText = "Chaque projet est un dossier sur disque : un fichier project.json pour l'arbre et les images en PNG."
+    override val projectsFolder = "Dossier des projets"
+    override val change = "Changer…"
+    override val open = "Ouvrir"
+
+    override val welcomeTitle = "Bienvenue dans KaID"
+    override val welcomeSubtitle = "Kodein Agentic Image Development"
+    override val welcomeText = "Pour générer et modifier des images, KaID appelle les modèles Nano Banana de Google. Il lui faut une clé d'API Gemini."
+    override val pasteKeyHint = "Colle ta clé, puis teste-la avant de continuer."
+    override val keyPlaceholder = "Colle ta clé ici"
+    override val showKey = "Afficher la clé"
+    override val hideKey = "Masquer la clé"
+    override val modelsWithKey = "Modèles accessibles avec cette clé"
+    override val keyStaysHere = "La clé reste sur cet ordinateur, dans le trousseau du système. Tu pourras la modifier plus tard dans les réglages."
+    override val getKey = "Obtenir une clé dans Google AI Studio"
+    override val start = "Commencer"
+
+    override val about = "À propos de KaID"
+    override fun versionText(version: String, commit: String) = "Version $version ($commit)"
+}
+
+internal object English : Strings {
+    override val language = Language.English
+
+    override val toggleTheme = "Switch between light and dark theme"
+    override val settings = "Settings"
+    override val projectMenu = "Projects"
+    override val newProject = "New project…"
+    override val openProject = "Open a project…"
+    override val renameProject = "Rename the project…"
+    override val recentProjects = "Recent"
+    override val projectsInFolder = "In the projects folder"
+    override val revealProject = "Show in Finder"
+    override val closeWindow = "Close the window"
+    override val untitledProject = "Untitled"
+    override val projectName = "Project name"
+    override val create = "Create"
+    override val rename = "Rename"
+    override val cancel = "Cancel"
+    override val close = "Close"
+    override val ok = "OK"
+    override fun projectExists(name: String) = "A folder “$name” already exists."
+
+    override val tree = "Tree of strips"
+    override val newDiscussion = "New discussion"
+    override fun expandCollapse(name: String) = "Expand or collapse $name"
+    override fun prompts(count: Int) = plural(count, "prompt", "prompts", false)
+    override fun images(count: Int) = plural(count, "image", "images", false)
+    override fun discussions(count: Int) = plural(count, "discussion", "discussions", false)
+    override fun strips(count: Int) = plural(count, "strip", "strips", false)
+    override fun fromImage(number: Int) = "↳ image $number"
+    override val noDiscussion = "No discussion"
+    override val noDiscussionHint = "Start a discussion with the + button, or write a prompt below."
+    override fun operation(operation: Operation) = when (operation) {
+        Operation.Generation -> "Generation"
+        Operation.Variation -> "Variation"
+        Operation.MaskEdit -> "Mask edit"
+        Operation.Layers -> "Layers"
+        Operation.Segmentation -> "Segmentation"
+        Operation.Upscaling -> "Upscaling"
+        Operation.Import -> "Import"
+    }
+
+    override val actionsOnImage = "Actions on this image"
+    override val actionsFromRootImage = "From this image (child node):"
+    override val variation = "Variation"
+    override val maskEdit = "Edit with a mask"
+    override val layers = "Layers"
+    override val segment = "Segment"
+    override val upscale = "Upscale"
+    override fun requires(tool: String, model: String) = "$tool: not available with $model (Nano Banana 3 required)"
+    override fun imageOf(number: Int, count: Int) = "Image $number of $count"
+    override fun version(letter: Char) = "version $letter"
+    override val showSegmentation = "Show the segmentation"
+    override val generating = "Generating…"
+    override val strip = "Strip"
+    override val discussion = "Discussion"
+    override fun branches(count: Int) = plural(count, "branch", "branches", false)
+    override val noBranch = "No branch"
+    override fun nextImage(number: Int) = "+ image $number"
+    override val cutPoint = "Cut point"
+    override fun versionsOf(number: Int) = "Versions of image $number"
+    override val continuation = "next"
+    override fun retainedHint(letter: Char) =
+        "Version $letter is the one the strip goes on from: the strip shows it. Starting from another version makes a sibling node."
+    override val waitingVersionsHint = "The versions wait. The one you go on from becomes the strip's image, the others stay here."
+    override val enlarge = "Enlarge"
+    override val imagesOfStrip = "Images of the strip"
+    override val generatedFromScratch = "generated from scratch"
+    override val noImage = "No image"
+    override val deleteVersion = "Delete this version"
+    override val deleteImageAndAfter = "Delete this image and what follows"
+    override val deleteRootImage = "Delete this image and its branches"
+    override val exportImage = "Export the image…"
+    override val copyPrompt = "Copy the prompt"
+    override val retainThisVersion = "Show this version in the strip"
+
+    override val rootModeReprompt = "Reprompt (from scratch)"
+    override val rootModeChild = "Start from this image"
+    override val generationType = "Kind of generation"
+    override val parallelImages = "Images in parallel"
+    override val parallelVersions = "Versions in parallel"
+    override val newPromptFromScratch = "New prompt, from scratch"
+    override fun independentCalls(count: Int) = "$count independent calls, in parallel, same prompt and same parameters"
+    override val singleCallNoContext = "One call, without context: only the prompt counts"
+    override fun generateImages(count: Int) = if (count > 1) "Generate $count images" else "Generate"
+    override val generate = "Generate"
+    override val newBranchFrom = "New branch from"
+    override val newChildContext = "Makes a child node, the discussion does not change"
+    override fun createChild(versions: Int) = withVersions("Create a child node", versions)
+    override val newImageAfter = "New image after"
+    override fun newImageAfterVersion(letter: Char) = "New image after version $letter of"
+    override fun newBranchFromVersion(letter: Char) = "New branch from version $letter of"
+    override val createBranch = "Create a branch"
+    override val cutAndGenerate = "Cut and generate"
+    override val createSiblingBranch = "Create a sibling branch"
+    override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
+    override fun contextExchanges(count: Int) = "Context: the branch's history, ${plural(count, "exchange", "exchanges", false)}"
+    override fun cutNote(next: Int, last: Int, title: String) =
+        "This image is not the strip's last. The strip will be cut: " +
+            (if (last > next) "images $next to $last become" else "image $next becomes") +
+            " a node “$title”, sibling of your new branch."
+    override fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?) =
+        "This version is not the one the strip goes on from. Generating cuts the strip before image $number: versions $retained and $chosen " +
+            "become the first image of two sibling nodes, under " + (under?.let { "image $it" } ?: "the parent node") + "."
+    override val promptPlaceholderRoot = "Write a prompt. The images start from scratch, with no child node…"
+    override val promptPlaceholderChild = "Describe the variation or the change to make from this image…"
+    override val promptPlaceholderStrip = "Describe the change or the variation to make from this image…"
+    override val prompt = "Prompt"
+
+    override val nodePanel = "Node panel"
+    override val tabParams = "Parameters"
+    override val tabThoughts = "Thoughts"
+    override val tabInfo = "Info"
+    override val model = "Model"
+    override val format = "Format"
+    override val resolution = "Resolution (image_size)"
+    override val thinkingLevel = "Thinking level (thinking_level)"
+    override val showThoughts = "Show the thoughts"
+    override val showThoughtsSub = "include_thoughts: reasoning summaries"
+    override val thoughtsOnlyHigh = "The model only gives them at the high level"
+    override val transparentBackground = "Transparent background"
+    override val transparentSub = "background: transparent (PNG RGBA)"
+    override fun modelRequired(model: String) = "$model required"
+    override val references = "Reference images"
+    override fun referencesCount(count: Int, max: Int) = "$count of $max at most"
+    override val dropReferences = "Drop images here, or browse"
+    override val browse = "Browse…"
+    override val removeReference = "Remove this image"
+    override val thoughtsEnabled = "on for this node"
+    override val thoughtsDisabled = "off"
+    override val thoughtsHidden = "The thoughts are hidden. Turn on “Show the thoughts” in the Parameters tab before a generation."
+    override val noThoughts = "The model gave no thoughts for this image. It only gives them at the high thinking level."
+    override val interimImage = "Interim image"
+    override val type = "Type"
+    override val context = "Context"
+    override fun contextValue(count: Int) = "The branch's history, ${plural(count, "exchange", "exchanges", false)}"
+    override val contextRoot = "The prompt alone"
+    override val size = "Size"
+    override val created = "Created"
+    override fun modelHint(id: String) = when (id) {
+        "gemini-nano-banana-3" -> "layers, objects, 8K"
+        "gemini-nano-banana-2.1" -> "fast, up to 4K"
+        else -> "the fastest"
+    }
+    override fun modelCapabilities(id: String) = when (id) {
+        "gemini-nano-banana-3" -> "Generation, editing, layers, segmentation, upscaling up to 8K"
+        "gemini-nano-banana-2.1" -> "Generation and conversational editing, up to 4K"
+        else -> "Fast generation and editing, 1K"
+    }
+
+    override val createVariation = "Create a variation"
+    override val editWithMask = "Edit with a mask…"
+    override val decomposeLayers = "Decompose in layers"
+    override val segmentObjects = "Segment the objects"
+    override val duplicateBranch = "Duplicate the branch"
+    override val renameNode = "Rename"
+    override val deleteNode = "Delete the node and its children"
+    override val deleteDiscussion = "Delete the discussion"
+    override val copyName = "Node name"
+    override fun confirmDelete(name: String) = "Delete “$name” and everything that starts from it? Its images will be removed from the project."
+    override val delete = "Delete"
+    override fun copyOf(name: String) = "$name (copy)"
+
+    override fun thinkingAndDrawing(model: String) = "$model is thinking and drawing…"
+    override val liveThoughts = "Thoughts, live"
+    override fun seconds(count: Long) = "$count s"
+
+    override val errorInvalidKey = "API key refused"
+    override val errorInvalidKeyText = "Google rejected the saved key. It may have been revoked, or belong to a disabled project."
+    override val openSettings = "Open the settings"
+    override val errorRateLimit = "Rate limit reached"
+    override val errorRateLimitText = "Too many generations in a short time. KaID can retry the call by itself."
+    override fun retryIn(seconds: Long) = "Retry in $seconds s"
+    override val errorNoImage = "No image generated"
+    override fun errorNoImageText(reason: String?) = "The model returned no image for this prompt" + (reason?.let { " ($it)" } ?: "") + "."
+    override val editPrompt = "Edit the prompt"
+    override val errorOffline = "Offline"
+    override val errorOfflineText = "The Gemini API cannot be reached. The existing nodes can still be viewed."
+    override val retry = "Retry"
+    override val errorCredit = "Credit used up"
+    override val errorCreditText = "The prepaid credit of the Google project is used up. Top it up in Google AI Studio before trying again."
+    override val errorOther = "API error"
+    override fun failedCalls(failed: Int, count: Int) = if (count > 1) "$failed of $count calls failed." else ""
+    override val dismiss = "Dismiss"
+
+    override val newDiscussionTitle = "New discussion"
+    override val newDiscussionPlaceholder = "A lighthouse in Brittany at dusk, calm sea, golden light"
+    override val callPreview = "Call preview"
+    override fun parallelCallsPreview(count: Int) = if (count > 1) "× $count independent calls, in parallel" else "1 call"
+    override val parallelSub = "Independent calls, same prompt, computed in parallel"
+
+    override val maskEditorTitle = "Edit with a mask"
+    override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"
+    override val brush = "Brush"
+    override val eraser = "Eraser"
+    override val rectangle = "Rectangle"
+    override val ellipse = "Ellipse"
+    override val lasso = "Lasso"
+    override val objectClick = "Object (AI segmentation)"
+    override val add = "Add"
+    override val subtract = "Subtract"
+    override val invertSelection = "Invert the selection"
+    override val clearAll = "Clear all"
+    override val undo = "Undo"
+    override val redo = "Redo"
+    override val viewImageAndMask = "Image and mask"
+    override val viewBinaryMask = "Binary mask"
+    override val brushSize = "Size"
+    override val hardness = "Hardness"
+    override val selections = "Selections"
+    override fun selectionName(number: Int) = "Selection $number"
+    override val newSelection = "New selection"
+    override val showHide = "Hide or show"
+    override val binaryMaskSent = "Binary mask sent to the model"
+    override val binaryMaskExplained = "A lossless PNG of the image's exact size. White: the zone to change. Black: the zone to keep."
+    override fun baseImageOk(width: Int, height: Int) = "Base image, $width × $height: within the 2K limit of mask edits."
+    override fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int) =
+        "Base image of $width × $height, over the 2K limit of mask edits: it will be sent at $toWidth × $toHeight."
+    override fun baseImageTooSmall(width: Int, height: Int) = "Base image of $width × $height: the API needs 512 × 512 at least."
+    override val whatToChange = "What should change in the zone?"
+    override val apply = "Apply"
+    override fun applyVersions(versions: Int) = if (versions > 1) "Apply · $versions versions" else "Apply"
+    override val maskEmpty = "Select at least one zone."
+    override val maskNotNative = "This model takes no mask: it gets it as a second image, with an instruction. Nano Banana 3 is more reliable."
+    override fun zoom(percent: Int) = "Zoom $percent %"
+    override val panHint = "Space + drag to move"
+    override val clickAnObject = "Click an object to select it"
+    override val findingObject = "Nano Banana 3 is cutting the object out…"
+    override fun objectFound(name: String) = "Object selected: $name"
+
+    override val segmentationTitle = "Object segmentation"
+    override val segmentationText = "Each object becomes a PNG RGBA cutout on a transparent background."
+    override val segmentationHint = "A busy scene? Circle or point at the object with a red box or arrow, the model will use it."
+    override val markObject = "Mark the object…"
+    override val useAsMask = "Use as a mask"
+    override fun createNodes(count: Int) = if (count == 1) "Add to the strip" else "Create $count child nodes"
+    override val addToStrip = "Add to the strip"
+    override val layersTitle = "Layer decomposition"
+    override val layersText = "A background and several full-size RGBA layers, 3 to 6 in all."
+    override val layerBackground = "Background"
+    override val layerRgba = "RGBA, full size"
+    override val exportLayeredSvg = "Export as a layered SVG…"
+    override val upscaleTitle = "Upscaling"
+    override val upscaleText = "Enlarges the image without a prompt, up to 8K."
+    override val before = "Before"
+    override val after = "After"
+    override val compare = "Compare"
+    override val targetSize = "Target size"
+    override fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int) = "Source $fromW × $fromH to about $toW × $toH."
+    override val upscale8kNeeds2k = "8K needs a source image of 2K at least."
+    override fun runUpscale(target: String) = "Upscale to $target"
+    override val running = "Running…"
+    override val instructions = "Details (optional)"
+    override val instructionsPlaceholder = "For instance: separate the lighthouse, the rock and the gull"
+    override val run = "Run"
+    override fun objectNumber(number: Int) = "Object $number"
+    override fun layerNumber(number: Int) = "Layer $number"
+    override val selectAll = "Select all"
+
+    override val settingsTitle = "Settings"
+    override val apiKey = "API key"
+    override val apiKeyText = "KaID calls the Gemini API with this key. It is kept in the system's keychain."
+    override val geminiApiKey = "Gemini API key"
+    override val newApiKey = "New API key"
+    override val edit = "Edit"
+    override val save = "Save"
+    override val testKey = "Test the key"
+    override val deleteKey = "Delete the key"
+    override val manageKeys = "Manage my keys in Google AI Studio"
+    override val keyValid = "Valid key. The models below are available."
+    override fun keyValidModels(count: Int) = "Valid key, checked just now. " + when (count) {
+        0 -> "No model of KaID's is available."
+        1 -> "One model available."
+        else -> "$count models available."
+    }
+    override val keyRefused = "The API refused the key. Check that it is complete and that the Google project is active."
+    override val keyTesting = "Testing the key…"
+    override val keyNone = "No key saved."
+    override val keyOffline = "The Gemini API cannot be reached to test the key."
+    override val models = "Models"
+    override val modelsText = "Choose the model that a new discussion starts with. The actions that a model does not offer are greyed out."
+    override val thoughtsAndContext = "Thoughts and context"
+    override val showThoughtsDefault = "Show the thoughts by default"
+    override val showThoughtsDefaultSub = "include_thoughts: the model's reasoning summaries, in the Thoughts tab"
+    override val keepThoughts = "Keep the thoughts in the project"
+    override val keepThoughtsSub = "The thoughts can still be read after the generation"
+    override val childContext = "Context of child nodes"
+    override val childContextText =
+        "The branch's history: each change goes on with the parent node's conversation, thoughts included. " +
+            "KaID sends the nearest exchanges, up to 14 images per call."
+    override val appearance = "Appearance"
+    override val themeLight = "Light"
+    override val themeDark = "Dark"
+    override val themeSystem = "System"
+    override val languageLabel = "Language"
+    override val languageSystem = "The system's"
+    override val storage = "Storage"
+    override val storageText = "Each project is a folder on disk: a project.json file for the tree, and the images as PNG."
+    override val projectsFolder = "Projects folder"
+    override val change = "Change…"
+    override val open = "Open"
+
+    override val welcomeTitle = "Welcome to KaID"
+    override val welcomeSubtitle = "Kodein Agentic Image Development"
+    override val welcomeText = "To make and edit images, KaID calls Google's Nano Banana models. It needs a Gemini API key."
+    override val pasteKeyHint = "Paste your key, then test it before going on."
+    override val keyPlaceholder = "Paste your key here"
+    override val showKey = "Show the key"
+    override val hideKey = "Hide the key"
+    override val modelsWithKey = "Models available with this key"
+    override val keyStaysHere = "The key stays on this computer, in the system's keychain. You can change it later in the settings."
+    override val getKey = "Get a key in Google AI Studio"
+    override val start = "Start"
+
+    override val about = "About KaID"
+    override fun versionText(version: String, commit: String) = "Version $version ($commit)"
+}
+
+/** The texts of [language]. */
+internal fun stringsOf(language: Language): Strings = when (language) {
+    Language.French -> French
+    Language.English -> English
+}
+
+internal val LocalStrings = staticCompositionLocalOf<Strings> { French }
+
+/** The texts of the language around. */
+internal val strings: Strings
+    @Composable get() = LocalStrings.current
+
+/** A version's letter: A, B, C, D. */
+internal fun letter(index: Int): Char = 'A' + index

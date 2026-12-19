@@ -1,0 +1,226 @@
+package app.kaid.project
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.kaid.core.Action
+import app.kaid.core.Frame
+import app.kaid.core.Image
+import app.kaid.core.ImageId
+import app.kaid.core.ImageModels
+import app.kaid.core.Node
+import app.kaid.core.NodeId
+import app.kaid.core.Params
+import app.kaid.core.Placement
+import app.kaid.core.Project
+import app.kaid.core.ProjectSession
+import app.kaid.core.StepId
+import app.kaid.core.Turn
+import app.kaid.core.continuation
+import app.kaid.core.position
+
+/** The tabs of the right panel. */
+internal enum class SideTab { Params, Thoughts, Info }
+
+/** What the composer of a root does: a new prompt from nothing, or a child from the selected image. */
+internal enum class RootMode { Reprompt, Child }
+
+/**
+ * What a project's window shows and edits, apart from the tree itself ([ProjectSession]): the node and the image that are selected, the composer's
+ * prompt and parameters, the panels that are open.
+ *
+ * The selection is by the stable ids of the model: a node, and in it a frame ([StepId]) and a version, or a root's image. A cut moves frames to
+ * other nodes: [resolve] finds them where they are.
+ */
+internal class ProjectUi(val session: ProjectSession) {
+    var node by mutableStateOf<NodeId?>(null)
+        private set
+
+    /** The frame of a strip that is shown; null for the last one. */
+    var frame by mutableStateOf<StepId?>(null)
+        private set
+
+    /** The version of [frame] that is shown; null for the retained one. */
+    var version by mutableStateOf<Int?>(null)
+        private set
+
+    /** The image of a root that is selected; null for none (the composer reprompts). */
+    var rootImage by mutableStateOf<ImageId?>(null)
+        private set
+
+    var rootMode by mutableStateOf(RootMode.Reprompt)
+    var prompt by mutableStateOf("")
+    var params by mutableStateOf(Params())
+
+    /** How many images a new prompt makes in parallel. */
+    var parallel by mutableIntStateOf(2)
+
+    /** How many versions a change makes in parallel. */
+    var versions by mutableIntStateOf(1)
+
+    var tab by mutableStateOf(SideTab.Params)
+
+    /** The nodes whose children the tree shows. */
+    var expanded by mutableStateOf(setOf<NodeId>())
+
+    /** The image shown alone, big (Agrandir). */
+    var zoomed by mutableStateOf<Image?>(null)
+
+    var showSegmentation by mutableStateOf(false)
+
+    /** The node whose name is edited in the tree (F2). */
+    var renaming by mutableStateOf<NodeId?>(null)
+
+    /** What waits for the user's confirmation (a deletion). */
+    var confirm by mutableStateOf<Confirmation?>(null)
+
+    var newDiscussionOpen by mutableStateOf(false)
+
+    /** The image that the mask editor edits, when it is open. */
+    var maskEditor by mutableStateOf<ImageRef?>(null)
+
+    /** The mask that the editor starts with: the objects of a segmentation ("Utiliser comme masque"), white where they are. */
+    var initialMask by mutableStateOf<java.awt.image.BufferedImage?>(null)
+
+    /** The panel of a tool (layers, segmentation, upscaling) that replaces the right panel's tabs, from an image. */
+    var toolPanel by mutableStateOf<ToolPanel?>(null)
+
+    /** A short message at the bottom of the window (copied, exported…). */
+    var toast by mutableStateOf<String?>(null)
+
+    /** The texts of the window's language, for what runs out of a composition (a file dialog's title). */
+    var strings: app.kaid.ui.Strings = app.kaid.ui.French
+
+    /** Incremented to give the focus to the composer's prompt. */
+    var focusPrompt by mutableIntStateOf(0)
+
+    /** Selects [node], its last frame (or no image of a root), and takes its parameters for the next call. */
+    fun select(node: NodeId?, project: Project = session.project.value) {
+        this.node = node
+        frame = null
+        version = null
+        rootImage = null
+        val n = node?.let { project[it] } ?: return
+        expanded = expanded + project.ancestors(n.id).map { it.id }
+        lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)) }
+        if (n.isRoot) rootMode = RootMode.Reprompt
+    }
+
+    private fun lastParams(node: Node): Params? = node.frames.lastOrNull()?.params ?: node.turns.lastOrNull()?.params
+
+    /** Shows the frame [step] of the selected strip, at its version [version] (null: the retained one). */
+    fun selectFrame(step: StepId, version: Int? = null) {
+        frame = step
+        this.version = version
+    }
+
+    /** Selects the image [image] of the root that is selected. */
+    fun selectRootImage(image: ImageId?) {
+        rootImage = image
+        if (image == null) rootMode = RootMode.Reprompt
+    }
+
+    /** Selects where an action that started went: the node, and its new frame. */
+    fun selectTarget(target: Placement.Target, project: Project = session.project.value) {
+        node = target.node
+        val n = project[target.node]
+        frame = if (n?.isRoot == true) null else target.frame
+        version = null
+        rootImage = null
+        if (n != null) expanded = expanded + project.ancestors(n.id).map { it.id }
+    }
+
+    /** Where the selection is in [project]: the node, its frame and version, or its root image. */
+    fun resolve(project: Project): Resolved? {
+        val n = node?.let { project[it] } ?: return null
+        if (n.isRoot) {
+            val image = rootImage?.let { id -> n.rootImages.firstOrNull { it.id == id } }
+            return Resolved(n, null, -1, -1, image)
+        }
+        if (n.frames.isEmpty()) return Resolved(n, null, -1, -1, null)
+        val index = frame?.let { step -> n.frames.indexOfFirst { it.id == step } }?.takeIf { it >= 0 } ?: n.frames.lastIndex
+        val f = n.frames[index]
+        val v = (version ?: f.retained).coerceIn(0, (f.versions.size - 1).coerceAtLeast(0))
+        return Resolved(n, f, index, v, f.versions.getOrNull(v))
+    }
+
+    /** The node selected when [project] no longer has the one that was (deleted, merged): its parent, or the first root. */
+    fun ensureSelection(project: Project) {
+        val n = node
+        if (n != null && project[n] != null) {
+            // A frame that moved to another node (a cut, a sibling branch) is followed there.
+            val step = frame
+            if (step != null && project.node(n).frames.none { it.id == step }) {
+                project.nodes.firstOrNull { node -> node.frames.any { it.id == step } }?.let { node = it.id }
+            }
+            return
+        }
+        node = project.roots.firstOrNull()?.id
+        frame = null
+        version = null
+        rootImage = null
+    }
+
+    /**
+     * Runs the composer: a new prompt of the selected root, or a change of the selected image, with the parameters of the panel. Returns false when
+     * there is nothing to run.
+     */
+    fun run(project: Project): Boolean {
+        val text = prompt.trim()
+        val selection = resolve(project) ?: return false
+        if (text.isEmpty()) return false
+        val target = if (selection.node.isRoot) {
+            val image = selection.image
+            if (rootMode == RootMode.Child && image != null) {
+                session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
+            } else {
+                session.start(Action.Generate(text, params), parallel, root = selection.node.id)
+            }
+        } else {
+            val image = selection.image ?: return false
+            session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
+        } ?: return false
+        prompt = ""
+        selectTarget(target)
+        return true
+    }
+
+    /** Starts a new discussion with [prompt], [count] images in parallel, and selects it. */
+    fun newDiscussion(prompt: String, params: Params, count: Int) {
+        val target = session.start(Action.Generate(prompt.trim(), params), count) ?: return
+        this.params = params
+        selectTarget(target)
+    }
+
+    /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went. */
+    fun start(action: Action, count: Int = 1, mask: String? = null) {
+        val target = session.start(action, count, mask = mask) ?: return
+        selectTarget(target)
+    }
+}
+
+/** The selection, found in the project. */
+internal data class Resolved(
+    val node: Node,
+    val frame: Frame?,
+    val frameIndex: Int,
+    val versionIndex: Int,
+    val image: Image?,
+) {
+    /** The turn of a root that has [image]. */
+    fun turnOf(image: Image): Turn? = node.turns.firstOrNull { turn -> turn.images.any { it.id == image.id } }
+}
+
+/** An image of a node, for the windows that work on it (the mask editor). */
+internal data class ImageRef(val node: NodeId, val image: ImageId)
+
+/** The panel of the tool [operation] on the image [ref]. */
+internal data class ToolPanel(val operation: app.kaid.core.Operation, val ref: ImageRef)
+
+/** A question before something that cannot be undone. */
+internal data class Confirmation(val title: String, val text: String, val action: String, val onConfirm: () -> Unit)
+
+/** What the composer's action does from [image] of [node] (see [continuation]). */
+internal fun Project.continuationOf(node: Node, image: Image?): app.kaid.core.Continuation =
+    continuation(node.id, image?.id?.takeIf { position(node.id, it) != null })

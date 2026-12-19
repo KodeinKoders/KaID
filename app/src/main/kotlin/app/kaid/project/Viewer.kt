@@ -1,0 +1,652 @@
+package app.kaid.project
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.kaid.core.Frame
+import app.kaid.core.Image
+import app.kaid.core.ImageModels
+import app.kaid.core.Node
+import app.kaid.core.Project
+import app.kaid.core.ProjectStore
+import app.kaid.core.RunningCall
+import app.kaid.core.Tool
+import app.kaid.core.Turn
+import app.kaid.core.canDeleteVersion
+import app.kaid.core.hasContinuation
+import app.kaid.ui.Icon
+import app.kaid.ui.Icons
+import app.kaid.ui.Kaid
+import app.kaid.ui.KaidButton
+import app.kaid.ui.KaidColors
+import app.kaid.ui.KaidMenu
+import app.kaid.ui.NumberBadge
+import app.kaid.ui.ProjectImage
+import app.kaid.ui.Spinner
+import app.kaid.ui.letter
+import app.kaid.ui.menu
+import app.kaid.ui.strings
+import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.Tooltip
+import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
+
+/** What the viewer's buttons and menus do with an image: they act on the window and its project. */
+internal interface ImageActions {
+    fun tool(tool: Tool, node: Node, image: Image)
+    fun deleteVersion(node: Node, frameIndex: Int, versionIndex: Int)
+    fun deleteFrom(node: Node, frameIndex: Int)
+    fun deleteRootImage(node: Node, image: Image)
+    fun retain(node: Node, frameIndex: Int, versionIndex: Int)
+    fun export(image: Image)
+    fun copyPrompt(prompt: String)
+}
+
+/** The aspect ratio of [image], width over height. */
+private fun ratioOf(image: Image?, fallback: String = "16:9"): Float {
+    if (image != null && image.width > 0 && image.height > 0) return image.width.toFloat() / image.height
+    val (w, h) = fallback.split(':').map { it.toFloatOrNull() ?: 1f }
+    return w / h
+}
+
+/**
+ * The centre of the window: the bar of the tools on the selected image, then a root's conversation, or a strip's image with its film and its
+ * versions; the composer is under it ([Composer]).
+ */
+@Composable
+internal fun Viewer(
+    project: Project,
+    selection: Resolved?,
+    ui: ProjectUi,
+    store: ProjectStore,
+    calls: List<RunningCall>,
+    actions: ImageActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Kaid.colors
+    Column(modifier.fillMaxHeight()) {
+        if (selection == null) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(colors.stage), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(strings.noDiscussion, color = colors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(strings.noDiscussionHint, color = colors.muted)
+                }
+            }
+            return@Column
+        }
+        ActionBar(project, selection, ui, actions)
+        if (selection.node.isRoot) {
+            RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
+        } else {
+            StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
+            FilmSection(project, selection, ui, store, actions)
+        }
+    }
+}
+
+/** The tools on the selected image, the design's buttons with icons, greyed when the node's model does not offer them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, actions: ImageActions) {
+    val colors = Kaid.colors
+    val s = strings
+    val node = selection.node
+    val image = selection.image ?: if (node.isRoot) null else selection.frame?.shown
+    val model = ImageModels.of(ui.params.model)
+    FlowRow(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(if (node.isRoot) s.actionsFromRootImage else s.actionsOnImage, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
+        val tools = listOf(
+            Triple(Tool.Variation, s.variation, Icons.Variation),
+            Triple(Tool.MaskEdit, s.maskEdit, Icons.Edit),
+            Triple(Tool.Layers, s.layers, Icons.Layers),
+            Triple(Tool.Segmentation, s.segment, Icons.Segment),
+            Triple(Tool.Upscaling, s.upscale, Icons.Upscale),
+        )
+        for ((tool, label, icon) in tools) {
+            val offered = model.offers(tool)
+            val button = @Composable {
+                KaidButton(label, onClick = { if (image != null) actions.tool(tool, node, image) }, icon = icon, enabled = image != null && offered, height = 30.dp)
+            }
+            // What the model does not offer is greyed, and says which model does.
+            if (offered) button() else Tooltip(tooltip = { Text(s.requires(label, model.label)) }) { button() }
+        }
+        Spacer(Modifier.weight(1f))
+        val shown = image ?: node.rootImages.lastOrNull()
+        val params = selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params
+        Text(
+            listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.of(params.model).label).joinToString(" · "),
+            color = colors.muted,
+            fontSize = 12.sp,
+        )
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+}
+
+/** The image of the selected frame and version, big, on the stage; the live generation when it is not there yet. */
+@Composable
+private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>, modifier: Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    val frame = selection.frame
+    Box(modifier.fillMaxWidth().background(colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+        val image = selection.image
+        if (frame == null) return@Box
+        if (image == null) {
+            GenerationPanel(calls.filter { it.step == frame.id }, ui, Modifier.widthIn(max = 780.dp).fillMaxWidth())
+            return@Box
+        }
+        val ratio = ratioOf(image)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
+            ProjectImage(
+                store.image(image.file),
+                Modifier.width(width).aspectRatio(ratio).border(1.dp, colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
+                maxSize = 2048,
+                description = frame.title,
+            ) {
+                val position = buildString {
+                    append(s.imageOf(selection.frameIndex + 1, selection.node.frames.size))
+                    if (frame.versions.size > 1) append(" · ").append(s.version(letter(selection.versionIndex)))
+                }
+                Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text(position, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The strip's film (its frames, their numbers, their versions, where it would be cut) and the versions of the selected frame, under the stage.
+ */
+@Composable
+private fun FilmSection(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+    val colors = Kaid.colors
+    val s = strings
+    val node = selection.node
+    val children = project.children(node.id)
+    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(s.strip, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.text)
+            Spacer(Modifier.width(8.dp))
+            Text("${node.displayName} · ${s.images(node.frames.size)}", color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(if (children.isEmpty()) s.noBranch else s.branches(children.size), color = colors.muted, fontSize = 12.sp)
+        }
+        Film(project, selection, ui, store, actions)
+        val frame = selection.frame
+        if (frame != null && (frame.versions.size > 1 || frame.count > 1)) {
+            Versions(project, selection, ui, store, actions)
+        }
+    }
+}
+
+@Composable
+private fun Film(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+    val s = strings
+    val node = selection.node
+    val children = project.children(node.id)
+    val cutAfter = selection.frameIndex.takeIf { it < node.frames.lastIndex && selection.versionIndex == selection.frame?.retained }
+    val cutBefore = selection.frameIndex.takeIf { selection.frame != null && selection.versionIndex != selection.frame.retained && project.hasContinuation(node, it) }
+    Column(Modifier.fillMaxWidth().background(KaidColors.Film, RoundedCornerShape(6.dp)).padding(top = 4.dp, bottom = 4.dp)) {
+        Perforations()
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            node.frames.forEachIndexed { index, frame ->
+                if (index == cutBefore) CutMarker()
+                FilmFrame(node, frame, index, selected = index == selection.frameIndex, store, ui, actions, project)
+                if (index == cutAfter) CutMarker()
+            }
+            if (children.isEmpty()) {
+                Box(
+                    Modifier.size(104.dp, 58.dp).dashedBorder(Color(0xFF4E5157), 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(s.nextImage(node.frames.size + 1), color = KaidColors.FilmMuted, fontSize = 11.sp)
+                }
+            } else {
+                Box(Modifier.height(58.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Text("↳ ${s.branches(children.size)}", color = KaidColors.FilmMuted, fontSize = 11.sp)
+                }
+            }
+        }
+        Perforations()
+    }
+}
+
+/** The holes along the film's edges: the design's dashes of 7 points every 15. */
+@Composable
+private fun Perforations() {
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        var x = 0f
+        val step = 15.dp.toPx()
+        val hole = 7.dp.toPx()
+        while (x < size.width) {
+            drawRect(KaidColors.FilmPerforation, Offset(x, 0f), androidx.compose.ui.geometry.Size(hole, size.height))
+            x += step
+        }
+    }
+}
+
+/** Where the strip would be cut: scissors over a dashed amber line. */
+@Composable
+private fun CutMarker() {
+    Tooltip(tooltip = { Text(strings.cutPoint) }) {
+        Column(Modifier.width(22.dp).height(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Scissors, Color(0xFFE5B64A), 14.dp)
+            Canvas(Modifier.weight(1f).width(2.dp).padding(top = 2.dp)) {
+                drawLine(
+                    Color(0xFFE5B64A), Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = size.width,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilmFrame(node: Node, frame: Frame, index: Int, selected: Boolean, store: ProjectStore, ui: ProjectUi, actions: ImageActions, project: Project) {
+    val s = strings
+    val shown = frame.shown
+    var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+    val pending = frame.count - frame.versions.size
+    Box {
+        Column(
+            Modifier
+                .width(104.dp)
+                .clickable { ui.selectFrame(frame.id) }
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    if (event.button == PointerButton.Secondary) {
+                        val p = event.changes.first().position
+                        menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                    }
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(104.dp, 58.dp)
+                    .background(Color(0xFF24262B), RoundedCornerShape(2.dp))
+                    .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(2.dp))
+                    .padding(2.dp),
+            ) {
+                if (shown != null) {
+                    ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
+                }
+                if (frame.versions.size > 1 || pending > 0) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(1.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
+                        Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+            }
+            Text(
+                frame.title,
+                color = if (selected) Color.White else KaidColors.FilmText,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        menuAt?.let { offset ->
+            KaidMenu(
+                menu {
+                    if (shown != null) {
+                        action(s.exportImage) { actions.export(shown) }
+                        action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
+                        divider()
+                    }
+                    action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
+                },
+                onDismiss = { menuAt = null },
+                offset = offset,
+            )
+        }
+    }
+}
+
+/** The versions of the selected frame, A to D, the one of the strip's continuation marked "suite", with what choosing another one does. */
+@Composable
+private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+    val colors = Kaid.colors
+    val s = strings
+    val node = selection.node
+    val frame = selection.frame ?: return
+    val continued = project.hasContinuation(node, selection.frameIndex)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(s.versionsOf(selection.frameIndex + 1), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (v in 0 until maxOf(frame.versions.size, frame.count)) {
+                val image = frame.versions.getOrNull(v)
+                val checked = v == selection.versionIndex && image != null
+                var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+                Box {
+                    Box(
+                        Modifier
+                            .size(72.dp, 42.dp)
+                            .background(colors.panel, RoundedCornerShape(4.dp))
+                            .border(2.dp, if (checked) KaidColors.Accent else colors.control, RoundedCornerShape(4.dp))
+                            .padding(2.dp)
+                            .clickable(enabled = image != null) { ui.selectFrame(frame.id, v) }
+                            .onPointerEvent(PointerEventType.Press) { event ->
+                                if (event.button == PointerButton.Secondary && image != null) {
+                                    val p = event.changes.first().position
+                                    menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                                }
+                            },
+                    ) {
+                        if (image != null) {
+                            ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 160, contentScale = ContentScale.Crop)
+                        } else {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp, strokeWidth = 2.4f) }
+                        }
+                        NumberBadge("${letter(v)}", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+                        if (continued && v == frame.retained && image != null) {
+                            Box(Modifier.align(Alignment.TopEnd).padding(1.dp).background(KaidColors.Accent, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp)) {
+                                Text(s.continuation, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                    if (image != null) {
+                        menuAt?.let { offset ->
+                            KaidMenu(
+                                menu {
+                                    if (!continued && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, selection.frameIndex, v) }
+                                    action(s.exportImage) { actions.export(image) }
+                                    divider()
+                                    action(s.deleteVersion, danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
+                                        actions.deleteVersion(node, selection.frameIndex, v)
+                                    }
+                                },
+                                onDismiss = { menuAt = null },
+                                offset = offset,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            if (continued) s.retainedHint(letter(frame.retained)) else s.waitingVersionsHint,
+            color = colors.muted,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * A root's conversation: each prompt in a bubble on the right, its images under it in a grid of twelve columns (one image takes half of it, two
+ * halves, three thirds, four quarters), with the number of the children that start from each, and a card for each image still drawn.
+ */
+@Composable
+private fun RootConversation(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>, modifier: Modifier) {
+    val colors = Kaid.colors
+    val scroll = rememberScrollState()
+    val node = selection.node
+    // The last prompt is the one to see: the conversation starts at its end, and goes there again when a prompt is added.
+    androidx.compose.runtime.LaunchedEffect(node.id, node.turns.size) { scroll.scrollTo(scroll.maxValue) }
+    VerticallyScrollableContainer(scrollState = scroll, modifier = modifier.fillMaxWidth().background(colors.stage)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 860.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                var number = 0
+                node.turns.forEachIndexed { index, turn ->
+                    PromptBubble(turn, Modifier.align(Alignment.End).padding(top = if (index == 0) 0.dp else 18.dp))
+                    val cells = turn.images.map { image -> number++; image to number } + List((turn.count - turn.images.size).coerceAtLeast(0)) { null }
+                    ImageGrid(cells, turn, project, selection, ui, store)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PromptBubble(turn: Turn, modifier: Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    Column(
+        modifier
+            .widthIn(max = 600.dp)
+            .background(colors.selection, RoundedCornerShape(12.dp, 12.dp, 2.dp, 12.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(turn.prompt, color = colors.text)
+        Spacer(Modifier.height(4.dp))
+        val meta = listOf(ImageModels.of(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
+            if (turn.count > 1) listOf(s.parallelCallsPreview(turn.count).removePrefix("× ")) else emptyList()
+        Text(meta.joinToString(" · "), color = colors.muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ImageGrid(cells: List<Pair<Image, Int>?>, turn: Turn, project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore) {
+    val colors = Kaid.colors
+    val s = strings
+    val perRow = if (cells.size <= 1) 2 else cells.size.coerceAtMost(4)
+    for (row in cells.chunked(perRow)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (cell in row) {
+                Box(Modifier.weight(1f)) {
+                    if (cell == null) {
+                        Column(
+                            Modifier.fillMaxWidth().aspectRatio(ratioOf(null, turn.params.aspectRatio)).border(1.dp, colors.line, RoundedCornerShape(6.dp)),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Spinner(20.dp)
+                            Spacer(Modifier.height(8.dp))
+                            Text(s.generating, color = colors.muted, fontSize = 12.sp)
+                        }
+                    } else {
+                        val (image, number) = cell
+                        RootImage(image, number, project, selection, ui, store)
+                    }
+                }
+            }
+            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun RootImage(image: Image, number: Int, project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore) {
+    val s = strings
+    val selected = selection.image?.id == image.id
+    val kids = project.childrenOf(selection.node.id, image.id)
+    var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+    Box {
+        ProjectImage(
+            store.image(image.file),
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(ratioOf(image))
+                .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(6.dp))
+                .padding(2.dp)
+                .clickable { ui.selectRootImage(if (selected) null else image.id) }
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    if (event.button == PointerButton.Secondary) {
+                        ui.selectRootImage(image.id)
+                        val p = event.changes.first().position
+                        menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                    }
+                },
+            maxSize = 1024,
+            contentScale = ContentScale.Crop,
+        ) {
+            NumberBadge("$number", Modifier.align(Alignment.BottomStart).padding(8.dp))
+            if (kids.isNotEmpty()) {
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(8.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("↪ ${kids.size}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (selected) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .height(24.dp)
+                        .background(KaidColors.Badge, RoundedCornerShape(12.dp))
+                        .clickable { ui.zoomed = image }
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(s.enlarge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+        menuAt?.let { offset ->
+            val actions = LocalImageActions.current
+            KaidMenu(
+                menu {
+                    action(s.exportImage) { actions?.export(image) }
+                    selection.turnOf(image)?.let { turn -> action(s.copyPrompt) { actions?.copyPrompt(turn.prompt) } }
+                    divider()
+                    action(s.deleteRootImage, danger = true) { actions?.deleteRootImage(selection.node, image) }
+                },
+                onDismiss = { menuAt = null },
+                offset = offset,
+            )
+        }
+    }
+}
+
+/** The actions of the viewer, for the menus deep in it. */
+internal val LocalImageActions = androidx.compose.runtime.staticCompositionLocalOf<ImageActions?> { null }
+
+/**
+ * What a call that runs shows while the image is not there: the model, the time it takes, a button that stops it, and the thoughts that come,
+ * the last one's text growing as it arrives (the design's "Génération en cours").
+ */
+@Composable
+internal fun GenerationPanel(calls: List<RunningCall>, ui: ProjectUi, modifier: Modifier = Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    val call = calls.firstOrNull()
+    val now by produceNow()
+    Column(
+        modifier.background(colors.panel, RoundedCornerShape(8.dp)).border(1.dp, colors.line, RoundedCornerShape(8.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Spinner(18.dp)
+            Spacer(Modifier.width(10.dp))
+            val model = call?.let { ImageModels.of(it.model).label } ?: ImageModels.of(ui.params.model).label
+            Text(s.thinkingAndDrawing(model), fontWeight = FontWeight.SemiBold, color = colors.text)
+            Spacer(Modifier.width(10.dp))
+            if (call != null) {
+                val waiting = call.waitingUntil
+                Text(
+                    if (waiting != null) s.retryIn(((waiting - now) / 1000).coerceAtLeast(0)) else s.seconds((now - call.startedAt) / 1000),
+                    color = colors.muted,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (calls.isNotEmpty()) KaidButton(s.cancel, onClick = { calls.forEach { ui.session.cancel(it.id) } })
+        }
+        val thoughts = calls.joinToString("\n\n") { it.thoughts }.trim()
+        if (thoughts.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).padding(12.dp)) {
+                Text(s.liveThoughts, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                ThoughtText(thoughts.takeLast(1200))
+            }
+        }
+    }
+}
+
+/** The time now, every second: what a chronometer shows. */
+@Composable
+internal fun produceNow() = androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+    while (true) {
+        value = System.currentTimeMillis()
+        kotlinx.coroutines.delay(1000)
+    }
+}
+
+/** A thought, with its bold title (`**Title**`) in bold, as the design writes them. */
+@Composable
+internal fun ThoughtText(text: String, modifier: Modifier = Modifier) {
+    val colors = Kaid.colors
+    val annotated = androidx.compose.ui.text.buildAnnotatedString {
+        val bold = Regex("""\*\*(.+?)\*\*""")
+        var last = 0
+        for (match in bold.findAll(text)) {
+            append(text.substring(last, match.range.first))
+            pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = colors.text))
+            append(match.groupValues[1])
+            pop()
+            last = match.range.last + 1
+        }
+        append(text.substring(last))
+    }
+    Text(annotated, color = colors.muted, fontSize = 13.sp, modifier = modifier)
+}
+
+/** A dashed border of [color], [width] wide: the slot of the next image. */
+internal fun Modifier.dashedBorder(color: Color, width: Dp): Modifier = drawBehind {
+    val stroke = width.toPx()
+    drawRoundRect(
+        color,
+        topLeft = Offset(stroke / 2, stroke / 2),
+        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f))),
+    )
+}

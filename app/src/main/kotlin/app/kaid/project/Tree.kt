@@ -1,0 +1,279 @@
+package app.kaid.project
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.kaid.core.ImageModels
+import app.kaid.core.Node
+import app.kaid.core.NodeId
+import app.kaid.core.Project
+import app.kaid.core.ProjectStore
+import app.kaid.core.counts
+import app.kaid.ui.HoverRow
+import app.kaid.ui.IconButton
+import app.kaid.ui.Icons
+import app.kaid.ui.Icon
+import app.kaid.ui.Kaid
+import app.kaid.ui.KaidMenu
+import app.kaid.ui.MenuEntry
+import app.kaid.ui.ProjectImage
+import app.kaid.ui.TextInput
+import app.kaid.ui.strings
+import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
+
+/** A row of the tree: a node, at its depth. */
+internal data class TreeRow(val node: Node, val depth: Int, val hasChildren: Boolean)
+
+/** The rows of the tree, depth first: the roots in their order, each followed by its children when it is [expanded]. */
+internal fun treeRows(project: Project, expanded: Set<NodeId>): List<TreeRow> {
+    val rows = ArrayList<TreeRow>()
+    fun add(node: Node, depth: Int) {
+        val children = project.children(node.id)
+        rows += TreeRow(node, depth, children.isNotEmpty())
+        if (node.id in expanded) children.forEach { add(it, depth + 1) }
+    }
+    project.roots.forEach { add(it, 0) }
+    return rows
+}
+
+/** The number, from 1, of the image of [node]'s parent that it starts from: its frame in a strip, its place among a root's images. */
+internal fun originNumber(project: Project, node: Node): Int? {
+    val parent = node.parent?.let { project[it] } ?: return null
+    val origin = node.origin ?: return null
+    if (parent.isRoot) return parent.rootImages.indexOfFirst { it.id == origin }.takeIf { it >= 0 }?.plus(1)
+    return parent.frames.indexOfFirst { frame -> frame.versions.any { it.id == origin } }.takeIf { it >= 0 }?.plus(1)
+}
+
+/**
+ * The left panel: the project's name and the button of a new discussion, the tree of the nodes, and the counts at the bottom. A right click on a
+ * row opens the node's menu ([nodeMenu]); F2 renames the selected node, ⌫ deletes it.
+ */
+@Composable
+internal fun TreePanel(
+    project: Project,
+    projectName: String,
+    ui: ProjectUi,
+    store: ProjectStore,
+    actions: NodeActions,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Kaid.colors
+    val s = strings
+    Column(modifier.fillMaxHeight().background(colors.panel)) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 15.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(projectName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            IconButton(Icons.Plus, s.newDiscussion, onClick = { ui.newDiscussionOpen = true })
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+        val rows = treeRows(project, ui.expanded)
+        val scroll = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (rows.isEmpty()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(s.noDiscussion, color = colors.text, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Text(s.noDiscussionHint, color = colors.muted, fontSize = 12.sp)
+                }
+            }
+            VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    for (row in rows) {
+                        TreeRowView(project, row, ui, store, actions)
+                    }
+                }
+            }
+        }
+        val counts = project.counts()
+        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
+        Text(
+            listOf(s.discussions(counts.discussions), s.strips(counts.strips), s.images(counts.images)).joinToString(" · "),
+            color = colors.muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun TreeRowView(project: Project, row: TreeRow, ui: ProjectUi, store: ProjectStore, actions: NodeActions) {
+    val colors = Kaid.colors
+    val s = strings
+    val node = row.node
+    val selected = ui.node == node.id
+    var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+    val model = ImageModels.of(node.model)
+    Box {
+        HoverRow(
+            selected = selected,
+            onClick = { ui.select(node.id, project) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 7.dp, vertical = 0.dp)
+                .height(40.dp)
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    if (event.button == PointerButton.Secondary) {
+                        ui.select(node.id, project)
+                        val position = event.changes.first().position
+                        menuAt = IntOffset(position.x.toInt(), position.y.toInt())
+                    }
+                },
+        ) {
+            Spacer(Modifier.width((row.depth * 16).dp))
+            Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                if (row.hasChildren) {
+                    val open = node.id in ui.expanded
+                    Box(
+                        Modifier.size(18.dp).clickable { ui.expanded = if (open) ui.expanded - node.id else ui.expanded + node.id },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Chevron, colors.muted, 12.dp, Modifier.rotate(if (open) 90f else 0f))
+                    }
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            val thumb = node.thumbnail
+            Box(Modifier.size(44.dp, 25.dp).background(colors.chip, RoundedCornerShape(2.dp))) {
+                if (thumb != null) ProjectImage(store.image(thumb.file), Modifier.fillMaxSize(), maxSize = 96, contentScale = ContentScale.Crop)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                if (ui.renaming == node.id) {
+                    RenameField(node.displayName, onDone = { name ->
+                        ui.renaming = null
+                        if (name != null) actions.rename(node.id, name)
+                    })
+                } else {
+                    Text(
+                        node.displayName.ifEmpty { "…" },
+                        color = colors.text,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val sub = if (node.isRoot) {
+                    listOf(s.prompts(node.turns.size), s.images(node.rootImages.size), model.short)
+                } else {
+                    listOfNotNull(
+                        if (node.frames.size == 1) s.operation(node.frames.first().operation) else s.images(node.frames.size),
+                        model.short,
+                        originNumber(project, node)?.let { s.fromImage(it) },
+                    )
+                }
+                Text(sub.joinToString(" · "), color = colors.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        menuAt?.let { offset ->
+            KaidMenu(nodeMenu(project, node, actions, s), onDismiss = { menuAt = null }, offset = offset)
+        }
+    }
+}
+
+/** The field that renames a node in its row: ↩ keeps the name, Escape or a click elsewhere forgets it. */
+@Composable
+private fun RenameField(initial: String, onDone: (String?) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TextInput(
+        text,
+        { text = it },
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusRequester(focus)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onDone(null)
+                    true
+                } else {
+                    false
+                }
+            },
+        onSubmit = { onDone(text.trim().takeIf { it.isNotEmpty() }) },
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 1.dp),
+    )
+}
+
+/** What the menus of a node do: they act on the window and its project. */
+internal interface NodeActions {
+    fun variation(node: NodeId)
+    fun maskEdit(node: NodeId)
+    fun layers(node: NodeId)
+    fun segment(node: NodeId)
+    fun upscale(node: NodeId)
+    fun duplicate(node: NodeId)
+    fun startRename(node: NodeId)
+    fun rename(node: NodeId, name: String)
+    fun export(node: NodeId)
+    fun copyPrompt(node: NodeId)
+    fun delete(node: NodeId)
+}
+
+/**
+ * The menu of a node of the tree (the design's "Menu contextuel"): the tools on its image (its last one), which the model may not offer, then what
+ * changes the node itself. It acts on the whole strip.
+ */
+internal fun nodeMenu(project: Project, node: Node, actions: NodeActions, s: app.kaid.ui.Strings): List<MenuEntry> {
+    val model = ImageModels.of(node.model)
+    val required = s.modelRequired(ImageModels.nanoBanana3.label)
+    val hasImage = node.thumbnail != null
+    return app.kaid.ui.menu {
+        action(s.createVariation, "↩", enabled = hasImage) { actions.variation(node.id) }
+        action(s.editWithMask, "M", enabled = hasImage) { actions.maskEdit(node.id) }
+        for ((label, tool, run) in listOf(
+            Triple(s.decomposeLayers, app.kaid.core.Tool.Layers) { actions.layers(node.id) },
+            Triple(s.segmentObjects, app.kaid.core.Tool.Segmentation) { actions.segment(node.id) },
+            Triple(s.upscale, app.kaid.core.Tool.Upscaling) { actions.upscale(node.id) },
+        )) {
+            val offered = model.offers(tool)
+            action(label, enabled = offered && hasImage, hint = if (offered) null else required, onClick = run)
+        }
+        divider()
+        if (!node.isRoot) action(s.duplicateBranch) { actions.duplicate(node.id) }
+        action(s.renameNode, "F2") { actions.startRename(node.id) }
+        action(s.exportImage, "⌘E", enabled = hasImage) { actions.export(node.id) }
+        action(s.copyPrompt) { actions.copyPrompt(node.id) }
+        divider()
+        action(if (node.isRoot) s.deleteDiscussion else s.deleteNode, "⌫", danger = true) { actions.delete(node.id) }
+    }
+}
