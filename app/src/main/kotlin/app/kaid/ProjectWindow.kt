@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,8 @@ import app.kaid.core.WindowGeometry
 import app.kaid.mask.MaskEditorWindow
 import app.kaid.project.NameDialog
 import app.kaid.project.ProjectScreen
+import app.kaid.project.SideTab
+import app.kaid.project.addReferences
 import app.kaid.project.chooseFolder
 import app.kaid.project.handleProjectKey
 import app.kaid.project.reveal
@@ -48,8 +51,17 @@ import kotlinx.coroutines.flow.debounce
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
 import org.jetbrains.jewel.window.TitleBar
+import org.slf4j.LoggerFactory
+import java.awt.datatransfer.DataFlavor
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetAdapter
+import java.awt.dnd.DropTargetDropEvent
+import java.io.File
 import java.nio.file.Path
 
+
+private val logger = LoggerFactory.getLogger("app.kaid.ProjectWindow")
 /** What the project's menu and its shortcuts ask: the name of a new project, or of the project renamed. */
 private enum class NameQuestion { New, Rename }
 
@@ -104,6 +116,26 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
         onKeyEvent = { event -> handleProjectKey(ui, event) },
     ) {
         LaunchedEffect(project.focusRequests) { if (project.focusRequests > 0) window.toFront() }
+        // Images dropped anywhere on the window become references of the next call (the panel's).
+        DisposableEffect(window) {
+            val target = DropTarget(window.contentPane, DnDConstants.ACTION_COPY, object : DropTargetAdapter() {
+                override fun drop(event: DropTargetDropEvent) {
+                    try {
+                        event.acceptDrop(DnDConstants.ACTION_COPY)
+                        @Suppress("UNCHECKED_CAST")
+                        val files = event.transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<File>
+                        ui.params = addReferences(ui.session.store, ui.params, files.map { it.toPath() })
+                        ui.toolPanel = null
+                        ui.tab = SideTab.Params
+                        event.dropComplete(true)
+                    } catch (e: Exception) {
+                        logger.warn("Cannot take the dropped files", e)
+                        event.dropComplete(false)
+                    }
+                }
+            })
+            onDispose { target.component = null }
+        }
         TitleBar {
             var menuOpen by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.CenterHorizontally)) {
@@ -150,7 +182,6 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 null -> Unit
             }
         }
-        if (ui.newDiscussionOpen) NewDiscussionWindow(app, ui, onClose = { ui.newDiscussionOpen = false })
         ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
     }
 }

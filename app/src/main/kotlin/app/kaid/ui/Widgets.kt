@@ -57,6 +57,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -228,7 +230,9 @@ internal fun IconButton(
                 )
                 .then(if (selected) Modifier.border(1.dp, KaidColors.Accent, RoundedCornerShape(5.dp)) else Modifier)
                 .hoverable(source)
-                .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick),
+                .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
+                // Its tooltip is its name, for VoiceOver: it has no text.
+                .semantics { contentDescription = tooltip },
             contentAlignment = Alignment.Center,
         ) {
             Icon(icon, tint ?: if (selected) colors.text else colors.muted, iconSize)

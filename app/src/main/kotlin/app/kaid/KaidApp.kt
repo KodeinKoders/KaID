@@ -8,7 +8,9 @@ import androidx.compose.runtime.setValue
 import app.kaid.core.AppState
 import app.kaid.core.AppStateFile
 import app.kaid.core.Generator
+import app.kaid.core.ImageModels
 import app.kaid.core.KaidDirectories
+import app.kaid.core.Params
 import app.kaid.core.ProjectSession
 import app.kaid.core.ProjectStore
 import app.kaid.core.SecretStore
@@ -138,7 +140,9 @@ internal class KaidApp(
         val store = if (ProjectStore.isProject(folder)) ProjectStore(folder) else ProjectStore.create(folder)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = ProjectSession(store, Generator(client, store) { settings.keepThoughts }, scope)
-        return OpenProject(folder, session, scope)
+        return OpenProject(folder, session, scope).also { open ->
+            open.ui.newDiscussionParams = { Params(includeThoughts = settings.showThoughts).forModel(ImageModels.of(settings.defaultModel)) }
+        }
     }
 
     /** Makes a project called [name] in the projects' folder and opens it. */

@@ -181,11 +181,9 @@ internal interface Strings {
     val dismiss: String
 
     // The new discussion's window.
-    val newDiscussionTitle: String
+    val newDiscussionHint: String
     val newDiscussionPlaceholder: String
-    val callPreview: String
     fun parallelCallsPreview(count: Int): String
-    val parallelSub: String
 
     // The mask editor.
     val maskEditorTitle: String
@@ -502,12 +500,10 @@ internal object French : Strings {
     override fun failedCalls(failed: Int, count: Int) = if (count > 1) "$failed appel(s) sur $count ont échoué." else ""
     override val dismiss = "Fermer"
 
-    override val newDiscussionTitle = "Nouvelle discussion"
+    override val newDiscussionHint = "Écris son premier prompt ci-dessous : ses paramètres et ses images de référence sont dans le panneau de droite."
     override val newDiscussionPlaceholder = "Un phare breton au crépuscule, mer calme, lumière dorée"
-    override val callPreview = "Aperçu de l'appel"
     override fun parallelCallsPreview(count: Int) =
         if (count > 1) "× $count appels indépendants, lancés en parallèle" else "1 appel"
-    override val parallelSub = "Appels indépendants, même prompt, calculés en parallèle"
 
     override val maskEditorTitle = "Éditer avec un masque"
     override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
@@ -824,11 +820,9 @@ internal object English : Strings {
     override fun failedCalls(failed: Int, count: Int) = if (count > 1) "$failed of $count calls failed." else ""
     override val dismiss = "Dismiss"
 
-    override val newDiscussionTitle = "New discussion"
+    override val newDiscussionHint = "Write its first prompt below: its parameters and reference images are in the right panel."
     override val newDiscussionPlaceholder = "A lighthouse in Brittany at dusk, calm sea, golden light"
-    override val callPreview = "Call preview"
     override fun parallelCallsPreview(count: Int) = if (count > 1) "× $count independent calls, in parallel" else "1 call"
-    override val parallelSub = "Independent calls, same prompt, computed in parallel"
 
     override val maskEditorTitle = "Edit with a mask"
     override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"

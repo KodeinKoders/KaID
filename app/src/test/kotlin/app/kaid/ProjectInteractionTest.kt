@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
@@ -107,6 +108,47 @@ class ProjectInteractionTest {
         waitForIdle()
         // The new turn is shown: its prompt is in the conversation.
         onAllNodesWithText("Un phare sous la pluie").onFirst().assertExists()
+    }
+
+    @Test
+    fun theButtonPlusStartsADiscussionInTheWindow() = runComposeUiTest {
+        ui.select(sample.strip)
+        ui.newDiscussionParams = { Params(model = "gemini-3.1-flash-lite-image", imageSize = "1K") }
+        screen(this)
+        val roots = session.project.value.roots.size
+        onNodeWithContentDescription(French.newDiscussion).performClick()
+        waitForIdle()
+        // Nothing is selected, the panel has the parameters of a new discussion, and the composer makes a root.
+        assertEquals(null, ui.node)
+        assertEquals("gemini-3.1-flash-lite-image", ui.params.model)
+        onAllNodesWithText(French.newDiscussionHint).onFirst().assertExists()
+        onNodeWithText("3").performClick()
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare sous la neige")
+        onNodeWithText(French.generateImages(3)).performClick()
+        waitUntil(timeoutMillis = 10_000) {
+            session.project.value.roots.size == roots + 1 && session.project.value.roots.last().turns.single().images.size == 3
+        }
+        val root = session.project.value.roots.last()
+        assertEquals("Un phare sous la neige", root.turns.single().prompt)
+        assertEquals("gemini-3.1-flash-lite-image", root.turns.single().params.model)
+        assertEquals(root.id, ui.node)
+        assertFalse(ui.drafting)
+        assertEquals(3, requests.get())
+    }
+
+    @Test
+    fun aProjectWithoutDiscussionStartsOneFromItsComposer() = runComposeUiTest {
+        val empty = app.kaid.core.ProjectStore.create(folder.resolveSibling("Vide"))
+        val session = ProjectSession(empty, Generator(client, empty), scope, saveDelayMillis = 10)
+        val ui = ProjectUi(session).apply { params = Params(model = "gemini-3.1-flash-lite-image", imageSize = "1K") }
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French) { ProjectScreen(ui, "Vide", {}) }
+            }
+        }
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare")
+        onNodeWithText(French.generateImages(2)).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.project.value.roots.singleOrNull()?.turns?.single()?.images?.size == 2 }
     }
 
     @Test

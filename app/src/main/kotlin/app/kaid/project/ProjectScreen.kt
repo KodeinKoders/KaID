@@ -80,7 +80,7 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
     val notices by session.notices.collectAsState()
     SideEffect { ui.strings = s }
     LaunchedEffect(project) {
-        if (ui.node == null) ui.select(project.roots.firstOrNull()?.id, project) else ui.ensureSelection(project)
+        if (ui.node == null && !ui.drafting) ui.select(project.roots.firstOrNull()?.id, project) else ui.ensureSelection(project)
     }
     val selection = ui.resolve(project)
     val nodeActions = remember(ui) { WindowNodeActions(ui) }

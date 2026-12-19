@@ -103,7 +103,7 @@ internal fun TreePanel(
     Column(modifier.fillMaxHeight().background(colors.panel)) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 15.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(projectName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            IconButton(Icons.Plus, s.newDiscussion, onClick = { ui.newDiscussionOpen = true })
+            IconButton(Icons.Plus, s.newDiscussion, onClick = { ui.startNewDiscussion() })
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
         val rows = treeRows(project, ui.expanded)

@@ -37,13 +37,23 @@ internal class ProjectUi(val session: ProjectSession) {
     var node by mutableStateOf<NodeId?>(null)
         private set
 
-    /** The references of the "New discussion" window while it is open, which the project does not name yet. */
-    var draftReferences by mutableStateOf<List<String>>(emptyList())
-
     init {
-        // The references of the composer and of the new discussion are files of the project's folder before a call names them.
-        session.held = { (params.references + draftReferences).toSet() }
+        // The references of the panel are files of the project's folder before a call names them.
+        session.held = { params.references.toSet() }
     }
+
+    /**
+     * True while the user writes the first prompt of a new discussion ("+"): no node is selected, the composer makes a root with the parameters of
+     * the panel. An empty project is in this state too ([newDiscussion]).
+     */
+    var drafting by mutableStateOf(false)
+        private set
+
+    /** The parameters that a new discussion starts with: those of the settings (the default model, the thoughts). */
+    var newDiscussionParams: () -> Params = { Params() }
+
+    /** Whether the composer starts a new discussion: the user asked for one, or there is nothing else to select. */
+    val newDiscussion: Boolean get() = drafting || node == null
 
     /** The frame of a strip that is shown; null for the last one. */
     var frame by mutableStateOf<StepId?>(null)
@@ -83,8 +93,6 @@ internal class ProjectUi(val session: ProjectSession) {
     /** What waits for the user's confirmation (a deletion). */
     var confirm by mutableStateOf<Confirmation?>(null)
 
-    var newDiscussionOpen by mutableStateOf(false)
-
     /** The image that the mask editor edits, when it is open. */
     var maskEditor by mutableStateOf<ImageRef?>(null)
 
@@ -106,6 +114,7 @@ internal class ProjectUi(val session: ProjectSession) {
     /** Selects [node], its last frame (or no image of a root), and takes its parameters for the next call. */
     fun select(node: NodeId?, project: Project = session.project.value) {
         this.node = node
+        drafting = false
         frame = null
         version = null
         rootImage = null
@@ -132,6 +141,7 @@ internal class ProjectUi(val session: ProjectSession) {
     /** Selects where an action that started went: the node, and its new frame. */
     fun selectTarget(target: Placement.Target, project: Project = session.project.value) {
         node = target.node
+        drafting = false
         val n = project[target.node]
         frame = if (n?.isRoot == true) null else target.frame
         version = null
@@ -153,8 +163,25 @@ internal class ProjectUi(val session: ProjectSession) {
         return Resolved(n, f, index, v, f.versions.getOrNull(v))
     }
 
+    /**
+     * Starts a new discussion where the project's are shown ("+"): nothing is selected, the panel takes the parameters of [newDiscussionParams],
+     * and the composer takes the focus.
+     */
+    fun startNewDiscussion() {
+        drafting = true
+        node = null
+        frame = null
+        version = null
+        rootImage = null
+        toolPanel = null
+        params = newDiscussionParams()
+        tab = SideTab.Params
+        focusPrompt++
+    }
+
     /** The node selected when [project] no longer has the one that was (deleted, merged): its parent, or the first root. */
     fun ensureSelection(project: Project) {
+        if (drafting) return
         val n = node
         if (n != null && project[n] != null) {
             // A frame that moved to another node (a cut, a sibling branch) is followed there.
@@ -176,8 +203,14 @@ internal class ProjectUi(val session: ProjectSession) {
      */
     fun run(project: Project): Boolean {
         val text = prompt.trim()
-        val selection = resolve(project) ?: return false
         if (text.isEmpty()) return false
+        if (newDiscussion) {
+            val target = session.start(Action.Generate(text, params), parallel) ?: return false
+            prompt = ""
+            selectTarget(target)
+            return true
+        }
+        val selection = resolve(project) ?: return false
         val target = if (selection.node.isRoot) {
             val image = selection.image
             if (rootMode == RootMode.Child && image != null) {
@@ -192,13 +225,6 @@ internal class ProjectUi(val session: ProjectSession) {
         prompt = ""
         selectTarget(target)
         return true
-    }
-
-    /** Starts a new discussion with [prompt], [count] images in parallel, and selects it. */
-    fun newDiscussion(prompt: String, params: Params, count: Int) {
-        val target = session.start(Action.Generate(prompt.trim(), params), count) ?: return
-        this.params = params
-        selectTarget(target)
     }
 
     /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went. */

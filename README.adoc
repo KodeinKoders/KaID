@@ -26,6 +26,8 @@ toc::[]
 
 * A *project* is a folder.
 It holds *discussions*: a prompt, then the images that answer it, from one to four at once, each from its own call.
+* The *+* of the tree starts a discussion in the window itself: write its first prompt in the composer.
+The right panel holds the parameters of every call, the reference images included: drop images anywhere on the window, or browse.
 * From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a film of images, each made from the one before, with the history of the strip as the model's context.
 * Each image of a strip can have up to four *versions*, made in parallel.
 The one that you continue from is the image of the strip; the others stay there to be looked at, until you delete them.

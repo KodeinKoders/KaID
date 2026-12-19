@@ -129,13 +129,13 @@ class ScreensRenderTest {
 
     @Test
     fun theNewDiscussion() {
+        warm()
         for (dark in listOf(true, false)) {
-            render("new-discussion-${if (dark) "dark" else "light"}", 860, 790, dark) {
-                NewDiscussionContent(
-                    sample.store, Params(thinkingLevel = "medium", references = listOf(sample.pastel.file, sample.dawn.file)), {}, {}, { _, _ -> },
-                    initialPrompt = "Un phare breton au crépuscule, mer calme, lumière dorée",
-                )
-            }
+            val ui = ui()
+            ui.newDiscussionParams = { Params(thinkingLevel = "medium", references = listOf(sample.pastel.file, sample.dawn.file)) }
+            ui.startNewDiscussion()
+            ui.prompt = "Un phare breton au crépuscule, mer calme, lumière dorée"
+            render("new-discussion-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
     }
 

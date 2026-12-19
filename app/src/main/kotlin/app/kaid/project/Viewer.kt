@@ -114,9 +114,10 @@ internal fun Viewer(
         if (selection == null) {
             Box(Modifier.weight(1f).fillMaxWidth().background(colors.stage), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(strings.noDiscussion, color = colors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    val empty = project.roots.isEmpty() && !ui.drafting
+                    Text(if (empty) strings.noDiscussion else strings.newDiscussion, color = colors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text(strings.noDiscussionHint, color = colors.muted)
+                    Text(if (empty) strings.noDiscussionHint else strings.newDiscussionHint, color = colors.muted)
                 }
             }
             return@Column

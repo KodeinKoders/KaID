@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,6 +38,8 @@ import app.kaid.core.RunningCall
 import app.kaid.core.context
 import app.kaid.ui.ChoiceRow
 import app.kaid.ui.FieldLabel
+import app.kaid.ui.IconButton
+import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidColors
 import app.kaid.ui.ProjectImage
@@ -42,11 +48,15 @@ import app.kaid.ui.hovered
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
+import org.slf4j.LoggerFactory
+import java.nio.file.Path
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+
+private val logger = LoggerFactory.getLogger("app.kaid.project.SidePanel")
 
 /** The width of the right panel. */
 internal val SidePanelWidth = 330.dp
@@ -70,7 +80,7 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
         VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 when (ui.tab) {
-                    SideTab.Params -> ParamsTab(ui.params, onChange = { ui.params = it })
+                    SideTab.Params -> ParamsTab(ui.params, onChange = { ui.params = it }, store = store)
                     SideTab.Thoughts -> ThoughtsTab(selection, ui, store, calls)
                     SideTab.Info -> InfoTab(project, selection, store)
                 }
@@ -105,11 +115,11 @@ private fun Tabs(ui: ProjectUi) {
 }
 
 /**
- * The parameters of a call (the design's panel, and the new discussion's window): the model, the format, the resolution, the level of thinking,
- * the thoughts and the transparency, which a model offers or not.
+ * The parameters of the next call (the design's panel): the model, the format, the resolution, the level of thinking, the thoughts and the
+ * transparency, which a model offers or not; and, with the project's [store], the reference images.
  */
 @Composable
-internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Boolean = false) {
+internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Boolean = false, store: ProjectStore? = null) {
     val colors = Kaid.colors
     val s = strings
     val model = ImageModels.of(params.model)
@@ -158,6 +168,68 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
         s.transparentBackground, s.transparentSub, params.transparent, { onChange(params.copy(transparent = it)) }, enabled = model.transparent,
         extra = if (model.transparent) null else s.modelRequired(ImageModels.nanoBanana3.label),
     )
+    if (store != null) {
+        Spacer(Modifier.height(18.dp))
+        References(params, onChange, store)
+    }
+}
+
+/**
+ * The reference images of the next call, as many as its model takes: dropped on the window, or browsed. They are imported in the project's
+ * folder as soon as they are chosen.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun References(params: Params, onChange: (Params) -> Unit, store: ProjectStore) {
+    val colors = Kaid.colors
+    val s = strings
+    val max = ImageModels.of(params.model).maxReferences
+    Row(verticalAlignment = Alignment.Bottom) {
+        FieldLabel(s.references)
+        Spacer(Modifier.weight(1f))
+        Text(s.referencesCount(params.references.size, max), color = colors.muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+    }
+    if (params.references.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (reference in params.references) {
+                Box(Modifier.size(56.dp)) {
+                    ProjectImage(
+                        store.image(reference), Modifier.fillMaxSize().border(1.dp, colors.control, RoundedCornerShape(4.dp)), maxSize = 160,
+                        contentScale = ContentScale.Crop,
+                    )
+                    IconButton(
+                        Icons.Close, s.removeReference, onClick = { onChange(params.copy(references = params.references - reference)) },
+                        modifier = Modifier.align(Alignment.TopEnd).background(colors.panel, RoundedCornerShape(5.dp)), size = 20.dp, iconSize = 10.dp,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+    if (params.references.size < max) {
+        Box(
+            Modifier.fillMaxWidth().height(44.dp).dashedBorder(colors.control, 1.dp)
+                .clickable { onChange(addReferences(store, params, chooseFiles(s.references))) },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(s.dropReferences, color = colors.muted, fontSize = 12.sp)
+        }
+    }
+}
+
+/** [params] with the images of [files] as references, imported in the project's folder, as many as its model takes. */
+internal fun addReferences(store: ProjectStore, params: Params, files: List<Path>): Params {
+    val max = ImageModels.of(params.model).maxReferences
+    val room = (max - params.references.size).coerceAtLeast(0)
+    val names = files.take(room).mapNotNull { file ->
+        try {
+            store.importImage(file)
+        } catch (e: Exception) {
+            logger.warn("Cannot import the reference {}", file, e)
+            null
+        }
+    }
+    return params.copy(references = params.references + names)
 }
 
 /** The thoughts of the selected image, or those that come while it is drawn. */

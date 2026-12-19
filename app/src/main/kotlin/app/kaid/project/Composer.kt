@@ -104,10 +104,14 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
 internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, modifier: Modifier = Modifier) {
     val colors = Kaid.colors
     val s = strings
-    selection ?: return
-    val plan = composerPlan(project, selection, ui, s)
     val focus = remember { FocusRequester() }
     LaunchedEffect(ui.focusPrompt) { if (ui.focusPrompt > 0) runCatching { focus.requestFocus() } }
+    if (ui.newDiscussion) {
+        NewDiscussionComposer(project, ui, focus, modifier)
+        return
+    }
+    selection ?: return
+    val plan = composerPlan(project, selection, ui, s)
     Column(
         modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -177,6 +181,54 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
             )
             KaidButton(
                 plan.button,
+                onClick = { run() },
+                primary = true,
+                enabled = canRun,
+                height = 30.dp,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The composer of a new discussion ("+", or a project without any): how many images in parallel, and the first prompt, which the parameters of the
+ * panel go with.
+ */
+@Composable
+private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusRequester, modifier: Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    Column(
+        modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(s.newDiscussion, color = colors.text, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(s.parallelImages, color = colors.muted, fontSize = 12.sp)
+            Pills(listOf(1, 2, 3, 4), ui.parallel, onSelect = { ui.parallel = it })
+            Text(
+                if (ui.parallel > 1) s.independentCalls(ui.parallel) else s.singleCallNoContext,
+                color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val canRun = ui.prompt.isNotBlank()
+        val run = { ui.run(project) }
+        Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
+            TextInput(
+                ui.prompt,
+                { ui.prompt = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                placeholder = s.newDiscussionPlaceholder,
+                singleLine = false,
+                minLines = 3,
+                onSubmit = { if (canRun) run() },
+                borderless = true,
+                background = colors.field,
+                contentPadding = PaddingValues(start = 14.dp, end = 180.dp, top = 10.dp, bottom = 10.dp),
+            )
+            KaidButton(
+                s.generateImages(ui.parallel),
                 onClick = { run() },
                 primary = true,
                 enabled = canRun,
