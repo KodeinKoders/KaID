@@ -10,7 +10,10 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -149,6 +152,37 @@ class ProjectInteractionTest {
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare")
         onNodeWithText(French.generateImages(2)).performClick()
         waitUntil(timeoutMillis = 10_000) { session.project.value.roots.singleOrNull()?.turns?.single()?.images?.size == 2 }
+    }
+
+    @Test
+    fun aPromptIsSelectedAndCopied() = runComposeUiTest {
+        ui.select(sample.root)
+        screen(this)
+        val prompt = "Un phare breton sous la neige, style aquarelle"
+        val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
+        // The test copies into the system's clipboard: what the user had there is given back.
+        val kept = runCatching { clipboard.getContents(null) }.getOrNull()
+        try {
+            clipboard.setContents(java.awt.datatransfer.StringSelection(""), null)
+            // A drag across the prompt selects it, ⌘C copies it.
+            onNodeWithText(prompt).performMouseInput {
+                moveTo(Offset(1f, centerY))
+                press()
+                for (step in 1..10) moveTo(Offset(width * step / 10f - 1f, centerY))
+                release()
+            }
+            waitForIdle()
+            onNodeWithText(prompt).performKeyInput {
+                keyDown(Key.MetaLeft)
+                pressKey(Key.C)
+                keyUp(Key.MetaLeft)
+            }
+            waitForIdle()
+            val copied = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as String
+            assertTrue(copied.isNotEmpty() && prompt.contains(copied), "The selected prompt is copied: '$copied'")
+        } finally {
+            kept?.let { runCatching { clipboard.setContents(it, null) } }
+        }
     }
 
     @Test

@@ -63,6 +63,7 @@ Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.js
 - The Gradle build follows the Kodein conventions (`kodein-gradle-kotlin-project` skill): the version catalog, typed project accessors, the JetBrains Runtime toolchain, a comment on what is not obvious.
 - KDoc on every declaration that is not obvious, in prose: what it is and why, not how.
 - Every text of the UI is in `ui/Strings.kt`, in French and in English. French is the first language: the default setting, and the one of the tests.
+- A prompt that is shown (a bubble of the conversation, the Infos tab, and any new place) is in a `SelectionContainer`: the user selects and copies it.
 - Jewel: pass `VerticallyScrollableContainer`'s state **by name** (`scrollState = …`); menus go through `KaidMenu`.
 - There is no menu bar: the project's actions are in the menu of its name in the title bar, and in ⌘N, ⌘O, ⌘W, ⌘,.
 - There is no "Nouvelle discussion" window, though the specification and the design have one (the user's choice): "+" empties the selection (`ProjectUi.startNewDiscussion`), the composer makes a root, and the right panel holds every parameter, the references included. Do not bring a window back for it.

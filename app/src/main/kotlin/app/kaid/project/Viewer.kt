@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -495,7 +496,8 @@ private fun PromptBubble(turn: Turn, modifier: Modifier) {
             .background(colors.selection, RoundedCornerShape(12.dp, 12.dp, 2.dp, 12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(turn.prompt, color = colors.text)
+        // A prompt can be selected and copied, a part of it as well as the whole.
+        SelectionContainer { Text(turn.prompt, color = colors.text) }
         Spacer(Modifier.height(4.dp))
         val meta = listOf(ImageModels.of(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
             if (turn.count > 1) listOf(s.parallelCallsPreview(turn.count).removePrefix("× ")) else emptyList()

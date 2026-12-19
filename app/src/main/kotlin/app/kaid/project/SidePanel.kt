@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -311,7 +312,7 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
             Spacer(Modifier.height(6.dp))
             FieldLabel(s.prompt)
             Box(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(4.dp)).padding(10.dp)) {
-                Text(prompt, color = colors.text, fontSize = 12.sp)
+                SelectionContainer { Text(prompt, color = colors.text, fontSize = 12.sp) }
             }
         }
         image.caption?.takeIf { it.isNotBlank() }?.let { caption ->
