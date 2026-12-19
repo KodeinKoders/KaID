@@ -25,8 +25,13 @@ public interface SecretStore {
     public fun delete()
 
     public companion object {
-        /** The keychain of the system that KaID runs on; one in memory where KaID cannot reach one. */
+        /**
+         * The keychain of the system that KaID runs on; one in memory where KaID cannot reach one. A KaID that is tried (`-Dkaid.secrets=memory`)
+         * keeps its key in memory and never touches the keychain's: with `-Dkaid.keyFile=<file>`, it starts with the key of that file, a line
+         * `GEMINI_API_KEY=…`.
+         */
         public fun ofSystem(): SecretStore {
+            if (System.getProperty("kaid.secrets") == "memory") return MemorySecretStore(System.getProperty("kaid.keyFile")?.let(::readKeyFile))
             val os = System.getProperty("os.name").lowercase()
             if ("mac" in os) {
                 try {
@@ -38,6 +43,15 @@ public interface SecretStore {
             return MemorySecretStore()
         }
     }
+}
+
+/** The key of an env file ([path]): its line `GEMINI_API_KEY=…`; null when it has none or cannot be read. */
+public fun readKeyFile(path: String): String? = try {
+    java.nio.file.Files.readAllLines(java.nio.file.Paths.get(path))
+        .firstOrNull { it.trim().startsWith("GEMINI_API_KEY=") }
+        ?.substringAfter('=')?.trim()?.removeSurrounding("\"")?.takeIf { it.isNotEmpty() }
+} catch (_: java.io.IOException) {
+    null
 }
 
 /** A [SecretStore] in memory: the tests', and KaID's where it has no keychain. */

@@ -102,11 +102,17 @@ public class Generator(
      * Makes one call of [action] on [project] (as it is when the action starts), gives each thought to [onThought] as it comes, and returns the
      * images, written in the project's folder but not yet in its tree. Throws a [app.kaid.core.gemini.GeminiException].
      */
-    public suspend fun run(project: Project, action: Action, onThought: (String) -> Unit = {}): List<Image> {
-        val request = request(project, action)
+    public suspend fun run(project: Project, action: Action, onThought: (String) -> Unit = {}): List<Image> =
+        call(request(project, action), onThought)
+
+    /**
+     * Makes the call [request] (built by [request] before the action changed the tree: a version that becomes a node of its own is not where it was
+     * any more), and returns its images, written in the project's folder but not yet in its tree.
+     */
+    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> {
         val result = client.generate(request) { event -> if (event is ImageEvent.Thought) onThought(event.text) }
         val now = System.currentTimeMillis()
-        val thoughts = if (keepThoughts() && action.params.includeThoughts) {
+        val thoughts = if (keepThoughts() && request.includeThoughts) {
             result.thoughts.map { (text, image) -> Thought(text, image?.let { write(it).file }) }
         } else {
             emptyList()
