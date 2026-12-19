@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import app.kaid.core.AppState
 import app.kaid.core.AppStateFile
 import app.kaid.core.Generator
@@ -141,7 +142,18 @@ internal class KaidApp(
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val session = ProjectSession(store, Generator(client, store) { settings.keepThoughts }, scope)
         return OpenProject(folder, session, scope).also { open ->
-            open.ui.newDiscussionParams = { Params(includeThoughts = settings.showThoughts).forModel(ImageModels.of(settings.defaultModel)) }
+            val ui = open.ui
+            ui.newDiscussionParams = { Params(includeThoughts = settings.showThoughts).forModel(ImageModels.of(settings.defaultModel)) }
+            // The counts in parallel start from the last ones chosen, in any window, and are kept as they change.
+            ui.parallel = settings.parallelImages.coerceIn(1, 4)
+            ui.versions = settings.parallelVersions.coerceIn(1, 4)
+            scope.launch {
+                snapshotFlow { ui.parallel to ui.versions }.collect { (images, versions) ->
+                    if (settings.parallelImages != images || settings.parallelVersions != versions) {
+                        updateSettings { it.copy(parallelImages = images, parallelVersions = versions) }
+                    }
+                }
+            }
         }
     }
 

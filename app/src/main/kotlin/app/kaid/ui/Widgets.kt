@@ -163,6 +163,7 @@ internal fun KaidButton(
     color: Color? = null,
     height: Dp = 28.dp,
     fontSize: TextUnit = 13.sp,
+    shortcut: String? = null,
 ) {
     val colors = Kaid.colors
     val source = remember { MutableInteractionSource() }
@@ -194,8 +195,15 @@ internal fun KaidButton(
             Spacer(Modifier.width(6.dp))
         }
         Text(text, color = content, fontSize = fontSize, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        if (shortcut != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(shortcut, color = content.copy(alpha = 0.7f), fontSize = fontSize, maxLines = 1)
+        }
     }
 }
+
+/** The keys that run a prompt from its field ([TextInput]'s `onSubmit`), shown on the button that does the same. */
+internal const val SUBMIT_SHORTCUT: String = "⌘↩"
 
 /** A square button of an icon, with a hover background and a tooltip. */
 @Composable

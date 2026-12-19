@@ -71,10 +71,10 @@ internal class ProjectUi(val session: ProjectSession) {
     var prompt by mutableStateOf("")
     var params by mutableStateOf(Params())
 
-    /** How many images a new prompt makes in parallel. */
-    var parallel by mutableIntStateOf(2)
+    /** How many images a new prompt makes in parallel: 1, or what the user chose last (the settings keep it). */
+    var parallel by mutableIntStateOf(1)
 
-    /** How many versions a change makes in parallel. */
+    /** How many versions a change makes in parallel: 1, or what the user chose last (the settings keep it), in the mask editor as well. */
     var versions by mutableIntStateOf(1)
 
     var tab by mutableStateOf(SideTab.Params)

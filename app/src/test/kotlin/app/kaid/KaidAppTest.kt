@@ -77,4 +77,25 @@ class KaidAppTest {
         assertTrue(next.open(java.nio.file.Path.of(next.state.value.open.single())))
         assertEquals("Phare au crépuscule", next.projects.single().session.project.value[NodeId("r")]?.name)
     }
+
+    @Test
+    fun theCountsInParallelStartAtOneAndAreTheLastChosen() {
+        val app = app(AppState())
+        assertTrue(app.newProject("Phares"))
+        val ui = app.projects.single().ui
+        assertEquals(1 to 1, ui.parallel to ui.versions)
+        ui.parallel = 3
+        ui.versions = 2
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        val deadline = System.currentTimeMillis() + 5_000
+        while (app.settings.parallelImages != 3 || app.settings.parallelVersions != 2) {
+            assertTrue(System.currentTimeMillis() < deadline, "The settings keep the counts: ${app.settings}")
+            Thread.sleep(20)
+        }
+        // Another window, and the next launch, start from them.
+        assertTrue(app.newProject("Phares"))
+        assertEquals(3 to 2, app.projects.last().ui.let { it.parallel to it.versions })
+        app.flush()
+        assertEquals(3 to 2, app().settings.let { it.parallelImages to it.parallelVersions })
+    }
 }

@@ -15,10 +15,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +36,7 @@ import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
 import app.kaid.ui.Pills
+import app.kaid.ui.SUBMIT_SHORTCUT
 import app.kaid.ui.Strings
 import app.kaid.ui.TextInput
 import app.kaid.ui.letter
@@ -168,6 +174,9 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
         }
         val canRun = ui.prompt.isNotBlank() && (selection.node.isRoot || selection.image != null)
         val run = { ui.run(project) }
+        // The prompt's lines stop before the button, as wide as its label.
+        val density = LocalDensity.current
+        var buttonWidth by remember { mutableStateOf(180.dp) }
         Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
             TextInput(
                 ui.prompt,
@@ -183,7 +192,7 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
                 onSubmit = { if (canRun) run() },
                 borderless = true,
                 background = colors.field,
-                contentPadding = PaddingValues(start = 14.dp, end = 180.dp, top = 10.dp, bottom = 10.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
             )
             KaidButton(
                 plan.button,
@@ -191,7 +200,8 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
                 primary = true,
                 enabled = canRun,
                 height = 30.dp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                shortcut = SUBMIT_SHORTCUT,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
             )
         }
     }
@@ -220,6 +230,9 @@ private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusR
         }
         val canRun = ui.prompt.isNotBlank()
         val run = { ui.run(project) }
+        // The prompt's lines stop before the button, as wide as its label.
+        val density = LocalDensity.current
+        var buttonWidth by remember { mutableStateOf(180.dp) }
         Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
             TextInput(
                 ui.prompt,
@@ -231,7 +244,7 @@ private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusR
                 onSubmit = { if (canRun) run() },
                 borderless = true,
                 background = colors.field,
-                contentPadding = PaddingValues(start = 14.dp, end = 180.dp, top = 10.dp, bottom = 10.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
             )
             KaidButton(
                 s.generateImages(ui.parallel),
@@ -239,7 +252,8 @@ private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusR
                 primary = true,
                 enabled = canRun,
                 height = 30.dp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                shortcut = SUBMIT_SHORTCUT,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
             )
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -78,6 +79,7 @@ import app.kaid.ui.Icons
 import app.kaid.ui.ImageCache
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
+import app.kaid.ui.SUBMIT_SHORTCUT
 import app.kaid.ui.Pills
 import app.kaid.ui.Spinner
 import app.kaid.ui.TextInput
@@ -135,8 +137,13 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, onClos
             val picture = resized(full, w, h)
             val model = MaskModel(picture.width, picture.height)
             initialMask?.let { model.addMask(it) }
-            MaskEditorState(source.copy(width = full.width, height = full.height), picture, model)
+            MaskEditorState(source.copy(width = full.width, height = full.height), picture, model).also { it.versions = ui.versions }
         }
+    }
+    // Its count of versions is the window's: chosen here, it is the next one there, and the settings keep it.
+    LaunchedEffect(state) {
+        val editor = state ?: return@LaunchedEffect
+        snapshotFlow { editor.versions }.collect { ui.versions = it }
     }
     val window = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1360.dp, 860.dp))
     val scope = rememberCoroutineScope()
@@ -508,23 +515,24 @@ private fun MaskPanel(editor: MaskEditorState, params: Params, onCancel: () -> U
         }
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(s.whatToChange, fontWeight = FontWeight.SemiBold, color = colors.text)
+            val empty = remember(model.revision) { model.isEmpty() }
+            val canApply = !empty && editor.prompt.isNotBlank()
             TextInput(
                 editor.prompt, { editor.prompt = it },
                 Modifier.fillMaxWidth().onFocusChanged { editor.typing = it.isFocused },
-                singleLine = false, minLines = 3,
+                singleLine = false, minLines = 3, onSubmit = { if (canApply) onApply() },
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.parallelVersions, color = colors.muted, fontSize = 12.sp)
                 Spacer(Modifier.width(8.dp))
                 Pills(listOf(1, 2, 3, 4), editor.versions, { editor.versions = it })
             }
-            val empty = remember(model.revision) { model.isEmpty() }
             if (empty) Text(s.maskEmpty, color = colors.faint, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 KaidButton(s.cancel, onClick = onCancel, height = 34.dp)
                 KaidButton(
-                    s.applyVersions(editor.versions), onClick = onApply, primary = true, enabled = !empty && editor.prompt.isNotBlank(),
-                    height = 34.dp, modifier = Modifier.weight(1f),
+                    s.applyVersions(editor.versions), onClick = onApply, primary = true, enabled = canApply,
+                    height = 34.dp, modifier = Modifier.weight(1f), shortcut = SUBMIT_SHORTCUT,
                 )
             }
         }

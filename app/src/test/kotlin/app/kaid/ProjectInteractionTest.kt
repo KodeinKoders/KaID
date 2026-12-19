@@ -98,6 +98,7 @@ class ProjectInteractionTest {
     @Test
     fun aPromptTypedAndGeneratedGivesItsImages() = runComposeUiTest {
         ui.select(sample.root)
+        ui.parallel = 2
         screen(this)
         val before = session.project.value[sample.root]!!.turns.size
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare sous la pluie")
@@ -149,9 +150,10 @@ class ProjectInteractionTest {
                 CompositionLocalProvider(LocalStrings provides French) { ProjectScreen(ui, "Vide", {}) }
             }
         }
+        // One image by default.
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare")
-        onNodeWithText(French.generateImages(2)).performClick()
-        waitUntil(timeoutMillis = 10_000) { session.project.value.roots.singleOrNull()?.turns?.single()?.images?.size == 2 }
+        onNodeWithText(French.generateImages(1)).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.project.value.roots.singleOrNull()?.turns?.single()?.images?.size == 1 }
     }
 
     @Test

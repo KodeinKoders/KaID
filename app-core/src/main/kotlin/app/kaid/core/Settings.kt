@@ -35,6 +35,8 @@ public enum class Language(public val tag: String) {
  * @property keepThoughts Whether the thoughts are kept in the project once the image came (else they are only shown while it is made).
  * @property language French until the user chooses: KaID speaks French first. Null for the system's ([Language.ofSystem]).
  * @property projectsFolder Where new projects are made; null for the default one ([KaidDirectories.defaultProjects]).
+ * @property parallelImages How many images a new prompt makes in parallel: the last count that the user chose, 1 until then.
+ * @property parallelVersions How many versions a change of an image makes in parallel: the last count that the user chose, 1 until then.
  */
 @Serializable
 public data class Settings(
@@ -46,6 +48,8 @@ public data class Settings(
     val projectsFolder: String? = null,
     /** Whether the user went through the welcome screen once (its "Commencer"). */
     val welcomed: Boolean = false,
+    val parallelImages: Int = 1,
+    val parallelVersions: Int = 1,
 ) {
     public val effectiveLanguage: Language get() = language ?: Language.ofSystem()
 

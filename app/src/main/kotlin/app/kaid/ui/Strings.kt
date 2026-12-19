@@ -410,7 +410,7 @@ internal object French : Strings {
     override val generate = "Générer"
     override val newBranchFrom = "Nouvelle branche depuis"
     override val newChildContext = "Crée un nœud enfant, la discussion ne change pas"
-    override fun createChild(versions: Int) = withVersions("Créer un nœud enfant", versions)
+    override fun createChild(versions: Int) = withVersions("Éditer", versions)
     override val newImageAfter = "Nouvelle image à la suite de"
     override fun newImageAfterVersion(letter: Char) = "Nouvelle image à la suite de la version $letter de"
     override fun newBranchFromVersion(letter: Char) = "Nouvelle branche depuis la version $letter de"
@@ -736,7 +736,7 @@ internal object English : Strings {
     override val generate = "Generate"
     override val newBranchFrom = "New branch from"
     override val newChildContext = "Makes a child node, the discussion does not change"
-    override fun createChild(versions: Int) = withVersions("Create a child node", versions)
+    override fun createChild(versions: Int) = withVersions("Edit", versions)
     override val newImageAfter = "New image after"
     override fun newImageAfterVersion(letter: Char) = "New image after version $letter of"
     override fun newBranchFromVersion(letter: Char) = "New branch from version $letter of"
