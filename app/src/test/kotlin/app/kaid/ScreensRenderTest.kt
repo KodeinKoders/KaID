@@ -40,7 +40,8 @@ class ScreensRenderTest {
     @AfterTest
     fun cleanUp() {
         scope.cancel()
-        folder.parent.deleteRecursively()
+        // A save that was on its way may still write while the folder goes: it is a temporary one, what is left of it does not matter.
+        runCatching { folder.parent.deleteRecursively() }
     }
 
     private fun warm() {

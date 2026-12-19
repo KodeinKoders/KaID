@@ -330,8 +330,9 @@ public class ProjectSession(
         _notices.update { notices -> notices.filter { it::class != notice::class } + notice }
     }
 
+    /** Adds [thought] to what the call [id] shows: a thought that starts with its bold title is a paragraph of its own, as the API sends one per event. */
     private fun appendThought(id: Long, thought: String) {
-        _calls.update { calls -> calls.map { if (it.id == id) it.copy(thoughts = it.thoughts + thought) else it } }
+        _calls.update { calls -> calls.map { if (it.id == id) it.copy(thoughts = joinThoughts(it.thoughts, thought)) else it } }
     }
 
     /**
@@ -382,4 +383,11 @@ public class ProjectSession(
         /** How long to wait before calling again when the API does not say. */
         public val RATE_LIMIT_WAIT: Duration = Duration.ofSeconds(30)
     }
+}
+
+/** [thoughts] followed by [next]: in a new paragraph when [next] starts a thought (its bold title), right after otherwise (a thought in pieces). */
+internal fun joinThoughts(thoughts: String, next: String): String = when {
+    thoughts.isEmpty() -> next
+    next.trimStart().startsWith("**") && !thoughts.endsWith("\n\n") -> thoughts.trimEnd() + "\n\n" + next.trimStart()
+    else -> thoughts + next
 }

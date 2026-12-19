@@ -155,4 +155,12 @@ class ProjectSessionTest {
         assertEquals(session.project.value, read)
         assertNull(session.results.value)
     }
+
+    @Test
+    fun eachThoughtIsAParagraph() {
+        assertEquals("**A** one", joinThoughts("", "**A** one"))
+        assertEquals("**A** one\n\n**B** two", joinThoughts("**A** one", "**B** two"))
+        assertEquals("**A** one\n\n**B** two", joinThoughts("**A** one\n", "**B** two"))
+        assertEquals("**A** one and more", joinThoughts("**A** one", " and more"))
+    }
 }

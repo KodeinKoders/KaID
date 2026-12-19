@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -229,7 +230,7 @@ private fun SegmentationResults(project: Project, result: ToolResult, ui: Projec
         }
     }
     val chosen = result.images.filterIndexed { i, _ -> i in checked }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KaidButton(
             acceptLabel(project, result, chosen.size, s),
             onClick = {
@@ -302,7 +303,7 @@ private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, s
         }
     }
     val chosen = result.images.filterIndexed { i, _ -> i in shown }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         KaidButton(
             acceptLabel(project, result, chosen.size, s),
             onClick = {

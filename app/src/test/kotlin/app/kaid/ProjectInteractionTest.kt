@@ -1,0 +1,167 @@
+@file:OptIn(ExperimentalTestApi::class)
+
+package app.kaid
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.geometry.Offset
+import app.kaid.core.Generator
+import app.kaid.core.Params
+import app.kaid.core.ProjectSession
+import app.kaid.core.gemini.GeminiClient
+import app.kaid.mask.MaskEditorContent
+import app.kaid.mask.MaskEditorState
+import app.kaid.mask.MaskModel
+import app.kaid.project.ProjectScreen
+import app.kaid.project.ProjectUi
+import app.kaid.ui.French
+import app.kaid.ui.KaidTheme
+import app.kaid.ui.LocalStrings
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Drives the project screen as the user does (typing, clicking, right-clicking, dragging), against a local server that answers as the Gemini
+ * API does: what the renders cannot tell, that the buttons do what they say.
+ */
+@OptIn(ExperimentalPathApi::class)
+class ProjectInteractionTest {
+    private val folder = Files.createTempDirectory("kaid-ui").resolve("Phares de Bretagne")
+    private val sample = SampleProject(folder)
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    private val requests = AtomicInteger()
+    private val bodies = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val sse = javaClass.getResource("/gemini/stream-thoughts.sse")!!.readText()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    init {
+        server.createContext("/") { exchange ->
+            bodies += exchange.requestBody.readAllBytes().decodeToString()
+            requests.incrementAndGet()
+            val bytes = sse.toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+    }
+
+    private val client = GeminiClient({ "k" }, baseUrl = "http://127.0.0.1:${server.address.port}/v1beta")
+    private val session = ProjectSession(sample.store, Generator(client, sample.store), scope, saveDelayMillis = 10)
+    private val ui = ProjectUi(session).apply {
+        params = Params(thinkingLevel = "medium")
+        expanded = setOf(sample.root)
+    }
+
+    @AfterTest
+    fun stop() {
+        scope.cancel()
+        server.stop(0)
+        // A save that was on its way may still write while the folder goes: it is a temporary one, what is left of it does not matter.
+        runCatching { folder.parent.deleteRecursively() }
+    }
+
+    private fun screen(test: androidx.compose.ui.test.ComposeUiTest) = test.setContent {
+        KaidTheme(dark = true) {
+            CompositionLocalProvider(LocalStrings provides French) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+    }
+
+    @Test
+    fun aPromptTypedAndGeneratedGivesItsImages() = runComposeUiTest {
+        ui.select(sample.root)
+        screen(this)
+        val before = session.project.value[sample.root]!!.turns.size
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Un phare sous la pluie")
+        onNodeWithText(French.generateImages(2)).performClick()
+        waitUntil(timeoutMillis = 10_000) {
+            session.project.value[sample.root]!!.turns.let { it.size == before + 1 && it.last().images.size == 2 }
+        }
+        val turn = session.project.value[sample.root]!!.turns.last()
+        assertEquals("Un phare sous la pluie", turn.prompt)
+        assertEquals(2, requests.get())
+        waitForIdle()
+        // The new turn is shown: its prompt is in the conversation.
+        onAllNodesWithText("Un phare sous la pluie").onFirst().assertExists()
+    }
+
+    @Test
+    fun theMenuOfANodeDuplicatesItsBranch() = runComposeUiTest {
+        ui.select(sample.root)
+        screen(this)
+        val before = session.project.value.nodes.size
+        onAllNodesWithText("Version de nuit").onFirst().performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.duplicateBranch).performClick()
+        waitUntil(timeoutMillis = 5_000) { session.project.value.nodes.size == before + 1 }
+    }
+
+    @Test
+    fun aSegmentationIsRunAndAcceptedIntoTheTree() = runComposeUiTest {
+        ui.select(sample.strip)
+        ui.selectFrame(sample.frame3, 0)
+        screen(this)
+        val before = session.project.value.nodes.size
+        val frames = session.project.value[sample.strip]!!.frames.size
+        onNodeWithText(French.segment).performClick()
+        waitForIdle()
+        onNodeWithText(French.run).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.results.value != null }
+        waitForIdle()
+        // One object, from the last image of the strip: it goes on the strip.
+        onNodeWithText(French.addToStrip).performClick()
+        waitUntil(timeoutMillis = 5_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 }
+        assertEquals(before, session.project.value.nodes.size)
+        assertTrue(bodies.last().contains("Segment"), "The request asks for a segmentation")
+    }
+
+    @Test
+    fun aMaskIsPaintedAndApplied() = runComposeUiTest {
+        val model = MaskModel(640, 360)
+        val editor = MaskEditorState(sample.storm.copy(width = 640, height = 360), picture(Scene.Storm), model)
+        var applied = false
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French) {
+                    MaskEditorContent(editor, Params(thinkingLevel = "medium"), {}, { applied = true }, { _, _ -> })
+                }
+            }
+        }
+        assertTrue(model.isEmpty())
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ajoute une mouette")
+        // A stroke across the middle of the canvas, which is in the middle of the window.
+        onNodeWithText("Image et masque").assertExists()
+        onRoot().performMouseInput {
+            moveTo(Offset(width * 0.35f, height * 0.5f))
+            press()
+            repeat(10) { moveBy(Offset(width * 0.01f, 0f)) }
+            release()
+        }
+        waitForIdle()
+        assertFalse(model.isEmpty(), "The stroke painted the selection")
+        onNodeWithText(French.applyVersions(1)).performClick()
+        assertTrue(applied)
+    }
+}

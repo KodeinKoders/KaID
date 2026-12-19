@@ -53,8 +53,10 @@ Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.js
 
 ## Tests
 
-- `app-core`: the rules of strips, the client against recorded SSE answers (`src/test/resources/gemini`, CRLF kept by `.gitattributes`) and a local HTTP server, the generator, the session.
-- `app`: `ScreensRenderTest` draws every screen with the design's sample project (`Rendering.kt`) with `ImageComposeScene`, in both themes, into `app/build/renders`. Compare them with `design/renders` after a change of the UI: the checks are few, the pictures are what tells.
+- `app-core`: the rules of strips, the client against recorded SSE answers (`src/test/resources/gemini`, CRLF kept by `.gitattributes`) and a local HTTP server, the generator, the session (parallel calls, failures, retries), and the real keychain under a throwaway service (`MacKeychainTest`, macOS only).
+- `app`: `ScreensRenderTest` and `StatesRenderTest` draw every screen with the design's sample project (`Rendering.kt`) with `ImageComposeScene`, in both themes, into `app/build/renders`: the project, the welcome, the settings, the new discussion, the mask editor, a generation that runs, the notices, the results of the tools. Compare them with `design/renders` after a change of the UI: the checks are few, the pictures are what tells.
+- `ProjectInteractionTest` drives the screen as the user does (`runComposeUiTest`: typing, clicking, right-clicking, painting) against a local server; `MaskModelTest` checks the mask's sizes and pixels, and that a stroke on a 2K image stays quick.
+- `LiveApiTest` calls the real API (see above): each operation, a 2K branch and a 4K upscale with the size of each request, a mask edit on a 2K image. What it found is in `ECARTS-API.adoc`.
 
 ## Conventions
 
