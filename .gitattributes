@@ -1,0 +1,2 @@
+# The server-sent events of the Gemini API end their lines with CRLF, as the recorded answers of the tests must.
+*.sse -text
