@@ -1,6 +1,8 @@
 package app.kaid.project
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -171,8 +173,16 @@ private fun TreeRowView(project: Project, row: TreeRow, ui: ProjectUi, store: Pr
             }
             Spacer(Modifier.width(6.dp))
             val thumb = node.thumbnail
-            Box(Modifier.size(44.dp, 25.dp).background(colors.chip, RoundedCornerShape(2.dp))) {
-                if (thumb != null) ProjectImage(store.image(thumb.file), Modifier.fillMaxSize(), maxSize = 96, contentScale = ContentScale.Crop)
+            // A node of several images, or of an image in versions, is a stack: two cards behind its picture.
+            val stacked = node.turns.sumOf { it.images.size } > 1 || node.frames.size > 1 || node.frames.any { it.versions.size > 1 }
+            Box(Modifier.size(48.dp, 29.dp)) {
+                if (stacked) {
+                    Box(Modifier.offset(4.dp, 0.dp).size(44.dp, 25.dp).background(colors.control, RoundedCornerShape(2.dp)).border(1.dp, colors.line, RoundedCornerShape(2.dp)))
+                    Box(Modifier.offset(2.dp, 2.dp).size(44.dp, 25.dp).background(colors.chip, RoundedCornerShape(2.dp)).border(1.dp, colors.line, RoundedCornerShape(2.dp)))
+                }
+                Box(Modifier.offset(0.dp, if (stacked) 4.dp else 2.dp).size(44.dp, 25.dp).background(colors.chip, RoundedCornerShape(2.dp))) {
+                    if (thumb != null) ProjectImage(store.image(thumb.file), Modifier.fillMaxSize(), maxSize = 96, contentScale = ContentScale.Crop)
+                }
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

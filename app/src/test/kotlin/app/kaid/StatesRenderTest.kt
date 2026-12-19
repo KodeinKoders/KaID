@@ -158,7 +158,7 @@ class StatesRenderTest {
         }
     }
 
-    private fun results(name: String, operation: Operation, sse: String, action: Action) {
+    private fun results(name: String, operation: Operation, sse: String, action: Action): ProjectUi {
         handler = { answer(it, 200, sse) }
         val ui = ui()
         ui.select(sample.root)
@@ -170,6 +170,7 @@ class StatesRenderTest {
         for (dark in listOf(true, false)) {
             render("results-$name-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
+        return ui
     }
 
     private val scene = picture(Scene.Dusk, 640, 360)
@@ -183,7 +184,15 @@ class StatesRenderTest {
     fun theResultsOfASegmentation() {
         val sse = caption("Phare\n") + image(cut(scene, ::lighthouse)) + caption("Rocher\n") + image(cut(scene, ::rock)) +
             caption("Soleil\n") + image(cut(scene, ::sun)) + done
-        results("segmentation", Operation.Segmentation, sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
+        val ui = results("segmentation", Operation.Segmentation, sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
+        // One object accepted: a child of the root's image, shown over the image it was cut from.
+        val target = session.acceptResults(session.results.value!!.images.take(1), listOf("Phare"))!!
+        ui.toolPanel = null
+        ui.selectTarget(target)
+        for (shown in listOf(false, true)) {
+            ui.showSegmentation = shown
+            render("segmentation-node-${if (shown) "shown" else "cutout"}-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
     }
 
     @Test

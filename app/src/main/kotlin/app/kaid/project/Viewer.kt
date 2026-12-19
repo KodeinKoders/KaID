@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,7 @@ import app.kaid.core.Frame
 import app.kaid.core.Image
 import app.kaid.core.ImageModels
 import app.kaid.core.Node
+import app.kaid.core.Operation
 import app.kaid.core.Project
 import app.kaid.core.ProjectStore
 import app.kaid.core.RunningCall
@@ -57,6 +59,7 @@ import app.kaid.core.Tool
 import app.kaid.core.Turn
 import app.kaid.core.canDeleteVersion
 import app.kaid.core.hasContinuation
+import app.kaid.core.position
 import app.kaid.ui.Icon
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
@@ -66,6 +69,7 @@ import app.kaid.ui.KaidMenu
 import app.kaid.ui.NumberBadge
 import app.kaid.ui.ProjectImage
 import app.kaid.ui.Spinner
+import app.kaid.ui.Toggle
 import app.kaid.ui.letter
 import app.kaid.ui.menu
 import app.kaid.ui.strings
@@ -184,13 +188,20 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
             return@Box
         }
         val ratio = ratioOf(image)
+        // A cutout of a segmentation is shown on a checkerboard, or over the image it was cut from ("Show the segmentation").
+        val segmentation = frame.operation == Operation.Segmentation
+        val source = if (segmentation) sourceOf(project, selection) else null
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
+            if (segmentation && ui.showSegmentation && source != null) {
+                ProjectImage(store.image(source.file), Modifier.width(width).aspectRatio(ratio).alpha(0.35f), maxSize = 2048)
+            }
             ProjectImage(
                 store.image(image.file),
                 Modifier.width(width).aspectRatio(ratio).border(1.dp, colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
                 maxSize = 2048,
                 description = frame.title,
+                checkerboard = segmentation && !ui.showSegmentation,
             ) {
                 val position = buildString {
                     append(s.imageOf(selection.frameIndex + 1, selection.node.frames.size))
@@ -199,9 +210,28 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
                 Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
                     Text(position, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
+                if (segmentation && source != null) {
+                    Row(
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color(0xB30F1014), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(s.showSegmentation, color = Color.White, fontSize = 11.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Toggle(ui.showSegmentation, { ui.showSegmentation = it })
+                    }
+                }
             }
         }
     }
+}
+
+/** The image that the frame of [selection] was made from: the one before it in its strip, or the image of the parent that the strip starts from. */
+private fun sourceOf(project: Project, selection: Resolved): Image? {
+    val node = selection.node
+    if (selection.frameIndex > 0) return node.frames[selection.frameIndex - 1].shown
+    val parent = node.parent ?: return null
+    val origin = node.origin ?: return null
+    return project.position(parent, origin)?.image
 }
 
 /**
