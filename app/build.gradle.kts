@@ -145,8 +145,9 @@ compose {
             vendor = "Kodein Koders"
             jvmArgs += "--enable-native-access=ALL-UNNAMED"
             jvmArgs += heapJvmArgs
-            // The Gemini API is called with java.net.http's HttpClient, which the runtime that Compose makes would not have.
-            modules("java.net.http")
+            // The Gemini API is called with java.net.http's HttpClient, which the runtime that Compose makes would not have; the others are what
+            // `suggestRuntimeModules` finds in the libraries. HTTPS to the API was checked with these modules only (`--limit-modules`).
+            modules("java.net.http", "jdk.unsupported", "java.instrument")
             macOS {
                 bundleID = "app.kaid"
                 dockName = "KaID"
