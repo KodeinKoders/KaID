@@ -41,6 +41,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import app.kaid.core.abandon
 import kotlin.test.assertTrue
 
 /**
@@ -163,5 +165,29 @@ class ProjectInteractionTest {
         assertFalse(model.isEmpty(), "The stroke painted the selection")
         onNodeWithText(French.applyVersions(1)).performClick()
         assertTrue(applied)
+    }
+
+    @Test
+    fun applyingAMaskSendsTheImageAndTheMaskAndKeepsTheMask() = kotlinx.coroutines.runBlocking {
+        for ((width, height) in listOf(1920 to 1080, 5440 to 3060)) {
+            bodies.clear()
+            val (w, h) = app.kaid.core.maskSize(width, height)
+            val model = MaskModel(w, h)
+            model.shape(app.kaid.mask.MaskTool.Rectangle, w / 2f, 0f, w.toFloat(), h / 2f, true)
+            val editor = MaskEditorState(sample.storm.copy(width = width, height = height), picture(Scene.Storm, w, h), model)
+            editor.prompt = "Ajoute une mouette"
+            editor.versions = 2
+            val ref = app.kaid.project.ImageRef(sample.strip, sample.storm.id)
+            app.kaid.mask.applyMask(editor, ui, ref, Params(thinkingLevel = "medium"))
+            kotlinx.coroutines.withTimeout(10_000) { while (bodies.size < 2 || session.calls.value.isNotEmpty()) kotlinx.coroutines.delay(20) }
+            // Nano Banana 3: the image and the mask, each marked, in every call.
+            assertTrue(bodies.all { "BASE_IMAGE" in it && "\"MASK\"" in it }, "The calls mark the base image and the mask")
+            val frame = session.project.value.nodes.flatMap { it.frames }.last { it.operation == app.kaid.core.Operation.MaskEdit && it.prompt == "Ajoute une mouette" }
+            val maskFile = assertNotNull(frame.mask)
+            val sent = javax.imageio.ImageIO.read(sample.store.image(maskFile).toFile())
+            assertEquals(w to h, sent.width to sent.height, "The mask is at the size that is sent")
+            assertEquals(2, frame.versions.size)
+            session.update { project -> project.nodes.firstOrNull { node -> node.frames.any { it.id == frame.id } }?.let { project.abandon(frame.id) } ?: project }
+        }
     }
 }

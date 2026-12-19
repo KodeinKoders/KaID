@@ -171,4 +171,45 @@ class LiveApiTest {
         settle()
         println("Mask edit: ${images(masked.node).last()}")
     }
+
+    /**
+     * A mask edit on a 4K upscale, which the mask editor sends made smaller, to 2048² pixels (its `maskSize`), with the mask at that size; and the
+     * mask editor's object tool: a segmentation of the object marked by a red circle.
+     */
+    @Test
+    fun aMaskOnA4kImageAndAMarkedObject() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        val root = session.start(Action.Generate("A Breton lighthouse at dusk, calm sea", nb3), 1)!!
+        settle()
+        val first = images(root.node).single()
+        session.runTool(Action.Upscale(root.node, first.id, nb3.copy(imageSize = "4K")))
+        settle()
+        val big = session.results.value!!.images.single()
+        val placed = session.acceptResults(listOf(big), listOf("4K"))!!
+        println("4K: ${big.width}×${big.height}")
+
+        val (w, h) = maskSize(big.width, big.height)
+        val source = ImageIO.read(store.image(big.file).toFile())
+        val base = BufferedImage(w, h, BufferedImage.TYPE_INT_RGB).also { it.createGraphics().apply { drawImage(source, 0, 0, w, h, null); dispose() } }
+        val mask = BufferedImage(w, h, BufferedImage.TYPE_BYTE_GRAY)
+        mask.createGraphics().apply { color = java.awt.Color.WHITE; fillRect(w / 2, 0, w / 2, h / 2); dispose() }
+        fun png(image: BufferedImage) = ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
+        val edited = session.start(Action.MaskEdit(placed.node, big.id, "Add a seagull flying in the masked area", nb3, png(mask), png(base)), 1)!!
+        settle()
+        println("Mask edit on a ${w}×$h base: ${images(edited.node).last()}")
+
+        val small = ImageIO.read(store.image(first.file).toFile())
+        val marked = BufferedImage(small.width, small.height, BufferedImage.TYPE_INT_RGB)
+        marked.createGraphics().apply {
+            drawImage(small, 0, 0, null)
+            color = java.awt.Color.RED
+            stroke = java.awt.BasicStroke(small.width / 120f)
+            val r = small.width / 40
+            drawOval(small.width / 2 - r, small.height / 2 - r, r * 2, r * 2)
+            dispose()
+        }
+        val objects = session.runOnce(Action.Segmentation(root.node, first.id, "", nb3, marked = png(marked)))
+        println("Marked object: ${objects.map { "${it.width}×${it.height} ${it.caption}" }}")
+        assertTrue(objects.isNotEmpty(), "The marked object was cut out")
+    }
 }

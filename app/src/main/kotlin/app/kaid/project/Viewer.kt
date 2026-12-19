@@ -600,7 +600,8 @@ internal fun GenerationPanel(calls: List<RunningCall>, ui: ProjectUi, modifier: 
             Spacer(Modifier.weight(1f))
             if (calls.isNotEmpty()) KaidButton(s.cancel, onClick = { calls.forEach { ui.session.cancel(it.id) } })
         }
-        val thoughts = calls.joinToString("\n\n") { it.thoughts }.trim()
+        // The thoughts of one call: those of the other versions are the same reasoning, made apart, and would repeat it.
+        val thoughts = calls.firstOrNull()?.thoughts.orEmpty().trim()
         if (thoughts.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).padding(12.dp)) {
                 Text(s.liveThoughts, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)

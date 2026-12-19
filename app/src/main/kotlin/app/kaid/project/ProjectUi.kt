@@ -37,6 +37,14 @@ internal class ProjectUi(val session: ProjectSession) {
     var node by mutableStateOf<NodeId?>(null)
         private set
 
+    /** The references of the "New discussion" window while it is open, which the project does not name yet. */
+    var draftReferences by mutableStateOf<List<String>>(emptyList())
+
+    init {
+        // The references of the composer and of the new discussion are files of the project's folder before a call names them.
+        session.held = { (params.references + draftReferences).toSet() }
+    }
+
     /** The frame of a strip that is shown; null for the last one. */
     var frame by mutableStateOf<StepId?>(null)
         private set

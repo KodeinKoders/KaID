@@ -283,19 +283,6 @@ internal fun pngBytes(image: BufferedImage): ByteArray = ByteArrayOutputStream()
     out.toByteArray()
 }
 
-/**
- * The pixels of the images that a mask edit sends at most: the API's "2K patch budget" of the base image, which a 2K image of Nano Banana 3
- * (2720 × 1530 in 16:9) fits in (see ECARTS-API.adoc).
- */
-internal const val MASK_BUDGET: Long = 2048L * 2048L
-
-/** The size at which an image of [width] × [height] is sent with a mask: as it is, or scaled down to [MASK_BUDGET] pixels. */
-internal fun maskSize(width: Int, height: Int): Pair<Int, Int> {
-    if (width.toLong() * height <= MASK_BUDGET) return width to height
-    val factor = kotlin.math.sqrt(MASK_BUDGET.toDouble() / (width.toLong() * height))
-    return (width * factor).toInt().coerceAtLeast(1) to (height * factor).toInt().coerceAtLeast(1)
-}
-
 /** [image] drawn at exactly [width] × [height]: the base image that goes with a mask of that size. */
 internal fun resized(image: BufferedImage, width: Int, height: Int): BufferedImage {
     if (image.width == width && image.height == height) return image

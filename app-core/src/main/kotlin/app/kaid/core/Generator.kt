@@ -346,3 +346,27 @@ public class Generator(
         }
     }
 }
+
+/** The side of the patches that the API counts a base image of a mask edit in. */
+private const val MASK_PATCH = 32
+
+/** The patches that a base image of a mask edit takes at most: the "2K budget", 2048² pixels in patches of 32 (see ECARTS-API.adoc). */
+public const val MASK_PATCHES: Int = (2048 / MASK_PATCH) * (2048 / MASK_PATCH)
+
+private fun maskPatches(width: Int, height: Int): Int = ((width + MASK_PATCH - 1) / MASK_PATCH) * ((height + MASK_PATCH - 1) / MASK_PATCH)
+
+/**
+ * The size at which an image of [width] × [height] is sent with a mask: as it is when it is in the 2K budget ([MASK_PATCHES]), else the
+ * biggest one of its proportions that is. A 2K image of Nano Banana 3 (2720 × 1530 in 16:9) is in it; the API refused 2730 × 1536.
+ */
+public fun maskSize(width: Int, height: Int): Pair<Int, Int> {
+    if (maskPatches(width, height) <= MASK_PATCHES) return width to height
+    // The factor that makes the pixels the budget, then smaller, a pixel at a time, until the patches are too.
+    var w = (width * kotlin.math.sqrt(2048.0 * 2048 / (width.toLong() * height))).toInt()
+    while (w > 1) {
+        val h = (height.toLong() * w / width).toInt().coerceAtLeast(1)
+        if (maskPatches(w, h) <= MASK_PATCHES) return w to h
+        w--
+    }
+    return 1 to 1
+}

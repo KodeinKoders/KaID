@@ -24,19 +24,24 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalPathApi::class)
 class ProjectSessionTest {
     private val folder = Files.createTempDirectory("kaid-session")
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+    // Threads of their own for the calls, so that one that is held back does not hold the others.
+    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply { executor = java.util.concurrent.Executors.newCachedThreadPool() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val requests = AtomicInteger()
 
     /** The answers of the server, in turn: an SSE body, or an error status. */
     private var answers: (Int) -> Pair<Int, String> = { 200 to sse }
 
+    /** The answers of the server by what is asked, when it is set: the body of the request. */
+    private var byRequest: ((String) -> Pair<Int, String>)? = null
+
     private val sse = javaClass.getResource("/gemini/stream-thoughts.sse")!!.readText()
 
     init {
         server.createContext("/") { exchange ->
-            exchange.requestBody.readAllBytes()
-            val (status, body) = answers(requests.getAndIncrement())
+            val request = exchange.requestBody.readAllBytes().decodeToString()
+            val n = requests.getAndIncrement()
+            val (status, body) = byRequest?.invoke(request) ?: answers(n)
             // -1: the connection drops, as when the network goes away.
             if (status == -1) {
                 exchange.close()
@@ -162,5 +167,34 @@ class ProjectSessionTest {
         assertEquals("**A** one\n\n**B** two", joinThoughts("**A** one", "**B** two"))
         assertEquals("**A** one\n\n**B** two", joinThoughts("**A** one\n", "**B** two"))
         assertEquals("**A** one and more", joinThoughts("**A** one", " and more"))
+    }
+
+    @Test
+    fun aProjectWrittenWhileCallsRanIsReadWithoutThem() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        val first = session.project.value.node(root).rootImages.single()
+        val strip = session.start(Action.Variation(root, first.id, "a", Params()), 1)!!.node
+        waitForCalls()
+        // Two calls that never answer: one gives a version, the other nothing, and the window closes.
+        val gate = java.util.concurrent.CountDownLatch(1)
+        val answered = java.util.concurrent.atomic.AtomicBoolean()
+        byRequest = { request ->
+            // The first version of "b" comes; the other one, and the turn "another", wait.
+            if ("\"b\"" in request && answered.compareAndSet(false, true)) 200 to sse
+            else { gate.await(10, java.util.concurrent.TimeUnit.SECONDS); 200 to sse }
+        }
+        val a = session.project.value.node(strip).frames.single().shown!!
+        session.start(Action.Variation(strip, a.id, "b", Params()), 2)
+        session.start(Action.Generate("another", Params()), count = 1, root = root)
+        runBlocking { withTimeout(10_000) { while (session.project.value.node(strip).frames.last().versions.isEmpty()) delay(20) } }
+        session.flush()
+        // As the next launch reads it: the frame keeps the version that came and waits for no other; the turn that got nothing is gone.
+        val again = ProjectSession(store, Generator(GeminiClient({ "k" }, baseUrl = "http://127.0.0.1:1/v1beta"), store), scope)
+        val project = again.project.value
+        assertEquals(listOf(1), project.node(strip).frames.drop(1).map { it.versions.size })
+        assertEquals(1, project.node(strip).frames.last().count)
+        gate.countDown()
+        assertEquals(1, project.node(root).turns.size)
     }
 }

@@ -104,6 +104,13 @@ public class ProjectSession(
     /** The results of the last tool that makes several images, until they go into the tree or are dismissed. */
     public val results: StateFlow<ToolResult?> = _results.asStateFlow()
 
+    /**
+     * The files that the windows hold and the project does not name yet: the references of a prompt being written. They are not collected, however
+     * long the prompt takes.
+     */
+    @Volatile
+    public var held: () -> Set<String> = { emptySet() }
+
     private val jobs = HashMap<Long, Job>()
     private val ids = AtomicLong()
     private val writer: Job
@@ -123,7 +130,8 @@ public class ProjectSession(
     private fun save(project: Project) {
         try {
             store.save(project)
-            store.collect(project, keep = _results.value?.images?.flatMap { listOfNotNull(it.file, it.signature) }.orEmpty().toSet())
+            val results = _results.value?.images?.flatMap { listOfNotNull(it.file, it.signature) }.orEmpty()
+            store.collect(project, keep = results.toSet() + held())
         } catch (e: Exception) {
             logger.error("Cannot save the project {}", store.folder, e)
         }

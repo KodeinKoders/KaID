@@ -69,6 +69,7 @@ import app.kaid.core.Image
 import app.kaid.core.ImageModels
 import app.kaid.core.Params
 import app.kaid.core.gemini.GeminiException
+import app.kaid.core.maskSize
 import app.kaid.core.position
 import app.kaid.project.ImageRef
 import app.kaid.project.ProjectUi
@@ -167,21 +168,29 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, onClos
                 onFindObject = { x, y -> findObject(editor, ui, ref, params, x, y, scope) },
                 onApply = {
                     scope.launch {
-                        val (w, h) = maskSize(editor.source.width, editor.source.height)
-                        val (mask, base) = withContext(Dispatchers.Default) {
-                            val mask = pngBytes(editor.model.binaryMask(w, h))
-                            // The image is sent at the mask's size when it is over the 2K budget of pixels; as it is otherwise.
-                            val base = if (w != editor.source.width || h != editor.source.height) pngBytes(resized(editor.picture, w, h)) else null
-                            mask to base
-                        }
-                        val name = ui.session.writeFile(mask)
-                        ui.start(Action.MaskEdit(ref.node, ref.image, editor.prompt.trim(), params, mask, base), editor.versions, mask = name)
+                        applyMask(editor, ui, ref, params)
                         onClose()
                     }
                 },
             )
         }
     }
+}
+
+/**
+ * Starts the mask edit of [editor] on the image [ref]: the mask, white where it is selected, at the size of the image (or of the 2K budget,
+ * with the image made as small, see [maskSize]), written in the project for the frame to keep, and its versions in parallel.
+ */
+internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params) {
+    val (w, h) = maskSize(editor.source.width, editor.source.height)
+    val (mask, base) = withContext(Dispatchers.Default) {
+        val mask = pngBytes(editor.model.binaryMask(w, h))
+        // The image is sent at the mask's size when it is over the 2K budget of pixels; as it is otherwise.
+        val base = if (w != editor.source.width || h != editor.source.height) pngBytes(resized(editor.picture, w, h)) else null
+        mask to base
+    }
+    val name = ui.session.writeFile(mask)
+    ui.start(Action.MaskEdit(ref.node, ref.image, editor.prompt.trim(), params, mask, base), editor.versions, mask = name)
 }
 
 /** The editor's keys: B, E, R, O, L, the tools; X, add or subtract; ⌘Z, ⌘⇧Z; ⌘= and ⌘-, the zoom; Escape closes. */

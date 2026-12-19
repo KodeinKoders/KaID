@@ -1,5 +1,6 @@
 package app.kaid.mask
 
+import app.kaid.core.maskSize
 import androidx.compose.ui.graphics.toPixelMap
 import java.awt.image.BufferedImage
 import kotlin.test.Test
@@ -9,15 +10,8 @@ import kotlin.test.assertTrue
 
 class MaskModelTest {
     @Test
-    fun aTwoKImageOfNanoBanana3IsSentAsItIs() {
-        assertEquals(2720 to 1530, maskSize(2720, 1530))
-        assertEquals(2048 to 2048, maskSize(2048, 2048))
-    }
-
-    @Test
     fun aFourKImageIsScaledToTheBudgetWithItsMaskAtTheSameSize() {
         val (w, h) = maskSize(5440, 3060)
-        assertTrue(w.toLong() * h <= MASK_BUDGET)
         assertEquals(16.0 / 9.0, w.toDouble() / h, 0.01)
         val base = resized(BufferedImage(5440, 3060, BufferedImage.TYPE_INT_RGB), w, h)
         val model = MaskModel(w, h)

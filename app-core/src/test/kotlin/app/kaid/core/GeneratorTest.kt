@@ -96,4 +96,25 @@ class GeneratorTest {
         assertEquals(false, lite.transparent)
         assertEquals("4K", Params(imageSize = "4K").forModel(ImageModels.nanoBanana21).imageSize)
     }
+
+    /** The sizes that the API asked for, when it refused bigger ones of each format (see ECARTS-API.adoc), and those it took. */
+    @Test
+    fun theBaseOfAMaskFitsTheBudgetOfTheApi() {
+        assertEquals(2720 to 1530, maskSize(2720, 1530))
+        assertEquals(2048 to 2048, maskSize(2048, 2048))
+        assertEquals(1344 to 756, maskSize(1344, 756))
+        val refused = mapOf(
+            (2144 to 2144) to (2048 to 2048), (2626 to 1751) to (2495 to 1664), (2476 to 1857) to (2336 to 1752),
+            (2859 to 1608) to (2674 to 1504), (1608 to 2859) to (1504 to 2674), (3276 to 1404) to (3061 to 1312), (2730 to 1536) to (2720 to 1530),
+        )
+        for ((size, asked) in refused) {
+            val (w, h) = maskSize(size.first, size.second)
+            // In the budget, and at least as big as what the API asked for, which is cautious: it took 2496 × 1664 (asked 2495 × 1664),
+            // 2720 × 1529 (asked 2674 × 1504), 2347 × 1760 (asked 2336 × 1752) and 3104 × 1330 (asked 3061 × 1312).
+            assertTrue(((w + 31) / 32) * ((h + 31) / 32) <= MASK_PATCHES, "$size gives ${w}x$h, over the budget")
+            assertTrue(w >= asked.first - 1 && h >= asked.second - 1, "$size gives ${w}x$h, smaller than $asked")
+        }
+        val (w, h) = maskSize(5376, 3024)
+        assertTrue(((w + 31) / 32) * ((h + 31) / 32) <= MASK_PATCHES)
+    }
 }

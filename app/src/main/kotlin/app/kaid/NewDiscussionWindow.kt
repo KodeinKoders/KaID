@@ -83,6 +83,9 @@ internal fun NewDiscussionWindow(app: KaidApp, ui: ProjectUi, onClose: () -> Uni
         Params(includeThoughts = app.settings.showThoughts).forModel(ImageModels.of(app.settings.defaultModel))
     }
     var params by remember { mutableStateOf(initial) }
+    // Its references are held while it is open: the project does not name them before the call.
+    DisposableEffect(Unit) { onDispose { ui.draftReferences = emptyList() } }
+    LaunchedEffect(params.references) { ui.draftReferences = params.references }
     DecoratedWindow(
         onCloseRequest = onClose,
         title = s.newDiscussionTitle,
