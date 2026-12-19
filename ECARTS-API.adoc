@@ -106,6 +106,22 @@ KaID garde les échanges les plus proches de l'image de départ, dans la limite 
 Cela fait deux échanges en 2K, et une dizaine en 1K.
 L'image de départ est toujours envoyée, quel que soit son poids.
 
+=== L'historique d'une discussion part sans ses images
+
+La spécification envoie chaque prompt d'une discussion seul.
+À la demande de l'utilisateur, KaID envoie avec un nouveau prompt ceux qui le précèdent dans la discussion, sans leurs images ni leurs images de référence (`Generator.promptHistory`) : ainsi « la même scène, mais en hiver » sait de quelle scène il s'agit.
+
+Des appels réels, au format 1K, ont départagé deux façons de le faire.
+
+* Les prompts passés, chacun comme un message de l'utilisateur, à la suite : NB3 et NB 2.1 dessinent la nouvelle demande, mais Flash-Lite a répondu à toutes à la fois, dans une image coupée en deux (le crépuscule, puis la neige).
+* Chaque prompt passé suivi d'une réponse du modèle en texte seul, `[image]`, qui tient lieu de l'image : chaque modèle ne dessine que la nouvelle demande.
+L'API accepte cette réponse sans signature de pensée : la signature n'est exigée que sur une image du modèle.
+
+KaID fait la seconde.
+Le prompt seul (« la même scène, mais en hiver, sous la neige ») a donné une place enneigée sans phare ; avec l'historique, le phare du premier prompt, sous la neige.
+Le texte ne pèse rien : tout l'historique part, sans rognage.
+Le tour garde le nombre de prompts envoyés avec lui (`Turn.history`), que l'onglet Infos affiche.
+
 === Les pensées n'arrivent qu'au niveau `high`
 
 Un appel réel le montre : avec `includeThoughts: true`, NB3 ne renvoie aucune pensée aux niveaux `minimal` et `medium`, alors que ses jetons de réflexion sont facturés.

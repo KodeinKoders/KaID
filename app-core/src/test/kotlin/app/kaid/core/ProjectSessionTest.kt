@@ -88,6 +88,15 @@ class ProjectSessionTest {
     }
 
     @Test
+    fun aSecondPromptOfARootSaysHowManyPromptsWentWithIt() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        session.start(Action.Generate("in winter", Params(), root), count = 1)
+        waitForCalls()
+        assertEquals(listOf(0, 1), session.project.value.node(root).turns.map { it.history })
+    }
+
+    @Test
     fun aFailedCallIsForgottenAndTheOthersKept() {
         answers = { n -> if (n == 1) 500 to """{"error":{"code":500,"message":"boom","status":"INTERNAL"}}""" else 200 to sse }
         val root = session.start(Action.Generate("a lighthouse", Params()), count = 3)!!.node
@@ -186,7 +195,7 @@ class ProjectSessionTest {
         }
         val a = session.project.value.node(strip).frames.single().shown!!
         session.start(Action.Variation(strip, a.id, "b", Params()), 2)
-        session.start(Action.Generate("another", Params()), count = 1, root = root)
+        session.start(Action.Generate("another", Params(), root), count = 1)
         runBlocking { withTimeout(10_000) { while (session.project.value.node(strip).frames.last().versions.isEmpty()) delay(20) } }
         session.flush()
         // As the next launch reads it: the frame keeps the version that came and waits for no other; the turn that got nothing is gone.

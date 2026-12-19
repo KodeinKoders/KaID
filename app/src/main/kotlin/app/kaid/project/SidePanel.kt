@@ -298,7 +298,11 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
         s.model to ImageModels.of(params.model).label,
         s.format to params.aspectRatio,
         s.size to "${image.width} × ${image.height}",
-        s.context to if (node.isRoot) s.contextRoot else s.contextValue(project.context(node.id, image.id).size),
+        s.context to when {
+            !node.isRoot -> s.contextValue(project.context(node.id, image.id).size)
+            (turn?.history ?: 0) > 0 -> s.contextRootHistory(turn!!.history)
+            else -> s.contextRoot
+        },
         created?.let { s.created to it },
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -216,7 +216,7 @@ internal class ProjectUi(val session: ProjectSession) {
             if (rootMode == RootMode.Child && image != null) {
                 session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
             } else {
-                session.start(Action.Generate(text, params), parallel, root = selection.node.id)
+                session.start(Action.Generate(text, params, selection.node.id), parallel)
             }
         } else {
             val image = selection.image ?: return false

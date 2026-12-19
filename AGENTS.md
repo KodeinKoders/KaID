@@ -18,10 +18,10 @@ The specification is `design/spec-snapshot.md` (French), the design is `design/*
 
 ## The model, in short
 
-- A **root** (a discussion) has **turns**: a prompt and its images, made by independent calls in parallel.
+- A **root** (a discussion) has **turns**: a prompt and its images, made by independent calls in parallel. A new prompt goes with the prompts of the root before it, but not their images (`Generator.promptHistory`, the user's choice against the specification: see `ECARTS-API.adoc`).
 - A **strip** has **frames**: one image made from the one before, with up to four **versions** and a `retained` index.
 - A strip starts from an image (`origin`) of its parent. Continuing from an image is a `Continuation` (`Project.continuation` in `Strips.kt`): `RootTurn`, `RootChild`, `Append`, `Branch`, `Cut`, `SiblingBranch`. `Project.place()` applies it. **All the rules of the tree are in `Strips.kt` and tested in `StripsTest`**: the UI asks them, it never edits nodes by itself.
-- Deleting a node merges its only remaining child into its parent; the context of a call follows the branch back to its root (`Generator.request`), trimmed to 14 images and 12 MB of files (thought signatures included: they are big, see `ECARTS-API.adoc`).
+- Deleting a node merges its only remaining child into its parent; the context of a call follows the branch back to its root (`Generator.request`), trimmed to 14 images and 64 MB of files (thought signatures included: they are big, see `ECARTS-API.adoc`).
 - A model's image goes back to the API **with its thought signature**, kept next to it as `images/<file>.sig`; without it, the API answers 400.
 
 ## Threads and state

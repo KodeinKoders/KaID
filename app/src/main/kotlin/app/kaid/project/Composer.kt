@@ -59,7 +59,13 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
                 Continuation.RootChild, s.newBranchFrom, "Image $number", s.newChildContext, s.createChild(ui.versions), null, ui.versions,
             )
         }
-        val sub = if (ui.parallel > 1) s.independentCalls(ui.parallel) else s.singleCallNoContext
+        // The prompts of the root go with the new one, not their images (Generator.promptHistory).
+        val history = node.turns.count { it.prompt.isNotBlank() }
+        val sub = when {
+            history == 0 -> if (ui.parallel > 1) s.independentCalls(ui.parallel) else s.singleCallNoContext
+            ui.parallel > 1 -> s.previousPrompts(history) + " · " + s.parallelCalls(ui.parallel)
+            else -> s.previousPrompts(history)
+        }
         return ComposerPlan(Continuation.RootTurn, s.newPromptFromScratch, null, sub, s.generateImages(ui.parallel), null, ui.parallel)
     }
     val frame = selection.frame

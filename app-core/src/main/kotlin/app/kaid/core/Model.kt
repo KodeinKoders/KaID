@@ -137,9 +137,10 @@ public data class Params(
 }
 
 /**
- * A prompt of a root and the images it made from nothing, 1 to 4 calls in parallel.
+ * A prompt of a root and the images it made, 1 to 4 calls in parallel, with the prompts of the root before it but not their images.
  *
  * @property count How many images were asked: those that are not yet in [images] are coming, or failed.
+ * @property history How many prompts of the root went with it ([Generator.promptHistory]): none in a project of a KaID that sent the prompt alone.
  */
 @Serializable
 public data class Turn(
@@ -149,6 +150,7 @@ public data class Turn(
     val count: Int = 1,
     val images: List<Image> = emptyList(),
     val createdAt: Long = 0,
+    val history: Int = 0,
 )
 
 /**

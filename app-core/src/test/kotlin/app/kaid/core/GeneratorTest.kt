@@ -50,6 +50,26 @@ class GeneratorTest {
     }
 
     @Test
+    fun aNewPromptOfARootGoesWithThePromptsBeforeItButNotTheirImages() {
+        val reference = store.writeImage(ByteArray(10) { 2 })
+        val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse at dusk", Params(references = listOf(reference)), 2, listOf(image(), image())))
+        val project = one.addTurn(root, Turn(StepId.random(), "with a storm", Params(), 1, listOf(image())))
+        val contents = generator.request(project, Action.Generate("the same in winter", Params(), root)).contents
+        assertEquals(listOf("user", "model", "user", "model", "user"), contents.map { it.role })
+        assertEquals(listOf("a lighthouse at dusk", "with a storm", "the same in winter"), contents.filter { it.role == "user" }.map { (it.parts.single() as Part.Text).text })
+        // Each answer stands for the images, which stay home with their signatures; the references of a prompt before do not go either.
+        contents.filter { it.role == "model" }.forEach { assertEquals(Generator.PREVIOUS_IMAGE, (it.parts.single() as Part.Text).text) }
+        assertTrue(contents.none { content -> content.parts.any { it is Part.Blob } })
+    }
+
+    @Test
+    fun aNewDiscussionGoesAlone() {
+        val (project, _) = branch(image())
+        val contents = generator.request(project, Action.Generate("a lighthouse", Params())).contents
+        assertEquals(listOf("user"), contents.map { it.role })
+    }
+
+    @Test
     fun anImageWithoutSignatureStartsTheContextAsTheUsersImage() {
         val (project, node) = branch(image(), image(signature = 0), image())
         val last = project.node(node).frames.last().shown!!

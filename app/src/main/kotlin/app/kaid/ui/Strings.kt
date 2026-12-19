@@ -88,6 +88,9 @@ internal interface Strings {
     val newPromptFromScratch: String
     fun independentCalls(count: Int): String
     val singleCallNoContext: String
+    fun previousPrompts(count: Int): String
+    fun parallelCalls(count: Int): String
+    fun contextRootHistory(count: Int): String
     fun generateImages(count: Int): String
     val generate: String
     val newBranchFrom: String
@@ -398,6 +401,11 @@ internal object French : Strings {
     override val newPromptFromScratch = "Nouveau prompt, à partir de zéro"
     override fun independentCalls(count: Int) = "$count appels indépendants, lancés en parallèle, même prompt et mêmes paramètres"
     override val singleCallNoContext = "Un seul appel, sans contexte : seul le prompt compte"
+    override fun previousPrompts(count: Int) =
+        if (count == 1) "Contexte : le prompt précédent, sans son image" else "Contexte : les $count prompts précédents, sans leurs images"
+    override fun parallelCalls(count: Int) = "$count appels en parallèle"
+    override fun contextRootHistory(count: Int) =
+        if (count == 1) "Le prompt, après le précédent (sans image)" else "Le prompt, après les $count précédents (sans images)"
     override fun generateImages(count: Int) = if (count > 1) "Générer $count images" else "Générer"
     override val generate = "Générer"
     override val newBranchFrom = "Nouvelle branche depuis"
@@ -719,6 +727,11 @@ internal object English : Strings {
     override val newPromptFromScratch = "New prompt, from scratch"
     override fun independentCalls(count: Int) = "$count independent calls, in parallel, same prompt and same parameters"
     override val singleCallNoContext = "One call, without context: only the prompt counts"
+    override fun previousPrompts(count: Int) =
+        if (count == 1) "Context: the previous prompt, without its image" else "Context: the $count previous prompts, without their images"
+    override fun parallelCalls(count: Int) = "$count calls in parallel"
+    override fun contextRootHistory(count: Int) =
+        if (count == 1) "The prompt, after the previous one (no image)" else "The prompt, after the $count previous ones (no images)"
     override fun generateImages(count: Int) = if (count > 1) "Generate $count images" else "Generate"
     override val generate = "Generate"
     override val newBranchFrom = "New branch from"

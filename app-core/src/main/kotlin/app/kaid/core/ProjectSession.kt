@@ -148,10 +148,9 @@ public class ProjectSession(
      * once, empty, and each image goes into it as its call returns it. Returns where the new turn or frame is, which the window shows; null when
      * the request cannot be made.
      *
-     * @param root The root that a new prompt ([Action.Generate]) goes to; null for a new discussion.
      * @param mask The file of the mask, which the frame keeps (a mask edit).
      */
-    public fun start(action: Action, count: Int, root: NodeId? = null, mask: String? = null): Placement.Target? {
+    public fun start(action: Action, count: Int, mask: String? = null): Placement.Target? {
         val now = System.currentTimeMillis()
         val before = project.value
         // The image may have gone since the action was asked (deleted, or moved by a cut before a retry).
@@ -167,8 +166,10 @@ public class ProjectSession(
         val step = StepId.random()
         when (action) {
             is Action.Generate -> {
-                val turn = Turn(step, action.prompt, action.params, count, createdAt = now)
+                val history = action.root?.let { before[it] }?.turns?.count { it.prompt.isNotBlank() } ?: 0
+                val turn = Turn(step, action.prompt, action.params, count, createdAt = now, history = history)
                 update { project ->
+                    val root = action.root
                     if (root != null && project[root] != null) {
                         target = root
                         project.addTurn(root, turn)
@@ -204,7 +205,7 @@ public class ProjectSession(
         retry = {
             val holder = project.value.nodeOf(step)
             if (holder == null) {
-                start(action, 1, root, mask)
+                start(action, 1, mask = mask)
             } else {
                 update { it.expectCall(step) }
                 val expected = project.value.nodeOf(step)?.let { n -> n.turns.firstOrNull { it.id == step }?.count ?: n.frames.firstOrNull { it.id == step }?.count } ?: 1

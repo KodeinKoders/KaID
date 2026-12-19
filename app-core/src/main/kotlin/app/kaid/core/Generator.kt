@@ -21,8 +21,11 @@ public sealed interface Action {
     public val params: Params
     public val operation: Operation
 
-    /** A prompt from nothing: an image of a root's turn. Only the prompt counts, not the images before. */
-    public data class Generate(override val prompt: String, override val params: Params) : Action {
+    /**
+     * A new prompt of [root], or of a new discussion when it is null: an image of a root's turn. The prompts of the root before it go with it, not
+     * their images ([Generator.promptHistory]).
+     */
+    public data class Generate(override val prompt: String, override val params: Params, val root: NodeId? = null) : Action {
         override val operation: Operation get() = Operation.Generation
     }
 
@@ -155,7 +158,7 @@ public class Generator(
             transparent = params.transparent && model.transparent,
         )
         return when (action) {
-            is Action.Generate -> base.copy(contents = listOf(Content("user", references + Part.Text(action.prompt))))
+            is Action.Generate -> base.copy(contents = promptHistory(project, action.root) + Content("user", references + Part.Text(action.prompt)))
             is Action.Variation -> base.copy(
                 // The output keeps the format of the image, unless the user chose another one than its own.
                 contents = contextContents(project, action.node, action.source, references, action.prompt, references.size),
@@ -202,6 +205,20 @@ public class Generator(
                     task = "UPSCALE",
                 )
             }
+        }
+    }
+
+    /**
+     * The prompts of [root] before a new one, without their images nor their references: each the user's prompt, then the model's answer as a text
+     * that stands for its image ([PREVIOUS_IMAGE]). The model reads what the discussion asked; the images, heavy with their signatures, stay home.
+     *
+     * The answer tells the model that a prompt was answered: without it, Nano Banana 2 Lite answers every prompt of the history in one image (see
+     * `ECARTS-API.adoc`). A model's text needs no thought signature.
+     */
+    internal fun promptHistory(project: Project, root: NodeId?): List<Content> {
+        val node = root?.let { project[it] }?.takeIf { it.isRoot } ?: return emptyList()
+        return node.turns.filter { it.prompt.isNotBlank() }.flatMap { turn ->
+            listOf(Content("user", listOf(Part.Text(turn.prompt))), Content("model", listOf(Part.Text(PREVIOUS_IMAGE))))
         }
     }
 
@@ -288,6 +305,9 @@ public class Generator(
          * keep two exchanges of 2K images, whose signatures weigh 20 MB each, and about ten of 1K images (see ECARTS-API.adoc).
          */
         public const val MAX_BYTES: Long = 64L * 1024 * 1024
+
+        /** The model's answer to a prompt of a root's history: the image that it made, which is not sent ([promptHistory]). */
+        internal const val PREVIOUS_IMAGE: String = "[image]"
 
         /** Said to a model that takes no mask, with the image and the mask. */
         internal const val MASK_INSTRUCTION: String =
