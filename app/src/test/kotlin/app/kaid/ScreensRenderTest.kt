@@ -1,0 +1,158 @@
+package app.kaid
+
+import app.kaid.core.Generator
+import app.kaid.core.Params
+import app.kaid.core.ProjectSession
+import app.kaid.core.Settings
+import app.kaid.core.gemini.GeminiClient
+import app.kaid.mask.MaskEditorContent
+import app.kaid.mask.MaskEditorState
+import app.kaid.mask.MaskModel
+import app.kaid.mask.MaskTool
+import app.kaid.project.ProjectScreen
+import app.kaid.project.ProjectUi
+import app.kaid.ui.English
+import app.kaid.ui.ImageCache
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+/**
+ * Draws KaID's screens with the design's sample project, in both themes, into `build/renders`: what is compared with `design/renders`. The checks
+ * are few (the window has its parts); the pictures are what is looked at.
+ */
+@OptIn(ExperimentalPathApi::class)
+class ScreensRenderTest {
+    private val folder = Files.createTempDirectory("kaid-render").resolve("Phares de Bretagne")
+    private val sample = SampleProject(folder)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val client = GeminiClient({ null }, baseUrl = "http://127.0.0.1:9/v1beta")
+    private val session = ProjectSession(sample.store, Generator(client, sample.store), scope)
+
+    @AfterTest
+    fun cleanUp() {
+        scope.cancel()
+        folder.parent.deleteRecursively()
+    }
+
+    private fun warm() {
+        Files.list(sample.store.images).use { files -> files.forEach { ImageCache.load(it, 0); ImageCache.load(it, 220) } }
+    }
+
+    private fun ui(): ProjectUi = ProjectUi(session).apply {
+        params = Params(thinkingLevel = "medium")
+        expanded = setOf(sample.root)
+    }
+
+    @Test
+    fun theStripOfTheDesign() {
+        warm()
+        for (dark in listOf(true, false)) {
+            val ui = ui()
+            ui.select(sample.strip)
+            ui.selectFrame(sample.frame3, 0)
+            ui.versions = 3
+            val image = render("project-strip-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            assertTrue(image.width == 1440)
+        }
+    }
+
+    @Test
+    fun aCutFromTheFirstImage() {
+        warm()
+        val ui = ui()
+        ui.select(sample.strip)
+        ui.selectFrame(app.kaid.core.StepId("f1"))
+        ui.versions = 3
+        render("project-cut-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
+    fun aSiblingBranchFromAVersion() {
+        warm()
+        val ui = ui()
+        ui.select(sample.strip)
+        ui.selectFrame(app.kaid.core.StepId("f2"), 0)
+        render("project-sibling-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
+    fun theRootOfTheDesign() {
+        warm()
+        for (dark in listOf(true, false)) {
+            val ui = ui()
+            ui.select(sample.root)
+            ui.selectRootImage(sample.dusk.id)
+            render("project-root-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+        val ui = ui()
+        ui.select(sample.root)
+        render("project-root-english", 1440, 920, true, English) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
+    fun theThoughtsAndTheInformation() {
+        warm()
+        val ui = ui()
+        ui.select(sample.root)
+        ui.selectRootImage(sample.dusk.id)
+        ui.tab = app.kaid.project.SideTab.Thoughts
+        render("project-thoughts-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        ui.tab = app.kaid.project.SideTab.Info
+        render("project-info-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
+    fun theWelcomeAndTheSettings() {
+        for (dark in listOf(true, false)) {
+            val t = if (dark) "dark" else "light"
+            render("welcome-$t", 760, 560, dark) { WelcomeContent("", client, onStart = {}) }
+            render("welcome-valid-$t", 760, 560, dark) {
+                WelcomeContent("AIzaSyFAKE", client, onStart = {}, initialTest = KeyTest.Valid(listOf("Nano Banana 3", "Nano Banana 2.1", "Nano Banana 2 Lite")))
+            }
+            for (section in SettingsSection.entries) {
+                render("settings-${section.name.lowercase()}-$t", 980, 680, dark) {
+                    SettingsContent(Settings(), "AIzaSyFAKE", client, Path.of("/Users/someone/Pictures/KaID"), {}, {}, section, KeyTest.Valid(listOf("a", "b", "c")))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theNewDiscussion() {
+        for (dark in listOf(true, false)) {
+            render("new-discussion-${if (dark) "dark" else "light"}", 860, 790, dark) {
+                NewDiscussionContent(
+                    sample.store, Params(thinkingLevel = "medium", references = listOf(sample.pastel.file, sample.dawn.file)), {}, {}, { _, _ -> },
+                    initialPrompt = "Un phare breton au crépuscule, mer calme, lumière dorée",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun theMaskEditor() {
+        val picture = picture(Scene.Storm, 1920, 1080)
+        val model = MaskModel(1920, 1080)
+        model.shape(MaskTool.Ellipse, 640f, 640f, 940f, 820f, true)
+        model.addSelection()
+        model.shape(MaskTool.Rectangle, 1150f, 1000f, 1450f, 1150f, true)
+        for (dark in listOf(true, false)) {
+            val editor = MaskEditorState(sample.storm.copy(width = 1920, height = 1080), picture, model)
+            editor.prompt = "Ajoute une mouette en vol devant le phare"
+            editor.versions = 3
+            render("mask-editor-${if (dark) "dark" else "light"}", 1360, 820, dark) {
+                MaskEditorContent(editor, Params(thinkingLevel = "medium"), {}, {}, { _, _ -> })
+            }
+        }
+    }
+
+}
