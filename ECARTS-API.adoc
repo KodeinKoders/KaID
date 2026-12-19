@@ -86,7 +86,8 @@ Ce champ ne figure dans aucun exemple de la doc d'image, mais un appel réel a c
 Un appel réel le montre : une image du modèle renvoyée dans le contexte *sans* sa `thoughtSignature` est refusée en 400 (« Image part is missing a thought_signature »).
 La doc se contredit sur ce point, mais l'API, elle, ne laisse aucun doute.
 
-Une signature pèse à peu près autant que son image, soit environ 1 Mo en 1K.
+Une signature pèse autant que son image, et souvent bien plus.
+Le test réel (`LiveApiTest`, en 1K) en a vu de 0,8 Mo (Flash-Lite) à 7,8 Mo (une deuxième variation sur NB3) : elle grandit avec le niveau de réflexion et le long d'une branche.
 KaID les range donc dans des fichiers à part (`images/<id>.sig`), et non dans `project.json`.
 
 Une image sans signature, importée par l'utilisateur ou dont la signature est perdue, ne peut pas figurer comme réponse du modèle.
@@ -95,7 +96,7 @@ Le contexte repart alors d'elle, envoyée comme image de l'utilisateur.
 === Le contexte doit être rogné
 
 L'API accepte 14 images au plus par appel et une requête de 20 Mo, en base64.
-Avec les signatures, une branche de dix images dépasse déjà ce poids.
+Avec les signatures, une branche de deux ou trois images peut déjà dépasser ce poids.
 KaID garde les échanges les plus proches de l'image de départ, dans la limite de 14 images et d'environ 12 Mo de fichiers (`Generator.trimContext`).
 L'image de départ est toujours envoyée.
 

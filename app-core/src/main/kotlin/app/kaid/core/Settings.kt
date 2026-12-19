@@ -86,8 +86,9 @@ public class AppStateFile(path: Path) {
  *
  * @param support The directory of the application's files (`~/Library/Application Support/KaID` on macOS).
  * @param home The user's home, under which the projects are by default.
+ * @param projects The default folder of the projects, when it is not under [home]: a tried KaID's keeps them in its own [support].
  */
-public class KaidDirectories(public val support: Path, public val home: Path) {
+public class KaidDirectories(public val support: Path, public val home: Path, private val projects: Path? = null) {
     /** The settings and the open and recent projects ([AppStateFile]). */
     public val stateFile: Path get() = support.resolve("settings.json")
 
@@ -97,14 +98,18 @@ public class KaidDirectories(public val support: Path, public val home: Path) {
     /** KaID's log, a file per launch. */
     public val logs: Path get() = support.resolve("logs")
 
-    /** The default folder of the projects: `~/Pictures/KaID`. */
-    public val defaultProjects: Path get() = home.resolve("Pictures").resolve("KaID")
+    /** The default folder of the projects: `~/Pictures/KaID`, or the `Projects` of the support directory that `kaid.support` names. */
+    public val defaultProjects: Path get() = projects ?: home.resolve("Pictures").resolve("KaID")
 
     public companion object {
-        /** The directories of the user that runs KaID, or those that the system property `kaid.support` names (the tests', a second instance's). */
+        /**
+         * The directories of the user that runs KaID, or those that the system property `kaid.support` names (the tests', a tried KaID's): its
+         * projects are then in its `Projects` folder, away from the user's.
+         */
         public fun ofUser(): KaidDirectories {
             val home = Paths.get(System.getProperty("user.home"))
-            val support = System.getProperty("kaid.support")?.let { Paths.get(it) } ?: run {
+            System.getProperty("kaid.support")?.let { Paths.get(it) }?.let { return KaidDirectories(it, home, it.resolve("Projects")) }
+            val support = run {
                 val os = System.getProperty("os.name").lowercase()
                 when {
                     "mac" in os -> home.resolve("Library").resolve("Application Support").resolve("KaID")

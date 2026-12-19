@@ -1,0 +1,115 @@
+package app.kaid.core
+
+import app.kaid.core.gemini.GeminiClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assume.assumeTrue
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.imageio.ImageIO
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * Calls the real Gemini API, with the key of `.nano-banana-test.env`: each operation of KaID once, at 1K, the cheapest. Paid calls, so only with
+ * `KAID_LIVE_TESTS=1`. The project is kept in `build/live` when `KAID_LIVE_KEEP=1`, to look at the images.
+ */
+@OptIn(ExperimentalPathApi::class)
+class LiveApiTest {
+    private val key: String? = System.getenv("KAID_TEST_ENV_FILE")?.let(::readKeyFile)
+    private val keep = System.getenv("KAID_LIVE_KEEP") == "1"
+    private val folder: Path = if (keep) {
+        Path.of("build/live").also { it.toFile().deleteRecursively(); Files.createDirectories(it) }.resolve("Live")
+    } else {
+        Files.createTempDirectory("kaid-live").resolve("Live")
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val store by lazy { ProjectStore.create(folder) }
+    private val session by lazy { ProjectSession(store, Generator(GeminiClient({ key }), store), scope, saveDelayMillis = 10) }
+
+    @AfterTest
+    fun stop() {
+        scope.cancel()
+        runCatching { session.flush() }
+        if (!keep) folder.parent.deleteRecursively()
+    }
+
+    private val nb3 = Params(model = ImageModels.nanoBanana3.id, imageSize = "1K", aspectRatio = "16:9", thinkingLevel = "minimal", includeThoughts = false)
+
+    /** Waits until no call runs, and fails on a notice. */
+    private suspend fun settle() {
+        withTimeout(240_000) {
+            delay(300)
+            while (session.calls.value.isNotEmpty()) delay(200)
+        }
+        session.notices.value.firstOrNull()?.let { fail("The API answered with a notice: $it") }
+    }
+
+    private fun images(node: NodeId): List<Image> {
+        val project = session.project.value
+        val n = project[node] ?: fail("No node $node")
+        return n.turns.flatMap { it.images } + n.frames.flatMap { it.versions }
+    }
+
+    @Test
+    fun everyOperationOfKaid() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+
+        // A new discussion with the cheapest model.
+        val lite = session.start(Action.Generate("A small red lighthouse on a rock, flat illustration", Params(model = "gemini-3.1-flash-lite-image", imageSize = "1K")), 1)!!
+        settle()
+        assertTrue(images(lite.node).size == 1, "Flash-Lite generation")
+        println("Flash-Lite: ${images(lite.node).single()}")
+
+        // A new discussion with Nano Banana 3, with its thoughts.
+        val root = session.start(Action.Generate("A Breton lighthouse at dusk, calm sea, golden light", nb3.copy(thinkingLevel = "high", includeThoughts = true)), 1)!!
+        settle()
+        val first = images(root.node).single()
+        println("NB3: $first, thoughts: ${first.thoughts.size}")
+
+        // A variation: the model's image goes back with its thought signature.
+        val variation = session.start(Action.Variation(root.node, first.id, "Same scene with a stormy sky", nb3), 1)!!
+        settle()
+        val stormy = images(variation.node).single()
+        println("Variation: $stormy")
+
+        // And another one after it, so that the history has two exchanges of the model.
+        val next = session.start(Action.Variation(variation.node, stormy.id, "Add heavy rain", nb3), 1)!!
+        settle()
+        println("Variation 2: ${images(next.node).last()}")
+
+        // A mask edit: the right half.
+        val source = ImageIO.read(store.image(first.file).toFile())
+        val mask = BufferedImage(source.width, source.height, BufferedImage.TYPE_BYTE_GRAY)
+        mask.createGraphics().apply { color = java.awt.Color.WHITE; fillRect(source.width / 2, 0, source.width / 2, source.height); dispose() }
+        val maskBytes = ByteArrayOutputStream().also { ImageIO.write(mask, "png", it) }.toByteArray()
+        val masked = session.start(Action.MaskEdit(root.node, first.id, "Add a seagull flying in the masked area", nb3, maskBytes), 1)!!
+        settle()
+        println("Mask edit: ${images(masked.node).last()}")
+
+        // The tools: their results wait for the user.
+        for (action in listOf(
+            Action.Segmentation(root.node, first.id, "", nb3),
+            Action.Layers(root.node, first.id, "", nb3.copy(transparent = true)),
+            Action.Upscale(root.node, first.id, nb3.copy(imageSize = "2K")),
+        )) {
+            session.runTool(action)
+            settle()
+            val result = session.results.value ?: fail("No result for ${action.operation}")
+            println("${action.operation}: ${result.images.size} image(s): ${result.images.map { "${it.width}×${it.height} ${it.caption}" }}")
+            assertTrue(result.images.isNotEmpty(), "${action.operation} gave images")
+            session.dismissResults()
+        }
+    }
+}

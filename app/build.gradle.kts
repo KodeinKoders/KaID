@@ -155,3 +155,13 @@ compose {
         }
     }
 }
+
+// `./gradlew :app:run -Pkaid.support=<dir> -Pkaid.secrets=memory -Pkaid.keyFile=<file>`: a KaID that is tried, away from the user's files and
+// keychain (see AGENTS.md).
+afterEvaluate {
+    tasks.named<JavaExec>("run") {
+        for (name in listOf("kaid.support", "kaid.secrets", "kaid.keyFile")) {
+            providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
+        }
+    }
+}
