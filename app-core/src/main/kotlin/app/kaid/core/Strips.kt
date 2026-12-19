@@ -346,40 +346,39 @@ public fun Project.duplicate(id: NodeId, copyName: (String) -> String = { it }, 
     return copy(nodes = nodes.insertAfterSubtree(this, id, copies)) to nodeIds.getValue(id)
 }
 
+/** The node that holds the turn or the frame [step] now: a cut or a join moves a frame to another node while its calls run. */
+public fun Project.nodeOf(step: StepId): Node? = nodes.firstOrNull { node -> node.turns.any { it.id == step } || node.frames.any { it.id == step } }
+
 /**
- * Removes the frame [frame] of [node], whose calls all failed: the node goes with its last frame ([deleteNode], which joins the strips that it
- * leaves with one child).
+ * Removes the turn or the frame [step], whose calls all failed: a strip goes with its last frame ([deleteNode], which joins the strips that it
+ * leaves with one child), a discussion with its last turn when nothing starts from it.
  */
-public fun Project.abandonFrame(node: NodeId, frame: StepId): Project {
-    val n = get(node) ?: return this
-    val frames = n.frames.filter { it.id != frame }
-    if (frames.isEmpty()) return deleteNode(node)
+public fun Project.abandon(step: StepId): Project {
+    val n = nodeOf(step) ?: return this
+    if (n.isRoot) {
+        val turns = n.turns.filter { it.id != step }
+        if (turns.isEmpty() && children(n.id).isEmpty()) return deleteNode(n.id)
+        return with(n.copy(turns = turns))
+    }
+    val frames = n.frames.filter { it.id != step }
+    if (frames.isEmpty()) return deleteNode(n.id)
     return with(n.copy(frames = frames))
 }
 
-/** Removes the turn [turn] of [root], whose calls all failed: the discussion goes with its last turn. */
-public fun Project.abandonTurn(root: NodeId, turn: StepId): Project {
-    val n = get(root) ?: return this
-    val turns = n.turns.filter { it.id != turn }
-    if (turns.isEmpty() && children(root).isEmpty()) return deleteNode(root)
-    return with(n.copy(turns = turns))
+/** Adds [image] to the turn or the frame [step], wherever it is now, as one of its calls returns it. */
+public fun Project.addResult(step: StepId, image: Image): Project {
+    val n = nodeOf(step) ?: return this
+    return with(
+        n.copy(
+            turns = n.turns.map { if (it.id == step) it.copy(images = it.images + image) else it },
+            frames = n.frames.map { if (it.id == step) it.copy(versions = it.versions + image) else it },
+        ),
+    )
 }
 
-/** Adds [image] to the turn [turn] of [root], as one of its calls returns it. */
-public fun Project.addTurnImage(root: NodeId, turn: StepId, image: Image): Project {
-    val n = get(root) ?: return this
-    return with(n.copy(turns = n.turns.map { if (it.id == turn) it.copy(images = it.images + image) else it }))
-}
-
-/** Adds [image] to the versions of the frame [frame] of [node], as one of its calls returns it. */
-public fun Project.addVersion(node: NodeId, frame: StepId, image: Image): Project {
-    val n = get(node) ?: return this
-    return with(n.copy(frames = n.frames.map { if (it.id == frame) it.copy(versions = it.versions + image) else it }))
-}
-
-/** Lowers the number of images that the turn or frame [step] of [node] waits for, after one of its calls failed. */
-public fun Project.forgetCall(node: NodeId, step: StepId): Project {
-    val n = get(node) ?: return this
+/** Lowers the number of images that the turn or frame [step] waits for, after one of its calls failed. */
+public fun Project.forgetCall(step: StepId): Project {
+    val n = nodeOf(step) ?: return this
     return with(
         n.copy(
             turns = n.turns.map { if (it.id == step) it.copy(count = (it.count - 1).coerceAtLeast(it.images.size)) else it },

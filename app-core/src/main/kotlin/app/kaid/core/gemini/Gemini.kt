@@ -1,13 +1,13 @@
 package app.kaid.core.gemini
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -22,13 +22,10 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import org.slf4j.LoggerFactory
 import java.io.IOException
-import java.net.ConnectException
 import java.net.URI
-import java.net.UnknownHostException
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
-import java.net.http.HttpTimeoutException
 import java.time.Duration
 import java.util.Base64
 import java.util.stream.Stream
@@ -43,11 +40,18 @@ public sealed interface Part {
 
     public data class Text(val text: String, override val thought: Boolean = false, override val signature: String? = null) : Part
 
+    /**
+     * An image.
+     *
+     * @property referenceType What the image is for an edit: `BASE_IMAGE` (the image to edit) or `MASK` (where to edit it, white), sent as
+     *   `imageMetadata.referenceType` (Nano Banana 3); null for another image (a reference, an image of the context).
+     */
     public class Blob(
         public val mimeType: String,
         public val bytes: ByteArray,
         override val thought: Boolean = false,
         override val signature: String? = null,
+        public val referenceType: String? = null,
     ) : Part {
         override fun toString(): String = "Blob($mimeType, ${bytes.size} bytes, thought=$thought)"
     }
@@ -67,7 +71,13 @@ public data class Content(val role: String, val parts: List<Part>) {
  *
  * @property contents The conversation: the context (the exchanges of the branch), then the user's message.
  * @property aspectRatio `imageConfig.aspectRatio`; null for the model's default (the input image's, for an edit).
- * @property imageSize `imageConfig.imageSize`.
+ * @property imageSize `imageConfig.imageSize` (`1K`, `2K`, `4K`, `8K`).
+ * @property thinkingLevel `thinkingConfig.thinkingLevel`, as KaID writes it (`minimal`, `medium`, `high`): sent in capitals, as the API wants them.
+ * @property includeThoughts `thinkingConfig.includeThoughts`. The model only gives thoughts at the `high` level (seen with Nano Banana 3: none at
+ *   `minimal` nor at `medium`).
+ * @property transparent `imageConfig.background: TRANSPARENT` (Nano Banana 3): a PNG with an alpha channel.
+ * @property task `imageConfig.task`: `UPSCALE` for an upscaling (Nano Banana 3), which takes no text and no aspect ratio, and answers with images
+ *   only.
  */
 public data class ImageRequest(
     val model: String,
@@ -77,6 +87,7 @@ public data class ImageRequest(
     val thinkingLevel: String? = null,
     val includeThoughts: Boolean = false,
     val transparent: Boolean = false,
+    val task: String? = null,
     val systemInstruction: String? = null,
 )
 
@@ -91,8 +102,18 @@ public sealed interface ImageEvent {
     public class Image(public val bytes: ByteArray, public val mimeType: String) : ImageEvent
 }
 
-/** An image that a call returned, with its `thoughtSignature`. */
-public class GeneratedImage(public val bytes: ByteArray, public val mimeType: String, public val signature: String?)
+/**
+ * An image that a call returned, with its `thoughtSignature`.
+ *
+ * @property caption What the model wrote right before it (since the image before), when it wrote something: the name of an object or a layer that
+ *   it was asked to say.
+ */
+public class GeneratedImage(
+    public val bytes: ByteArray,
+    public val mimeType: String,
+    public val signature: String?,
+    public val caption: String? = null,
+)
 
 /**
  * What a call returned.
@@ -118,6 +139,9 @@ public sealed class GeminiException(message: String, cause: Throwable? = null) :
 
     /** Too many calls in a short time (`429`, `RESOURCE_EXHAUSTED`): [retryAfter] says when to call again, when Google says it. */
     public class RateLimited(message: String, public val retryAfter: Duration?) : GeminiException(message)
+
+    /** The project's prepaid credit is spent (`402`, also `RESOURCE_EXHAUSTED`): calling again will not help. */
+    public class CreditExhausted(message: String) : GeminiException(message)
 
     /** The model answered without an image (a safety filter, or text alone): [reason] is the `finishReason` or the `blockReason`. */
     public class NoImage(public val reason: String?, public val text: String?) : GeminiException("No image: $reason")
@@ -187,7 +211,18 @@ public class GeminiClient(
             val text = response.body().use { lines -> lines.toList().joinToString("\n") }
             throw error(response.statusCode(), parse(text), response.headers().firstValue("retry-after").orElse(null))
         }
-        return withContext(Dispatchers.IO) { readStream(response.body(), onEvent) }
+        val lines = response.body()
+        // The stream blocks between two events, for as long as the model thinks: closing it is what stops a call that is cancelled.
+        val closing = currentCoroutineContext()[Job]?.invokeOnCompletion { if (it != null) lines.close() }
+        try {
+            return withContext(Dispatchers.IO) { readStream(lines, onEvent) }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            if (e is GeminiException) throw e
+            throw offlineOr(e as? IOException ?: IOException(e))
+        } finally {
+            closing?.dispose()
+        }
     }
 
     private suspend fun readStream(lines: Stream<String>, onEvent: (ImageEvent) -> Unit): ImageResult {
@@ -198,6 +233,7 @@ public class GeminiClient(
         var finishReason: String? = null
         var blockReason: String? = null
         var pendingSignature: String? = null
+        val caption = StringBuilder()
         val context = currentCoroutineContext()
         lines.use { stream ->
             val data = StringBuilder()
@@ -222,6 +258,7 @@ public class GeminiClient(
                             onEvent(ImageEvent.Thought(part.text))
                         } else {
                             text.append(part.text)
+                            caption.append(part.text)
                             if (part.signature != null) pendingSignature = part.signature
                             onEvent(ImageEvent.Text(part.text))
                         }
@@ -231,8 +268,9 @@ public class GeminiClient(
                             thoughtText.setLength(0)
                             onEvent(ImageEvent.ThoughtImage(part.bytes, part.mimeType))
                         } else {
-                            images += GeneratedImage(part.bytes, part.mimeType, part.signature ?: pendingSignature)
+                            images += GeneratedImage(part.bytes, part.mimeType, part.signature ?: pendingSignature, caption.toString().trim().ifEmpty { null })
                             pendingSignature = null
+                            caption.setLength(0)
                             onEvent(ImageEvent.Image(part.bytes, part.mimeType))
                         }
                     }
@@ -262,10 +300,8 @@ public class GeminiClient(
         if (cause is IOException) throw offlineOr(cause) else throw e
     }
 
-    private fun offlineOr(e: IOException): Exception = when (e) {
-        is ConnectException, is UnknownHostException, is HttpTimeoutException -> GeminiException.Offline(e)
-        else -> if (e.cause is UnknownHostException || e.cause is ConnectException) GeminiException.Offline(e) else GeminiException.Offline(e)
-    }
+    /** An error of the network, which KaID says as "offline": the API could not be reached, or the connection broke. */
+    private fun offlineOr(e: IOException): Exception = GeminiException.Offline(e)
 
     public companion object {
         public const val DEFAULT_BASE_URL: String = "https://generativelanguage.googleapis.com/v1beta"
@@ -299,17 +335,23 @@ public class GeminiClient(
             }
             putJsonObject("generationConfig") {
                 putJsonArray("responseModalities") {
-                    add(JsonPrimitive("TEXT"))
+                    // An upscaling answers with images only, and refuses anything else.
+                    if (request.task == null) add(JsonPrimitive("TEXT"))
                     add(JsonPrimitive("IMAGE"))
                 }
                 putJsonObject("imageConfig") {
-                    request.aspectRatio?.let { put("aspectRatio", it) }
+                    if (request.task == null) request.aspectRatio?.let { put("aspectRatio", it) }
                     request.imageSize?.let { put("imageSize", it) }
-                    if (request.transparent) put("background", "transparent")
+                    if (request.transparent) put("background", "TRANSPARENT")
+                    request.task?.let { put("task", it) }
                 }
-                if (request.thinkingLevel != null || request.includeThoughts) {
+                // Lossless images, which the project keeps as they came: Nano Banana 3 answers with a JPEG for an opaque image otherwise.
+                putJsonObject("responseFormat") {
+                    putJsonObject("image") { put("mimeType", "IMAGE_PNG") }
+                }
+                if (request.task == null && (request.thinkingLevel != null || request.includeThoughts)) {
                     putJsonObject("thinkingConfig") {
-                        request.thinkingLevel?.let { put("thinkingLevel", it) }
+                        request.thinkingLevel?.let { put("thinkingLevel", it.uppercase()) }
                         if (request.includeThoughts) put("includeThoughts", true)
                     }
                 }
@@ -319,9 +361,12 @@ public class GeminiClient(
         private fun partJson(part: Part): JsonObject = buildJsonObject {
             when (part) {
                 is Part.Text -> put("text", part.text)
-                is Part.Blob -> putJsonObject("inlineData") {
-                    put("mimeType", part.mimeType)
-                    put("data", Base64.getEncoder().encodeToString(part.bytes))
+                is Part.Blob -> {
+                    putJsonObject("inlineData") {
+                        put("mimeType", part.mimeType)
+                        put("data", Base64.getEncoder().encodeToString(part.bytes))
+                    }
+                    part.referenceType?.let { type -> putJsonObject("imageMetadata") { put("referenceType", type) } }
                 }
             }
             if (part.thought) put("thought", true)
@@ -351,7 +396,9 @@ public class GeminiClient(
             return when {
                 "API_KEY_INVALID" in reasons || status == 401 || (status == 403 && code == "PERMISSION_DENIED") ||
                     (status == 400 && "API key" in message) -> GeminiException.InvalidKey(message)
-                status == 429 || code == "RESOURCE_EXHAUSTED" -> GeminiException.RateLimited(message, retryDelay(details) ?: retryAfterHeader?.toLongOrNull()?.let(Duration::ofSeconds))
+                // Both say RESOURCE_EXHAUSTED: only the status tells a spent credit (402) from too many calls (429).
+                status == 402 -> GeminiException.CreditExhausted(message)
+                status == 429 -> GeminiException.RateLimited(message, retryDelay(details) ?: retryAfterHeader?.toLongOrNull()?.let(Duration::ofSeconds))
                 else -> GeminiException.Api(status, message)
             }
         }
@@ -364,8 +411,5 @@ public class GeminiClient(
             val seconds = delay.removeSuffix("s").toDoubleOrNull() ?: return null
             return Duration.ofMillis((seconds * 1000).toLong())
         }
-
-        @Suppress("unused")
-        private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.contentOrNull
     }
 }

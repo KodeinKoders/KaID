@@ -31,8 +31,8 @@ public class ProjectStore(public val folder: Path) {
     public fun load(): Project {
         var project = file.load()
         project.nodes.forEach { node ->
-            node.turns.filter { it.images.isEmpty() }.forEach { project = project.abandonTurn(node.id, it.id) }
-            node.frames.filter { it.versions.isEmpty() }.forEach { project = project.abandonFrame(node.id, it.id) }
+            node.turns.filter { it.images.isEmpty() }.forEach { project = project.abandon(it.id) }
+            node.frames.filter { it.versions.isEmpty() }.forEach { project = project.abandon(it.id) }
         }
         // The calls that did not end leave fewer images than they asked.
         project = project.copy(

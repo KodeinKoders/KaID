@@ -1,0 +1,140 @@
+= KaID : écarts entre la spécification et l'API Gemini
+:toc: macro
+:toclevels: 2
+:idprefix:
+:idseparator: -
+
+[.lead]
+Ce que la documentation de Google (consultée le 19 décembre 2026) et des appels réels à l'API ont montré, quand cela contredit ou précise la spécification, et ce que KaID fait en conséquence.
+
+toc::[]
+
+== Sources
+
+La documentation de l'API Gemini est maintenant sur `aistudio.google.com/docs` (les adresses `ai.google.dev` y redirigent).
+Les pages consultées :
+
+* le guide de génération d'images, version `generateContent` : https://aistudio.google.com/docs/image-generation.md?generate-content=true
+* les fiches des modèles : https://aistudio.google.com/docs/models/gemini-nano-banana-3.md (et `gemini-nano-banana-2.1`, `gemini-3.1-flash-lite-image`)
+* la référence REST de `generateContent` : https://aistudio.google.com/api-reference/generate-content/generate-content.md
+* les signatures de pensée : https://aistudio.google.com/docs/thought-signatures.md?generate-content=true
+* les erreurs : https://aistudio.google.com/docs/api-errors.md?generate-content=true
+
+Google présente désormais `generateContent` comme une API « legacy », au profit de l'API Interactions (`POST /v1beta/interactions`).
+Elle reste entièrement prise en charge, NB3 compris.
+KaID utilise `generateContent` en `v1beta`, la seule version qui accepte les champs propres à NB3 (`background`, `task`, `imageMetadata`) et la taille `8K`.
+
+== Ce qui est confirmé
+
+* Les trois identifiants de modèles existent et sont en GA : `gemini-nano-banana-3`, `gemini-nano-banana-2.1` et `gemini-3.1-flash-lite-image`.
+La clé de test les liste tous les trois avec `models.list`.
+* Les résolutions : 1K à 8K pour NB3, 1K à 4K pour NB2.1, et 1K seulement pour NB2 Lite.
+* Les niveaux de réflexion : `minimal`, `medium` et `high` pour NB3 et NB2.1, `minimal` et `high` pour NB2 Lite.
+* Le fond transparent (PNG RGBA), la segmentation, les couches et l'upscaling sont propres à NB3.
+* Le parallèle : il faut N appels d'une image chacun.
+`candidateCount` n'est documenté pour aucun modèle d'image, et la doc prévient que le modèle ne respecte pas toujours le nombre d'images demandé.
+
+== Écarts et ce que KaID en fait
+
+=== Le masque n'est un champ de l'API que pour NB3
+
+NB3 reçoit le masque comme une image marquée `imageMetadata.referenceType: MASK`, à côté de l'image de base marquée `BASE_IMAGE`.
+Le masque est un PNG aux dimensions de la base, avec du blanc pour la zone modifiée et au moins un pixel blanc.
+La base doit faire au moins 512×512, rester dans le budget 2K et avoir un rapport d'au plus 8:1.
+Le caractère « opaque » de la base, que demande la spécification, n'est écrit nulle part.
+
+NB2.1 et NB2 Lite n'ont pas ce champ.
+Ils reçoivent l'image et le masque comme deux images ordinaires, avec une consigne qui explique le masque (`Generator.MASK_INSTRUCTION`).
+C'est un comportement « au mieux », moins fiable que celui de NB3.
+L'éditeur de masque le dit dans son info-bulle.
+
+L'édition par masque est un appel sur un seul tour, car l'API n'accepte qu'une image `BASE_IMAGE` par tour.
+Le contexte de la branche n'est donc pas envoyé : seuls l'image, le masque, les références et le prompt le sont.
+
+Au-delà du budget 2K, KaID réduit l'image de base, et le masque avec elle, avant l'envoi : c'est une limite de l'API, pas un simple avertissement.
+
+=== La segmentation et les couches se pilotent par le prompt
+
+Il n'existe ni paramètre `task` ni réponse JSON (boîtes, masques) pour ces deux outils.
+
+* *Segmentation* : KaID envoie l'image avec `background: TRANSPARENT` et un prompt qui demande une image par objet, chacune précédée de son nom (`Generator.segmentationPrompt`).
+La réponse est une suite d'images RGBA, chacune précédée du texte qui la nomme.
+Une image annotée d'une boîte ou d'une flèche rouge sert de repère pour un objet précis.
+C'est aussi ce que fait l'outil « clic sur un objet » de l'éditeur de masque : un point rouge à l'endroit du clic, puis le canal alpha du détourage devient la sélection.
+* *Couches* : un prompt demande de 3 à 6 images (`Generator.layersPrompt`).
+La couche 0 est le fond, opaque et régénéré sur tout le cadre (quelques pixels peuvent bouger), et les suivantes sont des PNG RGBA pleine taille.
+
+=== L'upscaling est une tâche à part
+
+`imageConfig.task: UPSCALE` ne prend que l'image : un texte, un `aspectRatio` ou un `thinkingConfig` font échouer l'appel (400).
+Les modalités de réponse sont `IMAGE` seules.
+Une sortie en 8K demande une entrée d'au moins 2K : KaID grise 8K pour une image plus petite.
+
+=== Les enums s'écrivent en majuscules
+
+`generateContent` attend `HIGH`, `TRANSPARENT` et `UPSCALE`.
+KaID garde les valeurs du design en minuscules (`minimal`, `medium`, `high`) et les met en majuscules dans la requête.
+
+=== NB3 renvoie du JPEG par défaut
+
+Pour une image opaque, NB3 renvoie du JPEG.
+KaID demande toujours du PNG avec `generationConfig.responseFormat.image.mimeType: IMAGE_PNG`.
+Ce champ ne figure dans aucun exemple de la doc d'image, mais un appel réel a confirmé qu'il fonctionne.
+
+=== Les signatures de pensée sont obligatoires, et lourdes
+
+Un appel réel le montre : une image du modèle renvoyée dans le contexte *sans* sa `thoughtSignature` est refusée en 400 (« Image part is missing a thought_signature »).
+La doc se contredit sur ce point, mais l'API, elle, ne laisse aucun doute.
+
+Une signature pèse à peu près autant que son image, soit environ 1 Mo en 1K.
+KaID les range donc dans des fichiers à part (`images/<id>.sig`), et non dans `project.json`.
+
+Une image sans signature, importée par l'utilisateur ou dont la signature est perdue, ne peut pas figurer comme réponse du modèle.
+Le contexte repart alors d'elle, envoyée comme image de l'utilisateur.
+
+=== Le contexte doit être rogné
+
+L'API accepte 14 images au plus par appel et une requête de 20 Mo, en base64.
+Avec les signatures, une branche de dix images dépasse déjà ce poids.
+KaID garde les échanges les plus proches de l'image de départ, dans la limite de 14 images et d'environ 12 Mo de fichiers (`Generator.trimContext`).
+L'image de départ est toujours envoyée.
+
+=== Les pensées n'arrivent qu'au niveau `high`
+
+Un appel réel le montre : avec `includeThoughts: true`, NB3 ne renvoie aucune pensée aux niveaux `minimal` et `medium`, alors que ses jetons de réflexion sont facturés.
+Au niveau `high`, les pensées arrivent en direct, une par événement du flux SSE, chacune avec un titre en gras, puis l'image arrive d'un bloc à la fin.
+Le panneau le dit à côté de l'interrupteur « Afficher les pensées ».
+
+Aucun appel n'a renvoyé d'« image intermédiaire » (image de pensée), mais KaID les garde si elles arrivent.
+
+=== Les erreurs
+
+* *Clé refusée* : 400 `INVALID_ARGUMENT`, avec `reason: API_KEY_INVALID` dans les détails.
+* *Limite de requêtes* : 429 `RESOURCE_EXHAUSTED`.
+La doc ne dit pas que `RetryInfo` est présent : KaID le lit s'il y est, et attend 30 s sinon.
+* *Crédit prépayé épuisé* : 402, avec le même `RESOURCE_EXHAUSTED`.
+Il ne faut pas réessayer : KaID affiche une erreur distincte.
+* *Image non générée* : un `finishReason` comme `IMAGE_SAFETY`, `NO_IMAGE` ou `PROHIBITED_CONTENT`, ou un `promptFeedback.blockReason`.
+
+=== Coût
+
+Aucun appel n'est gratuit pour NB3, qui n'a pas de palier gratuit.
+
+[cols="1,3"]
+|===
+|Modèle |Prix par image
+
+|NB3 |0,0336 $ en 1K, 0,0504 $ en 2K, 0,113 $ en 4K, 0,3402 $ en 8K
+|NB2.1 |0,0336 $ en 1K, 0,0504 $ en 2K, 0,113 $ en 4K
+|NB2 Lite |0,0336 $ en 1K
+|===
+
+Les jetons de réflexion sont facturés en plus.
+Le palier 1 de NB3 permet 100 requêtes par minute et 1 000 par jour.
+
+== Points non vérifiés
+
+* `store: false`, qui désactiverait le stockage des requêtes par Google pour les nouveaux projets payants, n'a pas été essayé.
+* Le format exact de la réponse des couches et de la segmentation (le texte avant chaque image) n'a pas été vu sur un appel réel.
+Si le modèle ne nomme pas ses images, KaID les numérote.
+* Le corps d'une vraie réponse 429.

@@ -82,8 +82,10 @@ public data class Thought(
  *
  * @property file The name of the file in the project's `images` folder.
  * @property thoughts What the model thought while making it, when the call asked for it.
- * @property signature The `thoughtSignature` that the model gave with the image: sent back with it when it is in the context of a later call, so
- *   that the model goes on from what it reasoned. Null for an image that a model did not make.
+ * @property signature The file (in `images/`) of the `thoughtSignature` that the model gave with the image: sent back with it when it is in the
+ *   context of a later call, which the API refuses without it (a model's image with no signature). Null for an image that a model did not make.
+ *   A file, not a string of `project.json`: a signature is about as big as its image (a megabyte).
+ * @property caption What the model wrote right before the image, when it named it (an object of a segmentation, a layer).
  * @property text What the model wrote with the image, when it wrote something (not its thoughts).
  */
 @Serializable
@@ -96,6 +98,7 @@ public data class Image(
     val thoughts: List<Thought> = emptyList(),
     val signature: String? = null,
     val text: String? = null,
+    val caption: String? = null,
 )
 
 /**
@@ -278,6 +281,7 @@ public data class Project(
     public fun files(): Set<String> = buildSet {
         fun image(image: Image) {
             add(image.file)
+            image.signature?.let(::add)
             image.thoughts.forEach { thought -> thought.image?.let(::add) }
         }
         nodes.forEach { node ->

@@ -211,8 +211,23 @@ class StripsTest {
         val (project, node) = strip(frame("a"), frame("b"), frame("c"))
         val (cut, placement) = project.place(node, project.node(node).frames[0].shown!!.id, listOf(frame("x")))
         val target = placement.targets.single()
-        val undone = cut.abandonFrame(target.node, target.frame)
+        val undone = cut.abandon(target.frame)
         assertEquals(listOf("a", "b", "c"), undone.node(node).frames.map { it.title })
+    }
+
+    @Test
+    fun anImageThatComesAfterTheStripWasCutGoesToItsFrameWhereverItIs() {
+        val (project, node) = strip(frame("a"), frame("b"))
+        val b = project.node(node).frames.last().shown!!
+        val (placed, placement) = project.place(node, b.id, listOf(frame("c", versions = 0)))
+        val step = placement.targets.single().frame
+        // While the call of c runs, the user cuts the strip after a: c is now in another node.
+        val (cut, _) = placed.place(node, placed.node(node).frames[0].shown!!.id, listOf(frame("x")))
+        assertTrue(cut.node(node).frames.none { it.id == step })
+        val image = image()
+        val done = cut.addResult(step, image)
+        assertEquals(image.id, done.nodeOf(step)!!.frames.single { it.id == step }.versions.single().id)
+        assertEquals(done.node(node).frames.size, 1)
     }
 
     @Test
