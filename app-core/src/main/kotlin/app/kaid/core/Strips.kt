@@ -387,6 +387,17 @@ public fun Project.forgetCall(step: StepId): Project {
     )
 }
 
+/** One more call expected by the turn or the frame [step]: a call that failed, made again. */
+public fun Project.expectCall(step: StepId): Project {
+    val n = nodeOf(step) ?: return this
+    return with(
+        n.copy(
+            turns = n.turns.map { if (it.id == step) it.copy(count = maxOf(it.count, it.images.size) + 1) else it },
+            frames = n.frames.map { if (it.id == step) it.copy(count = maxOf(it.count, it.versions.size) + 1) else it },
+        ),
+    )
+}
+
 /** Sets the retained version of the frame [frameIndex] of [node], when the frame has no continuation (else it is the one that goes on). */
 public fun Project.retain(node: NodeId, frameIndex: Int, versionIndex: Int): Project {
     val n = get(node) ?: return this

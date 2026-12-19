@@ -37,6 +37,11 @@ class ProjectSessionTest {
         server.createContext("/") { exchange ->
             exchange.requestBody.readAllBytes()
             val (status, body) = answers(requests.getAndIncrement())
+            // -1: the connection drops, as when the network goes away.
+            if (status == -1) {
+                exchange.close()
+                return@createContext
+            }
             val bytes = body.toByteArray()
             exchange.sendResponseHeaders(status, bytes.size.toLong())
             exchange.responseBody.use { it.write(bytes) }
@@ -105,6 +110,40 @@ class ProjectSessionTest {
         assertEquals(listOf("a", "b"), session.project.value.node(strip).frames.map { it.prompt })
         assertTrue(session.project.value.children(strip).isEmpty())
         assertIs<Notice.InvalidKey>(session.notices.value.single())
+    }
+
+    @Test
+    fun aRetryAfterAPartialFailureAddsTheMissingVersion() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        val first = session.project.value.node(root).rootImages.single()
+        answers = { n -> if (n == 2) -1 to "" else 200 to sse }
+        val strip = session.start(Action.Variation(root, first.id, "a", Params()), 2)!!.node
+        waitForCalls()
+        assertEquals(1, session.project.value.node(strip).frames.single().versions.size)
+        val notice = assertIs<Notice.Offline>(session.notices.value.single())
+        notice.retry!!()
+        waitForCalls()
+        val project = session.project.value
+        // The version that failed, in the same frame: no cut, no new strip.
+        assertEquals(2, project.node(strip).frames.single().versions.size)
+        assertEquals(2, project.node(strip).frames.single().count)
+        assertEquals(listOf(strip), project.children(root).map { it.id })
+    }
+
+    @Test
+    fun aRetryAfterATotalFailurePlacesTheActionAgain() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        val first = session.project.value.node(root).rootImages.single()
+        answers = { n -> if (n == 1) -1 to "" else 200 to sse }
+        session.start(Action.Variation(root, first.id, "a", Params()), 1)
+        waitForCalls()
+        assertTrue(session.project.value.children(root).isEmpty())
+        assertIs<Notice.Offline>(session.notices.value.single()).retry!!()
+        waitForCalls()
+        val strip = session.project.value.children(root).single()
+        assertEquals(1, strip.frames.single().versions.size)
     }
 
     @Test

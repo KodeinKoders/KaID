@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -130,7 +131,7 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, onClos
         value = withContext(Dispatchers.IO) {
             val full = ImageCache.read(ui.session.store.image(source.file)) ?: return@withContext null
             val (w, h) = maskSize(full.width, full.height)
-            val picture = if (w == full.width) full else ImageCache.scaled(full, maxOf(w, h))
+            val picture = resized(full, w, h)
             val model = MaskModel(picture.width, picture.height)
             initialMask?.let { model.addMask(it) }
             MaskEditorState(source.copy(width = full.width, height = full.height), picture, model)
@@ -169,8 +170,8 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, onClos
                         val (w, h) = maskSize(editor.source.width, editor.source.height)
                         val (mask, base) = withContext(Dispatchers.Default) {
                             val mask = pngBytes(editor.model.binaryMask(w, h))
-                            // The image is sent at the mask's size when it is bigger than the budget of 2K; as it is otherwise.
-                            val base = if (w != editor.source.width) pngBytes(editor.picture.let { if (it.width == w) it else ImageCache.scaled(it, maxOf(w, h)) }) else null
+                            // The image is sent at the mask's size when it is over the 2K budget of pixels; as it is otherwise.
+                            val base = if (w != editor.source.width || h != editor.source.height) pngBytes(resized(editor.picture, w, h)) else null
                             mask to base
                         }
                         val name = ui.session.writeFile(mask)
@@ -323,9 +324,8 @@ private fun MaskCanvas(editor: MaskEditorState, onFindObject: (Float, Float) -> 
     var dragNow by remember { mutableStateOf<Offset?>(null) }
     var lasso by remember { mutableStateOf<List<Offset>>(emptyList()) }
     val spaceDown = editor.spaceDown
-    val overlays = remember(model.revision, model.selections.map { it.visible }) {
-        model.selections.filter { it.visible }.map { it.pixels.toComposeImageBitmap() }
-    }
+    // Each selection's picture is made again only when its pixels change: a stroke changes one.
+    val overlays = model.selections.filter { it.visible }.map { selection -> key(selection) { remember(selection.revision) { selection.bitmap() } } }
     val w = model.width.toFloat()
     val h = model.height.toFloat()
     val fit = if (size.width == 0) 1f else minOf((size.width - 48f) / w, (size.height - 48f) / h).coerceAtLeast(0.01f)

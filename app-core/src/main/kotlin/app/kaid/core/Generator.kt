@@ -284,9 +284,10 @@ public class Generator(
         public const val MAX_IMAGES: Int = 14
 
         /**
-         * What a call sends at most, images and signatures: the API takes a request of 20 MB, which base64 makes a third bigger than the files.
+         * What a call sends at most, images and signatures. The API took requests of 147 MB (the doc says 20), but each call uploads it all: 64 MB
+         * keep two exchanges of 2K images, whose signatures weigh 20 MB each, and about ten of 1K images (see ECARTS-API.adoc).
          */
-        public const val MAX_BYTES: Long = 12L * 1024 * 1024
+        public const val MAX_BYTES: Long = 64L * 1024 * 1024
 
         /** Said to a model that takes no mask, with the image and the mask. */
         internal const val MASK_INSTRUCTION: String =

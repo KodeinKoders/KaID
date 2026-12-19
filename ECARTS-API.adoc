@@ -51,7 +51,9 @@ L'éditeur de masque le dit dans son info-bulle.
 L'édition par masque est un appel sur un seul tour, car l'API n'accepte qu'une image `BASE_IMAGE` par tour.
 Le contexte de la branche n'est donc pas envoyé : seuls l'image, le masque, les références et le prompt le sont.
 
-Au-delà du budget 2K, KaID réduit l'image de base, et le masque avec elle, avant l'envoi : c'est une limite de l'API, pas un simple avertissement.
+Le « budget 2K » est un nombre de pixels, pas une longueur de côté : une image 2K de NB3 (2720×1530 en 16:9) passe telle quelle, l'appel réel le montre.
+KaID le compte comme 2048×2048 pixels.
+Au-delà (une image 4K, un upscale), il réduit l'image de base, et le masque avec elle, aux mêmes dimensions, avant l'envoi : c'est une limite de l'API, pas un simple avertissement.
 
 === La segmentation et les couches se pilotent par le prompt
 
@@ -95,10 +97,13 @@ Le contexte repart alors d'elle, envoyée comme image de l'utilisateur.
 
 === Le contexte doit être rogné
 
-L'API accepte 14 images au plus par appel et une requête de 20 Mo, en base64.
-Avec les signatures, une branche de deux ou trois images peut déjà dépasser ce poids.
-KaID garde les échanges les plus proches de l'image de départ, dans la limite de 14 images et d'environ 12 Mo de fichiers (`Generator.trimContext`).
-L'image de départ est toujours envoyée.
+L'API accepte 14 images au plus par appel.
+La doc annonce aussi une requête de 20 Mo au plus, mais l'API en a accepté de bien plus grosses : 31 Mo pour une variation 2K, 56 Mo depuis un upscale 4K, et 147 Mo pour 14 images 2K envoyées à Flash-Lite.
+Cette limite n'est pas appliquée, et heureusement : en 2K, une image et sa signature pèsent déjà 28 Mo (9 Mo de PNG, 20 Mo de signature, mesurés par `LiveApiTest`).
+
+KaID garde les échanges les plus proches de l'image de départ, dans la limite de 14 images et de 64 Mo de fichiers (`Generator.trimContext`), car chaque appel envoie tout.
+Cela fait deux échanges en 2K, et une dizaine en 1K.
+L'image de départ est toujours envoyée, quel que soit son poids.
 
 === Les pensées n'arrivent qu'au niveau `high`
 

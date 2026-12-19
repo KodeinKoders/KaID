@@ -190,8 +190,19 @@ public class ProjectSession(
                 }
             }
         }
-        // A call that failed for want of a network, or of patience from the API, can be made again: the same action, once.
-        val retry = { start(action, 1, root, mask); Unit }
+        // A call that failed for want of a network, or of patience from the API, can be made again, once: into its turn or frame while it is
+        // still there (the other calls gave images), as a new action when it was undone (they all failed).
+        lateinit var retry: () -> Unit
+        retry = {
+            val holder = project.value.nodeOf(step)
+            if (holder == null) {
+                start(action, 1, root, mask)
+            } else {
+                update { it.expectCall(step) }
+                val expected = project.value.nodeOf(step)?.let { n -> n.turns.firstOrNull { it.id == step }?.count ?: n.frames.firstOrNull { it.id == step }?.count } ?: 1
+                launchCall(step, holder.id, expected - 1, action, request, retry)
+            }
+        }
         repeat(count) { index -> launchCall(step, target, index, action, request, retry) }
         return target?.let { Placement.Target(it, step) }
     }

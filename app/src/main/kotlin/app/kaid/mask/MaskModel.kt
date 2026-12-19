@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
@@ -24,6 +25,24 @@ internal enum class MaskTool { Brush, Eraser, Rectangle, Ellipse, Lasso, Object 
 /** One of the colored selections: what it covers, at the editor's working size, in its color. */
 internal class Selection(val number: Int, val color: Color, val pixels: BufferedImage) {
     var visible by mutableStateOf(true)
+
+    /** Incremented at each change of its pixels: its picture on the screen is made again only then ([bitmap]). */
+    var revision by mutableIntStateOf(0)
+        internal set
+
+    /** Its pixels, `0xAARRGGBB`, which the drawing writes in: read them without a copy. */
+    val data: IntArray get() = (pixels.raster.dataBuffer as java.awt.image.DataBufferInt).data
+
+    /** Its pixels as a picture for Compose, copied in one go (`toComposeImageBitmap` converts them one by one, several times slower). */
+    fun bitmap(): androidx.compose.ui.graphics.ImageBitmap {
+        val bytes = java.nio.ByteBuffer.allocate(data.size * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bytes.asIntBuffer().put(data)
+        val bitmap = org.jetbrains.skia.Bitmap()
+        bitmap.allocPixels(org.jetbrains.skia.ImageInfo(pixels.width, pixels.height, org.jetbrains.skia.ColorType.BGRA_8888, org.jetbrains.skia.ColorAlphaType.UNPREMUL))
+        bitmap.installPixels(bytes.array())
+        bitmap.setImmutable()
+        return bitmap.asComposeImageBitmap()
+    }
 }
 
 /** The colors of the selections, in turn: the design's red and amber first. */
@@ -40,9 +59,14 @@ internal class MaskModel(val width: Int, val height: Int) {
     val selections = mutableStateListOf<Selection>()
     var current by mutableIntStateOf(0)
 
-    /** Incremented at each change: what draws the selections reads it. */
+    /** Incremented at each change: what reads every selection (the preview, Apply) reads it. */
     var revision by mutableIntStateOf(0)
         private set
+
+    private fun changed(selection: Selection = this.selection) {
+        selection.revision++
+        revision++
+    }
 
     private val undo = ArrayDeque<Pair<Int, BufferedImage>>()
     private val redo = ArrayDeque<Pair<Int, BufferedImage>>()
@@ -89,7 +113,7 @@ internal class MaskModel(val width: Int, val height: Int) {
         current = index
         canUndo = undo.isNotEmpty()
         canRedo = redo.isNotEmpty()
-        revision++
+        changed(selection)
     }
 
     private fun graphics(add: Boolean): Graphics2D {
@@ -122,7 +146,7 @@ internal class MaskModel(val width: Int, val height: Int) {
             g.fill(Ellipse2D.Float(x - radius, y - radius, radius * 2, radius * 2))
         }
         g.dispose()
-        revision++
+        changed()
     }
 
     /** Dabs from ([x0], [y0]) to ([x1], [y1]), close enough to make a line. */
@@ -132,7 +156,7 @@ internal class MaskModel(val width: Int, val height: Int) {
             g.stroke = BasicStroke(size, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
             g.draw(java.awt.geom.Line2D.Float(x0, y0, x1, y1))
             g.dispose()
-            revision++
+            changed()
             return
         }
         val distance = kotlin.math.hypot(x1 - x0, y1 - y0)
@@ -153,7 +177,7 @@ internal class MaskModel(val width: Int, val height: Int) {
         val g = graphics(add)
         g.fill(if (tool == MaskTool.Ellipse) Ellipse2D.Float(left, top, w, h) else Rectangle2D.Float(left, top, w, h))
         g.dispose()
-        revision++
+        changed()
     }
 
     /** Fills the polygon of the lasso's [points]. */
@@ -166,7 +190,7 @@ internal class MaskModel(val width: Int, val height: Int) {
         val g = graphics(add)
         g.fill(path)
         g.dispose()
-        revision++
+        changed()
     }
 
     /** Adds the white of [mask] (any size: it is scaled to the working one) to the current selection. */
@@ -177,53 +201,40 @@ internal class MaskModel(val width: Int, val height: Int) {
             drawImage(mask, 0, 0, width, height, null)
             dispose()
         }
-        val color = selection.color.rgb and 0xFFFFFF
-        val pixels = selection.pixels
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                if ((scaled.getRGB(x, y) and 0xFF) > 127) pixels.setRGB(x, y, color or (0xFF shl 24))
-            }
-        }
-        revision++
+        val color = (selection.color.rgb and 0xFFFFFF) or (0xFF shl 24)
+        val data = selection.data
+        val mask = (scaled.raster.dataBuffer as java.awt.image.DataBufferInt).data
+        for (i in data.indices) if ((mask[i] and 0xFF) > 127) data[i] = color
+        changed()
     }
 
     /** The current selection inverted: what it covered is free, and the rest is covered. */
     fun invert() {
-        val pixels = selection.pixels
         val color = selection.color.rgb and 0xFFFFFF
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                val alpha = pixels.getRGB(x, y) ushr 24
-                pixels.setRGB(x, y, color or ((255 - alpha) shl 24))
-            }
-        }
-        revision++
+        val data = selection.data
+        for (i in data.indices) data[i] = color or ((255 - (data[i] ushr 24)) shl 24)
+        changed()
     }
 
     /** Clears every selection. */
     fun clearAll() {
         for (selection in selections) {
-            val g = selection.pixels.createGraphics()
-            g.composite = AlphaComposite.Clear
-            g.fillRect(0, 0, width, height)
-            g.dispose()
+            java.util.Arrays.fill(selection.data, 0)
+            selection.revision++
         }
         revision++
     }
 
     /** Whether nothing is selected. */
-    fun isEmpty(): Boolean = selections.none { selection ->
-        val pixels = selection.pixels
-        (0 until height step 2).any { y -> (0 until width step 2).any { x -> (pixels.getRGB(x, y) ushr 24) > 127 } }
-    }
+    fun isEmpty(): Boolean = selections.none { selection -> selection.data.any { (it ushr 24) > 127 } }
 
     /** The union of the selections, at [outWidth] × [outHeight]: white where something is selected, black elsewhere, nothing between. */
     fun binaryMask(outWidth: Int = width, outHeight: Int = height): BufferedImage {
         val union = BufferedImage(width, height, BufferedImage.TYPE_BYTE_GRAY)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                if (selections.any { (it.pixels.getRGB(x, y) ushr 24) > 127 }) union.raster.setSample(x, y, 0, 255)
-            }
+        val gray = (union.raster.dataBuffer as java.awt.image.DataBufferByte).data
+        for (selection in selections) {
+            val data = selection.data
+            for (i in data.indices) if ((data[i] ushr 24) > 127) gray[i] = 0xFF.toByte()
         }
         if (outWidth == width && outHeight == height) return union
         val out = BufferedImage(outWidth, outHeight, BufferedImage.TYPE_BYTE_GRAY)
@@ -272,13 +283,28 @@ internal fun pngBytes(image: BufferedImage): ByteArray = ByteArrayOutputStream()
     out.toByteArray()
 }
 
-/** The longer side of the images that a mask edit sends: the API's budget of 2K for them (see ECARTS-API.adoc). */
-internal const val MASK_BUDGET = 2048
+/**
+ * The pixels of the images that a mask edit sends at most: the API's "2K patch budget" of the base image, which a 2K image of Nano Banana 3
+ * (2720 × 1530 in 16:9) fits in (see ECARTS-API.adoc).
+ */
+internal const val MASK_BUDGET: Long = 2048L * 2048L
 
-/** The size at which an image of [width] × [height] is sent with a mask: as it is, or scaled down to [MASK_BUDGET]. */
+/** The size at which an image of [width] × [height] is sent with a mask: as it is, or scaled down to [MASK_BUDGET] pixels. */
 internal fun maskSize(width: Int, height: Int): Pair<Int, Int> {
-    val longer = maxOf(width, height)
-    if (longer <= MASK_BUDGET) return width to height
-    val factor = MASK_BUDGET.toDouble() / longer
+    if (width.toLong() * height <= MASK_BUDGET) return width to height
+    val factor = kotlin.math.sqrt(MASK_BUDGET.toDouble() / (width.toLong() * height))
     return (width * factor).toInt().coerceAtLeast(1) to (height * factor).toInt().coerceAtLeast(1)
+}
+
+/** [image] drawn at exactly [width] × [height]: the base image that goes with a mask of that size. */
+internal fun resized(image: BufferedImage, width: Int, height: Int): BufferedImage {
+    if (image.width == width && image.height == height) return image
+    val out = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+    out.createGraphics().apply {
+        setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+        setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+        drawImage(image, 0, 0, width, height, null)
+        dispose()
+    }
+    return out
 }

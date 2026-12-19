@@ -36,7 +36,13 @@ class LiveApiTest {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store by lazy { ProjectStore.create(folder) }
-    private val session by lazy { ProjectSession(store, Generator(GeminiClient({ key }), store), scope, saveDelayMillis = 10) }
+    private val generator by lazy { Generator(GeminiClient({ key }), store) }
+    private val session by lazy { ProjectSession(store, generator, scope, saveDelayMillis = 10) }
+
+    /** The size of the body of the request of [action], as it would be sent. */
+    private fun bodySize(action: Action): Int = GeminiClient.requestBody(generator.request(session.project.value, action)).toString().length
+
+    private fun signatureSize(image: Image): Long = image.signature?.let { Files.size(store.image(it)) } ?: 0
 
     @AfterTest
     fun stop() {
@@ -111,5 +117,58 @@ class LiveApiTest {
             assertTrue(result.images.isNotEmpty(), "${action.operation} gave images")
             session.dismissResults()
         }
+    }
+
+    /**
+     * The context at the default size, 2K, and from a 4K upscale: a branch of variations, with the size of each request before it is sent. The
+     * API takes 20 MB at most.
+     */
+    @Test
+    fun theContextAt2kAnd4k() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        val p2k = nb3.copy(imageSize = "2K")
+        val root = session.start(Action.Generate("A Breton lighthouse at dusk, calm sea, golden light", p2k), 1)!!
+        settle()
+        var node = root.node
+        var image = images(node).single()
+        println("2K: ${image.width}×${image.height}, png ${Files.size(store.image(image.file))}, signature ${signatureSize(image)}")
+        for (step in 1..3) {
+            val action = Action.Variation(node, image.id, listOf("Make the sky stormy", "Add heavy rain", "Add a boat")[step - 1], p2k)
+            println("Variation $step: body ${bodySize(action)} bytes")
+            val target = session.start(action, 1)!!
+            settle()
+            node = target.node
+            image = images(node).last()
+            println("  → ${image.width}×${image.height}, png ${Files.size(store.image(image.file))}, signature ${signatureSize(image)}")
+        }
+
+        // A 4K upscale of the last one, accepted into the strip, then a variation of it.
+        session.runTool(Action.Upscale(node, image.id, p2k.copy(imageSize = "4K")))
+        settle()
+        val upscaled = session.results.value!!.images.single()
+        println("4K: ${upscaled.width}×${upscaled.height}, png ${Files.size(store.image(upscaled.file))}, signature ${signatureSize(upscaled)}")
+        val placed = session.acceptResults(listOf(upscaled), listOf("4K"))!!
+        val from4k = Action.Variation(placed.node, upscaled.id, "Make it night", p2k)
+        println("Variation from 4K: body ${bodySize(from4k)} bytes")
+        session.start(from4k, 1)
+        settle()
+        println("  → ${images(placed.node).last()}")
+    }
+
+    /** A mask edit on a 2K image of NB3 (2720 × 1530 in 16:9) as it is: the "2K patch budget" of the base image is a number of pixels. */
+    @Test
+    fun aMaskEditOnA2kImage() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        val p2k = nb3.copy(imageSize = "2K")
+        val root = session.start(Action.Generate("A Breton lighthouse at dusk, calm sea", p2k), 1)!!
+        settle()
+        val first = images(root.node).single()
+        println("2K: ${first.width}×${first.height}")
+        val mask = BufferedImage(first.width, first.height, BufferedImage.TYPE_BYTE_GRAY)
+        mask.createGraphics().apply { color = java.awt.Color.WHITE; fillRect(first.width / 2, 0, first.width / 2, first.height / 2); dispose() }
+        val maskBytes = ByteArrayOutputStream().also { ImageIO.write(mask, "png", it) }.toByteArray()
+        val masked = session.start(Action.MaskEdit(root.node, first.id, "Add a seagull flying in the masked area", p2k, maskBytes), 1)!!
+        settle()
+        println("Mask edit: ${images(masked.node).last()}")
     }
 }
