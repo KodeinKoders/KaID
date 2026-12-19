@@ -1,0 +1,85 @@
+package app.kaid.core
+
+/** A tool that starts from an image, which a model may not offer. */
+public enum class Tool {
+    Variation,
+    MaskEdit,
+    Layers,
+    Segmentation,
+    Upscaling,
+}
+
+/**
+ * A Nano Banana model, and what KaID lets the user choose with it.
+ *
+ * @property id The model's id in the Gemini API (`models/<id>`).
+ * @property label Its name, as Google gives it.
+ * @property short The short name that the tree shows.
+ * @property sizes The values of `imageConfig.imageSize` that it accepts, the smallest first.
+ * @property thinkingLevels The values of `thinkingConfig.thinkingLevel` that it accepts; empty for one that does not take a level.
+ * @property transparent Whether it can draw on a transparent background (a PNG with an alpha channel).
+ * @property maxReferences How many images it can be given with a prompt (the references, and the images of the context).
+ * @property tools The tools that it offers.
+ */
+public data class ImageModel(
+    val id: String,
+    val label: String,
+    val short: String,
+    val sizes: List<String>,
+    val thinkingLevels: List<String>,
+    val transparent: Boolean,
+    val maxReferences: Int,
+    val tools: Set<Tool>,
+    val aspectRatios: List<String> = ImageModels.aspectRatios,
+) {
+    public fun offers(tool: Tool): Boolean = tool in tools
+}
+
+/** The models that KaID offers: the Nano Banana models of the Gemini API that make images. */
+public object ImageModels {
+    /** The formats that the design offers, which every model accepts. */
+    public val aspectRatios: List<String> = listOf("1:1", "3:2", "4:3", "16:9", "9:16", "21:9")
+
+    public val nanoBanana3: ImageModel = ImageModel(
+        id = "gemini-nano-banana-3",
+        label = "Nano Banana 3",
+        short = "NB 3",
+        sizes = listOf("1K", "2K", "4K", "8K"),
+        thinkingLevels = listOf("minimal", "medium", "high"),
+        transparent = true,
+        maxReferences = 14,
+        tools = Tool.entries.toSet(),
+    )
+
+    public val nanoBanana21: ImageModel = ImageModel(
+        id = "gemini-nano-banana-2.1",
+        label = "Nano Banana 2.1",
+        short = "NB 2.1",
+        sizes = listOf("1K", "2K", "4K"),
+        thinkingLevels = listOf("minimal", "medium", "high"),
+        transparent = false,
+        maxReferences = 14,
+        tools = setOf(Tool.Variation, Tool.MaskEdit),
+    )
+
+    public val nanoBanana2Lite: ImageModel = ImageModel(
+        id = "gemini-3.1-flash-lite-image",
+        label = "Nano Banana 2 Lite",
+        short = "NB 2 Lite",
+        sizes = listOf("1K"),
+        thinkingLevels = listOf("minimal", "high"),
+        transparent = false,
+        maxReferences = 3,
+        tools = setOf(Tool.Variation, Tool.MaskEdit),
+    )
+
+    public val all: List<ImageModel> = listOf(nanoBanana3, nanoBanana21, nanoBanana2Lite)
+
+    public val default: ImageModel get() = nanoBanana3
+
+    /** The model of id [id]; the default one for an id that KaID does not know (a model that a later version added, or that was removed). */
+    public fun of(id: String): ImageModel = all.firstOrNull { it.id == id } ?: default
+
+    /** The model of id [id], null for one that KaID does not know. */
+    public fun find(id: String): ImageModel? = all.firstOrNull { it.id == id }
+}

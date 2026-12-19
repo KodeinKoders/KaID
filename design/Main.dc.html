@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>KaID · Fenêtre principale</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--warn:#E5B64A;--warnbg:#38301D;--bg:#1E1F22;--panel:#2B2D30;--sep:#1E1F22;--line:#393B40;--hover:#393B40;--chip:#43454A;--ctl:#4E5157;--text:#DFE1E5;--muted:#9DA0A8;--faint:#868A91;--sel:#2E436E;--link:#548AF7;--field:#2B2D30;--frame:#393B40;--stage:#17181A}
+.t-light{--warn:#8A5A00;--warnbg:#FFF4D6;--bg:#FFFFFF;--panel:#F7F8FA;--sep:#EBECF0;--line:#EBECF0;--hover:#DFE1E5;--chip:#EBECF0;--ctl:#C9CCD6;--text:#1E1F22;--muted:#6C707E;--faint:#6C707E;--sel:#D4E2FF;--link:#2F64D6;--field:#FFFFFF;--frame:#C9CCD6;--stage:#E9EAEE}
+.ib:hover{background:var(--hover) !important}
+.row:hover{background:var(--hover)}
+.field:focus-within{border-color:#3574F0 !important}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid #3574F0;outline-offset:1px}
+button:disabled{opacity:.45;cursor:not-allowed !important}
+textarea::placeholder{color:var(--faint)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sk{background:linear-gradient(100deg,var(--panel) 30%,var(--hover) 50%,var(--panel) 70%);background-size:200% 100%;animation:shimmer 2.4s linear infinite}
+.spin{animation:spin 1s linear infinite;transform-origin:center}
+@media (prefers-reduced-motion: reduce){.sk,.spin{animation:none}}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="position: relative; width: 100%; height: 960px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.35; border: 1px solid var(--frame); border-radius: 10px; overflow: hidden; box-sizing: border-box">
+
+<!-- Barre de titre -->
+<div style="flex: none; height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; padding: 0 8px 0 12px; background: var(--panel); border-bottom: 1px solid var(--sep)">
+<div aria-hidden="true" style="display: flex; gap: 8px">
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span>
+<span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span>
+</div>
+<div style="font-weight: 500; white-space: nowrap">Phares de Bretagne · KaID</div>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 4px">
+<button class="ib" type="button" onClick="{{toggleTheme}}" aria-label="Basculer le thème clair ou sombre" style="height: 30px; width: 34px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16 12.2A6.5 6.5 0 0 1 7.8 4a6.5 6.5 0 1 0 8.2 8.2z"></path></svg>
+</button>
+<a class="ib" href="Settings.dc.html" aria-label="Paramètres" style="height: 30px; width: 34px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); text-decoration: none">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3.5 6h8M15.5 6h1M3.5 14h2M9.5 14h7"></path><circle cx="13.5" cy="6" r="2"></circle><circle cx="7.5" cy="14" r="2"></circle></svg>
+</a>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; display: flex">
+
+<!-- Arbre -->
+<nav aria-label="Arborescence des bandes" style="flex: 0 0 300px; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--sep); box-sizing: border-box; min-height: 0">
+<div style="flex: none; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--sep)">
+<span style="flex: 1; font-weight: 600">Phares de Bretagne</span>
+<a class="ib" href="NewGeneration.dc.html" aria-label="Nouvelle discussion" style="width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text); text-decoration: none">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M10 4v12M4 10h12"></path></svg>
+</a>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 6px 6px 12px">
+<sc-for list="{{rows}}" as="n" hint-placeholder-count="9">
+<div class="row" style="display: flex; align-items: center; gap: 4px; min-height: 40px; padding-right: 6px; border-radius: 6px; box-sizing: border-box; {{n.rowStyle}}">
+<span style="flex: none; width: {{n.indent}}px"></span>
+<sc-if value="{{n.hasKids}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{n.toggle}}" aria-label="Déplier ou replier {{n.title}}" aria-expanded="{{n.expanded}}" style="flex: none; width: 20px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0; border: none; background: transparent; color: var(--muted); cursor: pointer">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="{{n.chevStyle}}"><path d="M7 4l6 6-6 6"></path></svg>
+</button>
+</sc-if>
+<sc-if value="{{n.noKids}}" hint-placeholder-val="{{false}}"><span style="flex: none; width: 20px"></span></sc-if>
+<button type="button" onClick="{{n.pick}}" aria-current="{{n.current}}" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0; border: none; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer">
+<span style="flex: none; width: 44px; height: 26px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); margin-right: 5px; box-shadow: {{n.stack}}; {{n.thumbBg}}">
+<svg viewBox="0 0 160 90" width="44" height="25" aria-hidden="true" style="display: block"><rect width="160" height="55" fill="{{n.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{n.sky2}}"></rect><circle cx="118" cy="46" r="9" fill="{{n.sun}}"></circle><rect y="55" width="160" height="35" fill="{{n.sea}}"></rect><polygon points="22,72 30,58 52,58 60,72" fill="{{n.hill}}"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="{{n.tower}}"></polygon></svg>
+</span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-weight: {{n.weight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.title}}</span>
+<span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{n.kindLabel}} · {{n.modelShort}}{{n.fromLabel}}</span>
+</span>
+</button>
+</div>
+</sc-for>
+</div>
+<div style="flex: none; padding: 8px 14px; border-top: 1px solid var(--sep); font-size: 11px; color: var(--muted)">3 discussions · 5 bandes · 15 images</div>
+</nav>
+
+<!-- Centre -->
+<main style="position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="flex: none; min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 16px; border-bottom: 1px solid var(--sep); box-sizing: border-box">
+<span style="font-size: 12px; color: var(--muted); margin-right: 4px">{{toolsLabel}}</span>
+<sc-for list="{{tools}}" as="t" hint-placeholder-count="5">
+<button class="ib" type="button" onClick="{{t.run}}" disabled="{{t.off}}" title="{{t.tip}}" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--ctl); border-radius: 4px; background: {{t.bg}}; color: var(--text); font: inherit; cursor: pointer">
+<svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.icon}}"></path></svg>
+{{t.label}}
+</button>
+</sc-for>
+<span style="flex: 1"></span>
+<span style="font-size: 12px; color: var(--muted)">{{cur.sizeLabel}}</span>
+</div>
+
+<sc-if value="{{notRoot}}" hint-placeholder-val="{{true}}">
+<div style="flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px 24px; background: var(--stage); box-sizing: border-box">
+<div style="position: relative; width: 100%; max-width: 780px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); {{cur.stageBg}}">
+<svg viewBox="0 0 160 90" role="img" aria-label="Image générée : {{cur.title}}" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<rect width="160" height="55" fill="{{cur.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{cur.sky2}}"></rect>
+<sc-if value="{{cur.stars}}" hint-placeholder-val="{{false}}"><g fill="#F4F1DE"><circle cx="20" cy="10" r=".6"></circle><circle cx="52" cy="18" r=".5"></circle><circle cx="84" cy="8" r=".6"></circle><circle cx="140" cy="16" r=".5"></circle><circle cx="100" cy="22" r=".4"></circle></g></sc-if>
+<circle cx="118" cy="46" r="9" fill="{{cur.sun}}"></circle>
+<sc-if value="{{cur.clouds}}" hint-placeholder-val="{{false}}"><g fill="#11162A" opacity=".55"><ellipse cx="40" cy="14" rx="30" ry="7"></ellipse><ellipse cx="95" cy="22" rx="34" ry="8"></ellipse><ellipse cx="140" cy="12" rx="22" ry="6"></ellipse></g></sc-if>
+<rect y="55" width="160" height="35" fill="{{cur.sea}}"></rect>
+<rect x="110" y="57" width="16" height="1.6" fill="{{cur.sun}}" opacity=".5"></rect><rect x="113" y="61" width="10" height="1.4" fill="{{cur.sun}}" opacity=".4"></rect>
+<polygon points="22,72 30,58 52,58 60,72" fill="{{cur.hill}}"></polygon>
+<polygon points="37,30 45,30 48,58 34,58" fill="{{cur.tower}}"></polygon>
+<rect x="36.4" y="38" width="9.2" height="3" fill="#C8483C" opacity="{{cur.stripe}}"></rect><rect x="35.2" y="47" width="11.6" height="3" fill="#C8483C" opacity="{{cur.stripe}}"></rect>
+<rect x="36" y="24" width="10" height="6" fill="{{cur.lamp}}"></rect><polygon points="35,24 41,18 47,24" fill="{{cur.roof}}"></polygon>
+<sc-if value="{{cur.gull}}" hint-placeholder-val="{{false}}"><path d="{{cur.gullD}}" fill="none" stroke="#F4F1E8" stroke-width="1.2" stroke-linecap="round"></path></sc-if>
+</svg>
+<sc-if value="{{showSeg}}" hint-placeholder-val="{{false}}">
+<svg viewBox="0 0 160 90" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><polygon points="37,30 45,30 48,58 34,58" fill="#3574F0" opacity=".55"></polygon><polygon points="22,72 30,58 52,58 60,72" fill="#F0A030" opacity=".5"></polygon><rect x="33" y="17" width="16" height="42" fill="none" stroke="#3574F0" stroke-width=".6" stroke-dasharray="2 1.2"></rect></svg>
+<span style="position: absolute; left: 20%; top: 12%; padding: 1px 7px; border-radius: 9px; background: #2F64D6; color: #FFFFFF; font-size: 11px; font-weight: 600">phare</span>
+<span style="position: absolute; left: 14%; top: 82%; padding: 1px 7px; border-radius: 9px; background: #8A5200; color: #FFFFFF; font-size: 11px; font-weight: 600">rocher</span>
+</sc-if>
+<sc-if value="{{cur.loading}}" hint-placeholder-val="{{false}}"><div class="sk" role="status" aria-label="Génération en cours" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted)"><svg class="spin" aria-hidden="true" width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="#3574F0" stroke-width="2" stroke-linecap="round"><path d="M10 3a7 7 0 1 1-7 7"></path></svg><span>Génération en cours…</span></div></sc-if>
+<span style="position: absolute; left: 10px; top: 10px; padding: 2px 8px; border-radius: 10px; background: rgba(15, 16, 20, 0.7); color: #FFFFFF; font-size: 11px; font-weight: 600">{{cur.pos}}</span>
+<div style="position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px">
+<button type="button" onClick="{{toggleSeg}}" aria-pressed="{{segPressed}}" style="height: 26px; padding: 0 10px; border: 1px solid var(--ctl); border-radius: 13px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer">Afficher la segmentation</button>
+</div>
+</div>
+</div>
+
+<!-- Bande -->
+<section aria-label="Bande : images du nœud" style="flex: none; padding: 8px 16px 10px; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 6px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted)">
+<span style="font-weight: 600; color: var(--text)">Bande</span>
+<span>{{strip.title}} · {{strip.count}}</span>
+<span style="flex: 1"></span>
+<span>{{strip.kids}}</span>
+</div>
+<div style="position: relative; background: #17181B; border-radius: 6px; padding: 12px 12px 8px; box-sizing: border-box">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 4px; height: 4px; background-image: repeating-linear-gradient(90deg, #3C3E45 0 7px, transparent 7px 15px)"></div>
+<div role="listbox" aria-label="Images de la bande" style="display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; padding-bottom: 2px">
+<sc-for list="{{frames}}" as="f" hint-placeholder-count="4">
+<sc-if value="{{f.cutBefore}}" hint-placeholder-val="{{false}}">
+<div role="img" aria-label="Point de coupe" style="flex: none; width: 22px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E5B64A">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="15" r="2.6"></circle><circle cx="15" cy="15" r="2.6"></circle><path d="M6.6 13L15 3M13.4 13L5 3"></path></svg>
+<span aria-hidden="true" style="flex: 1; border-left: 2px dashed #E5B64A"></span>
+</div>
+</sc-if>
+<button type="button" role="option" aria-selected="{{f.selected}}" onClick="{{f.pick}}" style="flex: none; width: 104px; margin-right: {{f.gap}}px; display: flex; flex-direction: column; gap: 4px; padding: 0; border: none; background: transparent; color: #C8CAD0; font: inherit; font-size: 11px; text-align: left; cursor: pointer">
+<span style="position: relative; display: block; width: 104px; height: 58px; border-radius: 2px; overflow: hidden; box-sizing: border-box; border: 2px solid {{f.border}}; box-shadow: {{f.stack}}; {{f.thumbBg}}">
+<svg viewBox="0 0 160 90" width="100" height="56" aria-hidden="true" style="display: block"><rect width="160" height="55" fill="{{f.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{f.sky2}}"></rect><circle cx="118" cy="46" r="9" fill="{{f.sun}}"></circle><rect y="55" width="160" height="35" fill="{{f.sea}}"></rect><polygon points="22,72 30,58 52,58 60,72" fill="{{f.hill}}"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="{{f.tower}}"></polygon><sc-if value="{{f.clouds}}" hint-placeholder-val="{{false}}"><g fill="#11162A" opacity=".55"><ellipse cx="40" cy="14" rx="30" ry="7"></ellipse><ellipse cx="95" cy="22" rx="34" ry="8"></ellipse></g></sc-if><sc-if value="{{f.gull}}" hint-placeholder-val="{{false}}"><path d="{{f.gullD}}" fill="none" stroke="#F4F1E8" stroke-width="2" stroke-linecap="round"></path></sc-if></svg>
+<sc-if value="{{f.hasKids}}" hint-placeholder-val="{{false}}"><span style="position: absolute; right: 3px; top: 3px; padding: 0 5px; border-radius: 8px; background: #3574F0; color: #FFFFFF; font-size: 11px; font-weight: 600">{{f.kidsLabel}}</span></sc-if>
+<span style="position: absolute; left: 3px; bottom: 3px; min-width: 16px; padding: 0 4px; border-radius: 3px; background: rgba(15, 16, 20, 0.75); color: #FFFFFF; font-size: 11px; font-weight: 600; text-align: center">{{f.num}}</span>
+</span>
+<span style="width: 104px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{f.labelColor}}">{{f.title}}</span>
+</button>
+<sc-if value="{{f.cutAfter}}" hint-placeholder-val="{{false}}">
+<div role="img" aria-label="Point de coupe" style="flex: none; width: 22px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #E5B64A">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="5" cy="15" r="2.6"></circle><circle cx="15" cy="15" r="2.6"></circle><path d="M6.6 13L15 3M13.4 13L5 3"></path></svg>
+<span aria-hidden="true" style="flex: 1; border-left: 2px dashed #E5B64A"></span>
+</div>
+</sc-if>
+</sc-for>
+<sc-if value="{{strip.slotNew}}" hint-placeholder-val="{{true}}">
+<div style="flex: none; width: 104px; height: 58px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border: 2px dashed #4E5157; border-radius: 2px; color: #9DA0A8; font-size: 11px">{{strip.nextLabel}}</div>
+</sc-if>
+<sc-if value="{{strip.slotKids}}" hint-placeholder-val="{{false}}">
+<div style="flex: none; height: 58px; display: flex; align-items: center; padding: 0 8px; color: #9DA0A8; font-size: 11px">↳ {{strip.kids}}</div>
+</sc-if>
+</div>
+<div aria-hidden="true" style="height: 4px; margin-top: 6px; background-image: repeating-linear-gradient(90deg, #3C3E45 0 7px, transparent 7px 15px)"></div>
+</div>
+<sc-if value="{{vers.show}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 12px">
+<span id="vers-l" style="flex: none; font-size: 12px; font-weight: 600">Versions de l'image {{vers.num}}</span>
+<div role="radiogroup" aria-labelledby="vers-l" style="flex: none; display: flex; gap: 8px">
+<sc-for list="{{versions}}" as="v" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{v.checked}}" onClick="{{v.pick}}" aria-label="Version {{v.letter}}" style="position: relative; flex: none; width: 72px; height: 42px; padding: 0; border: 2px solid {{v.border}}; border-radius: 4px; overflow: hidden; box-sizing: border-box; background: transparent; cursor: pointer; {{v.thumbBg}}">
+<svg viewBox="0 0 160 90" width="68" height="38" aria-hidden="true" style="display: block"><rect width="160" height="55" fill="{{v.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{v.sky2}}"></rect><circle cx="118" cy="46" r="9" fill="{{v.sun}}"></circle><rect y="55" width="160" height="35" fill="{{v.sea}}"></rect><polygon points="22,72 30,58 52,58 60,72" fill="{{v.hill}}"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="{{v.tower}}"></polygon><sc-if value="{{v.clouds}}" hint-placeholder-val="{{false}}"><g fill="#11162A" opacity=".55"><ellipse cx="40" cy="14" rx="30" ry="7"></ellipse><ellipse cx="95" cy="22" rx="34" ry="8"></ellipse></g></sc-if><sc-if value="{{v.gull}}" hint-placeholder-val="{{false}}"><path d="{{v.gullD}}" fill="none" stroke="#F4F1E8" stroke-width="2" stroke-linecap="round"></path></sc-if></svg>
+<sc-if value="{{v.loading}}" hint-placeholder-val="{{false}}"><span class="sk" aria-hidden="true" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center"><svg class="spin" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#3574F0" stroke-width="2.4" stroke-linecap="round"><path d="M10 3a7 7 0 1 1-7 7"></path></svg></span></sc-if>
+<span style="position: absolute; left: 3px; bottom: 2px; min-width: 14px; padding: 0 3px; border-radius: 3px; background: rgba(15, 16, 20, 0.75); color: #FFFFFF; font-size: 11px; font-weight: 600; text-align: center">{{v.letter}}</span>
+<sc-if value="{{v.kept}}" hint-placeholder-val="{{false}}"><span style="position: absolute; right: 3px; top: 2px; padding: 0 4px; border-radius: 3px; background: #3574F0; color: #FFFFFF; font-size: 10px; font-weight: 600">suite</span></sc-if>
+</button>
+</sc-for>
+</div>
+<span style="flex: 1; min-width: 0; font-size: 12px; color: var(--muted)">{{vers.hint}}</span>
+</div>
+</sc-if>
+</section>
+
+</sc-if>
+
+<!-- Discussion root -->
+<sc-if value="{{isRoot}}" hint-placeholder-val="{{false}}">
+<div role="log" aria-label="Discussion" style="flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px; background: var(--stage); box-sizing: border-box">
+<div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; max-width: 860px; margin: 0 auto">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+<sc-if value="{{it.isPrompt}}" hint-placeholder-val="{{false}}">
+<div style="grid-column: 1 / -1; justify-self: end; max-width: 70%; margin-top: {{it.gap}}px; padding: 10px 14px; border-radius: 12px 12px 2px 12px; background: var(--sel); color: var(--text); box-sizing: border-box">
+<div>{{it.prompt}}</div>
+<div style="margin-top: 4px; font-size: 11px; color: var(--muted)">{{it.meta}}</div>
+</div>
+</sc-if>
+<sc-if value="{{it.isImage}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; grid-column: span {{it.span}}; min-width: 0">
+<button type="button" onClick="{{it.pick}}" aria-pressed="{{it.pressed}}" aria-label="Image {{it.num}}" style="position: relative; display: block; width: 100%; padding: 0; border: 2px solid {{it.border}}; border-radius: 6px; overflow: hidden; box-sizing: border-box; background: transparent; cursor: pointer; {{it.thumbBg}}">
+<svg viewBox="0 0 160 90" width="100%" aria-hidden="true" style="display: block"><rect width="160" height="55" fill="{{it.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{it.sky2}}"></rect><circle cx="118" cy="46" r="9" fill="{{it.sun}}"></circle><rect y="55" width="160" height="35" fill="{{it.sea}}"></rect><polygon points="22,72 30,58 52,58 60,72" fill="{{it.hill}}"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="{{it.tower}}"></polygon><sc-if value="{{it.clouds}}" hint-placeholder-val="{{false}}"><g fill="#11162A" opacity=".55"><ellipse cx="40" cy="14" rx="30" ry="7"></ellipse><ellipse cx="95" cy="22" rx="34" ry="8"></ellipse></g></sc-if></svg>
+</button>
+<span style="position: absolute; left: 8px; bottom: 8px; min-width: 18px; padding: 0 5px; border-radius: 3px; background: rgba(15, 16, 20, 0.75); color: #FFFFFF; font-size: 11px; font-weight: 600; text-align: center">{{it.num}}</span>
+<sc-if value="{{it.hasKids}}" hint-placeholder-val="{{false}}"><span style="position: absolute; right: 8px; top: 8px; padding: 0 6px; border-radius: 8px; background: #3574F0; color: #FFFFFF; font-size: 11px; font-weight: 600">{{it.kidsLabel}}</span></sc-if>
+<sc-if value="{{it.selected}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{zoomOn}}" style="position: absolute; right: 8px; bottom: 8px; height: 24px; padding: 0 10px; border: none; border-radius: 12px; background: rgba(15, 16, 20, 0.75); color: #FFFFFF; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer">Agrandir</button></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{it.isLoading}}" hint-placeholder-val="{{false}}">
+<div class="sk" role="status" aria-label="Génération en cours" style="grid-column: span {{it.span}}; min-width: 0; aspect-ratio: 16 / 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 12px">
+<svg class="spin" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#3574F0" stroke-width="2" stroke-linecap="round"><path d="M10 3a7 7 0 1 1-7 7"></path></svg>
+<span>Génération en cours…</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{zoom}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-label="Image agrandie" style="position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; background: rgba(10, 11, 14, 0.88); box-sizing: border-box">
+<div style="position: relative; width: 100%; max-width: 820px; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; {{cur.stageBg}}">
+<svg viewBox="0 0 160 90" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<rect width="160" height="55" fill="{{cur.sky1}}"></rect><rect y="40" width="160" height="15" fill="{{cur.sky2}}"></rect>
+<sc-if value="{{cur.stars}}" hint-placeholder-val="{{false}}"><g fill="#F4F1DE"><circle cx="20" cy="10" r=".6"></circle><circle cx="52" cy="18" r=".5"></circle><circle cx="84" cy="8" r=".6"></circle><circle cx="140" cy="16" r=".5"></circle><circle cx="100" cy="22" r=".4"></circle></g></sc-if>
+<circle cx="118" cy="46" r="9" fill="{{cur.sun}}"></circle>
+<sc-if value="{{cur.clouds}}" hint-placeholder-val="{{false}}"><g fill="#11162A" opacity=".55"><ellipse cx="40" cy="14" rx="30" ry="7"></ellipse><ellipse cx="95" cy="22" rx="34" ry="8"></ellipse><ellipse cx="140" cy="12" rx="22" ry="6"></ellipse></g></sc-if>
+<rect y="55" width="160" height="35" fill="{{cur.sea}}"></rect>
+<rect x="110" y="57" width="16" height="1.6" fill="{{cur.sun}}" opacity=".5"></rect><rect x="113" y="61" width="10" height="1.4" fill="{{cur.sun}}" opacity=".4"></rect>
+<polygon points="22,72 30,58 52,58 60,72" fill="{{cur.hill}}"></polygon>
+<polygon points="37,30 45,30 48,58 34,58" fill="{{cur.tower}}"></polygon>
+<rect x="36.4" y="38" width="9.2" height="3" fill="#C8483C" opacity="{{cur.stripe}}"></rect><rect x="35.2" y="47" width="11.6" height="3" fill="#C8483C" opacity="{{cur.stripe}}"></rect>
+<rect x="36" y="24" width="10" height="6" fill="{{cur.lamp}}"></rect><polygon points="35,24 41,18 47,24" fill="{{cur.roof}}"></polygon>
+<sc-if value="{{cur.gull}}" hint-placeholder-val="{{false}}"><path d="{{cur.gullD}}" fill="none" stroke="#F4F1E8" stroke-width="1.2" stroke-linecap="round"></path></sc-if>
+</svg>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; color: #DFE1E5; font-size: 12px"><span>{{cur.title}} · {{cur.prompt}}</span>
+<button type="button" onClick="{{zoomOff}}" style="height: 28px; padding: 0 14px; border: 1px solid #6C707E; border-radius: 4px; background: transparent; color: #FFFFFF; font: inherit; cursor: pointer">Fermer</button></div>
+</div>
+</sc-if>
+</sc-if>
+
+<!-- Zone de saisie -->
+<div style="flex: none; padding: 10px 16px 14px; border-top: 1px solid var(--sep); display: flex; flex-direction: column; gap: 8px; box-sizing: border-box">
+<sc-if value="{{mode.isRoot}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; flex-wrap: wrap">
+<div role="radiogroup" aria-label="Type de génération" style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--chip)">
+<sc-for list="{{rootModes}}" as="r" hint-placeholder-count="2">
+<button type="button" role="radio" aria-checked="{{r.checked}}" onClick="{{r.pick}}" style="height: 26px; padding: 0 12px; border: none; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; font-weight: {{r.weight}}; cursor: pointer">{{r.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{mode.parallel}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 8px; margin-left: 12px; font-size: 12px; color: var(--muted)">
+<span id="par-label">Images en parallèle</span>
+<div role="radiogroup" aria-labelledby="par-label" style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--chip)">
+<sc-for list="{{parOpts}}" as="p" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{p.checked}}" onClick="{{p.pick}}" style="width: 28px; height: 26px; padding: 0; border: none; border-radius: 4px; background: {{p.bg}}; color: var(--text); font: inherit; font-size: 12px; font-weight: {{p.weight}}; cursor: pointer">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--muted)">
+<span>{{mode.lead}}</span>
+<sc-if value="{{mode.chip}}" hint-placeholder-val="{{true}}"><span style="display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--chip); color: var(--text); font-weight: 500">{{cur.title}}</span></sc-if>
+<span>{{mode.ctx}}</span>
+<sc-if value="{{mode.versions}}" hint-placeholder-val="{{true}}">
+<span style="flex: 1"></span>
+<div style="display: flex; align-items: center; gap: 8px">
+<span id="ver-l">Versions en parallèle</span>
+<div role="radiogroup" aria-labelledby="ver-l" style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 6px; background: var(--chip)">
+<sc-for list="{{verOpts}}" as="p" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{p.checked}}" onClick="{{p.pick}}" style="width: 28px; height: 26px; padding: 0; border: none; border-radius: 4px; background: {{p.bg}}; color: var(--text); font: inherit; font-size: 12px; font-weight: {{p.weight}}; cursor: pointer">{{p.label}}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{mode.cut}}" hint-placeholder-val="{{false}}">
+<div role="note" style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 6px; background: var(--warnbg); color: var(--warn); font-size: 12px">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" style="flex: none; margin-top: 2px"><circle cx="5" cy="15" r="2.6"></circle><circle cx="15" cy="15" r="2.6"></circle><path d="M6.6 13L15 3M13.4 13L5 3"></path></svg>
+<span>{{mode.note}}</span>
+</div>
+</sc-if>
+<div class="field" style="display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 12px; background: var(--field); border: 1px solid var(--ctl); border-radius: 6px">
+<label for="prompt" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Prompt</label>
+<textarea id="prompt" rows="2" placeholder="{{mode.placeholder}}" style="flex: 1; min-width: 0; resize: none; border: none; outline: none; background: transparent; color: var(--text); font: inherit"></textarea>
+<button type="button" style="flex: none; height: 32px; padding: 0 16px; border: none; border-radius: 4px; background: #3574F0; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">{{mode.button}}</button>
+</div>
+</div>
+</main>
+
+<!-- Panneau droit -->
+<aside style="flex: 0 0 330px; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--sep); box-sizing: border-box; min-height: 0">
+<div role="tablist" aria-label="Panneau du nœud" style="flex: none; display: flex; height: 40px; border-bottom: 1px solid var(--sep)">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}" style="flex: 1; border: none; background: transparent; font: inherit; cursor: pointer; {{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px">
+
+<sc-if value="{{tabParams}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Modèle</span>
+<div role="radiogroup" aria-label="Modèle" style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{m.checked}}" onClick="{{m.pick}}" style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid {{m.border}}; border-radius: 6px; background: {{m.bg}}; color: var(--text); font: inherit; text-align: left; cursor: pointer">
+<span style="flex: 1; font-weight: 500">{{m.label}}</span>
+<span style="font-size: 11px; color: var(--muted)">{{m.hint}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Format</span>
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{ratios}}" as="r" hint-placeholder-count="6">
+<button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 28px; min-width: 44px; padding: 0 8px; border: 1px solid {{r.border}}; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{r.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Résolution (image_size)</span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{sizes}}" as="s" hint-placeholder-count="4">
+<button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex: 1; height: 28px; border: 1px solid {{s.border}}; border-radius: 4px; background: {{s.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Niveau de réflexion (thinking_level)</span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{thinks}}" as="s" hint-placeholder-count="3">
+<button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="flex: 1; height: 28px; border: 1px solid {{s.border}}; border-radius: 4px; background: {{s.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{switches}}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 40px">
+<span style="flex: 1; display: flex; flex-direction: column"><span>{{w.label}}</span><span style="font-size: 11px; color: var(--muted)">{{w.sub}}</span></span>
+<button type="button" role="switch" aria-checked="{{w.on}}" aria-label="{{w.label}}" onClick="{{w.flip}}" disabled="{{w.off}}" style="flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: none; border-radius: 10px; background: {{w.track}}; cursor: pointer"><span style="position: absolute; top: 2px; left: {{w.knob}}px; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{tabThoughts}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px">
+<span style="display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 10px; background: var(--chip); color: var(--text); font-weight: 500">include_thoughts</span>
+<span>{{thoughtsState}}</span>
+</div>
+<sc-if value="{{thoughtsOn}}" hint-placeholder-val="{{true}}">
+<sc-for list="{{thoughts}}" as="t" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg)">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600">{{t.title}}</h2>
+<p style="margin: 0; color: var(--muted)">{{t.text}}</p>
+<sc-if value="{{t.hasImage}}" hint-placeholder-val="{{false}}">
+<div style="width: 120px; height: 68px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line)"><svg viewBox="0 0 160 90" width="120" height="68" aria-label="Image intermédiaire" role="img" style="display: block"><rect width="160" height="55" fill="#5B4A8A"></rect><rect y="40" width="160" height="15" fill="#D9805C"></rect><rect y="55" width="160" height="35" fill="#34507F"></rect><polygon points="37,30 45,30 48,58 34,58" fill="#E8E0D6"></polygon></svg></div>
+<span style="font-size: 11px; color: var(--muted)">Image intermédiaire</span>
+</sc-if>
+</section>
+</sc-for>
+</sc-if>
+<sc-if value="{{thoughtsOff}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; padding: 16px; border: 1px dashed var(--ctl); border-radius: 8px; color: var(--muted); text-align: center">Les pensées sont masquées. Active « Afficher les pensées » dans l'onglet Paramètres avant de lancer une génération.</p>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{tabInfo}}" hint-placeholder-val="{{false}}">
+<dl style="margin: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 12px">
+<dt style="color: var(--muted)">{{strip.kindName}}</dt><dd style="margin: 0">{{strip.title}} · {{cur.pos}}</dd>
+<dt style="color: var(--muted)">Type</dt><dd style="margin: 0">{{cur.kindLabel}}</dd>
+<dt style="color: var(--muted)">Modèle</dt><dd style="margin: 0">{{cur.modelLabel}}</dd>
+<dt style="color: var(--muted)">Format</dt><dd style="margin: 0">{{cur.sizeLabel}}</dd>
+<dt style="color: var(--muted)">Contexte</dt><dd style="margin: 0">Historique de la branche, {{cur.msgs}} échanges</dd>
+<dt style="color: var(--muted)">Prompt</dt><dd style="margin: 0">{{cur.prompt}}</dd>
+</dl>
+<div style="display: flex; gap: 6px">
+<button type="button" class="ib" style="height: 30px; padding: 0 12px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Exporter l'image</button>
+<button type="button" class="ib" style="height: 30px; padding: 0 12px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Copier le prompt</button>
+</div>
+</sc-if>
+
+</div>
+</aside>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":960}}'>
+var SC = {
+  dusk:  { sky1: '#3B3A7A', sky2: '#E8845A', sun: '#FFD38A', sea: '#2B4A7A', tower: '#F4EDE4', hill: '#1F2A3D', roof: '#2A2F45', lamp: '#FFD38A', stripe: 1 },
+  storm: { sky1: '#2A2F45', sky2: '#5C6480', sun: '#9AA3BD', sea: '#1F3350', tower: '#EDE6DC', hill: '#141B2A', roof: '#1E2436', lamp: '#FFD38A', stripe: 1, clouds: true },
+  night: { sky1: '#0B1030', sky2: '#1B2A5A', sun: '#F4F1DE', sea: '#0F1E3F', tower: '#D9D4CC', hill: '#080C1A', roof: '#10152B', lamp: '#FFE9A8', stripe: 1, stars: true },
+  cut:   { sky1: 'none', sky2: 'none', sun: 'none', sea: 'none', tower: '#F4EDE4', hill: 'none', roof: '#2A2F45', lamp: '#FFD38A', stripe: 1, cut: true },
+  storm2:{ sky1: '#1D2133', sky2: '#444B66', sun: '#7A839E', sea: '#18283F', tower: '#E6DFD5', hill: '#0F1522', roof: '#1B2030', lamp: '#FFD38A', stripe: 1, clouds: true },
+  dawn: { sky1: '#6F86BF', sky2: '#F5B58A', sun: '#FFE2A8', sea: '#456A9C', tower: '#F4EDE4', hill: '#24304A', roof: '#2A2F45', lamp: '#FFE2A8', stripe: 1 },
+  dusk2: { sky1: '#4A3A7A', sky2: '#F0925A', sun: '#FFD38A', sea: '#2E4F7A', tower: '#F4EDE4', hill: '#1F2A3D', roof: '#2A2F45', lamp: '#FFD38A', stripe: 1 },
+  dusk3: { sky1: '#2F3A6E', sky2: '#E36F5A', sun: '#FFC27A', sea: '#27436E', tower: '#F4EDE4', hill: '#1B2538', roof: '#2A2F45', lamp: '#FFD38A', stripe: 1 },
+  dawn2: { sky1: '#5E78B0', sky2: '#F8C49A', sun: '#FFEDC0', sea: '#4E7298', tower: '#F4EDE4', hill: '#24304A', roof: '#2A2F45', lamp: '#FFE2A8', stripe: 1 },
+  snow: { sky1: '#B8C6D9', sky2: '#E6EEF5', sun: '#FFFFFF', sea: '#7C93AD', tower: '#F4EDE4', hill: '#4A5568', roof: '#3A4252', lamp: '#FFE9A8', stripe: 1 },
+  pastel:{ sky1: '#CDB4DB', sky2: '#FFC8DD', sun: '#FFAFCC', sea: '#A2D2FF', tower: '#FFFFFF', hill: '#BDE0FE', roof: '#FFAFCC', lamp: '#FFFFFF', stripe: 0 }
+};
+var GULLS = { a: 'M70 34q4-5 8 0q4-5 8 0', b: 'M104 22q5-6 10 0q5-6 10 0', c: 'M70 34q4-5 8 0q4-5 8 0 M92 26q3-4 6 0q3-4 6 0' };
+var LETTERS = ['A', 'B', 'C', 'D'];
+var KINDS = {
+  gen: 'Génération', variation: 'Variation', edit: 'Édition par masque', layers: 'Couches', seg: 'Segmentation', up: 'Upscaling'
+};
+var MODELS = {
+  nb3: { label: 'Nano Banana 3', short: 'NB 3', hint: 'couches, objets, 8K', sizes: ['1K', '2K', '4K', '8K'], thinks: ['minimal', 'medium', 'high'], transparent: true, tools: { variation: 1, edit: 1, layers: 1, seg: 1, up: 1 } },
+  nb21: { label: 'Nano Banana 2.1', short: 'NB 2.1', hint: 'rapide, jusqu\'en 4K', sizes: ['1K', '2K', '4K'], thinks: ['minimal', 'medium', 'high'], transparent: false, tools: { variation: 1, edit: 1 } },
+  lite: { label: 'Nano Banana 2 Lite', short: 'NB 2 Lite', hint: 'le plus rapide', sizes: ['1K'], thinks: ['minimal', 'high'], transparent: false, tools: { variation: 1, edit: 1 } }
+};
+var STRIPS = [
+  { id: 's1', parent: null, depth: 0, model: 'nb3', name: 'Phare au crépuscule', turns: [
+    { prompt: 'Un phare breton au crépuscule, mer calme, lumière dorée', model: 'nb3', images: [{ sc: 'dusk' }, { sc: 'dusk2' }, { sc: 'dusk3' }] },
+    { prompt: 'Un phare breton à l\'aube, brume légère, lumière rose', model: 'nb3', images: [{ sc: 'dawn' }, { sc: 'dawn2' }] },
+    { prompt: 'Un phare breton sous la neige, style aquarelle', model: 'nb3', images: [{ sc: 'snow' }, { status: 'loading' }, { status: 'loading' }] } ] },
+  { id: 's2', parent: 's1', pf: 0, depth: 1, model: 'nb3', frames: [
+    { kind: 'variation', title: 'Ciel orageux', sc: 'storm', prompt: 'Même scène avec un ciel plus orageux, nuages lourds' },
+    { kind: 'variation', title: 'Nuages plus lourds', sc: 'storm2', prompt: 'Assombris encore les nuages, plus de relief', versions: [{ sc: 'storm' }, { sc: 'storm2' }], chosen: 1 },
+    { kind: 'edit', title: 'Ajout d\'une mouette', sc: 'storm2', prompt: 'Ajoute une mouette en vol devant le phare (zone masquée)', versions: [{ gull: 'a' }, { gull: 'b' }, { status: 'loading' }], chosen: null } ] },
+  { id: 's3', parent: 's1', pf: 3, depth: 1, model: 'nb3', frames: [
+    { kind: 'variation', title: 'Version de nuit', sc: 'night', prompt: 'Même scène, de nuit, avec une lune' } ] },
+  { id: 's4', parent: 's1', pf: 0, depth: 1, model: 'nb3', frames: [
+    { kind: 'seg', title: 'Segmentation : phare', sc: 'cut', prompt: 'Isole le phare sur fond transparent' } ] },
+  { id: 's5', parent: 's1', pf: 1, depth: 1, model: 'nb3', frames: [
+    { kind: 'up', title: 'Upscale 4K', sc: 'dusk', prompt: 'Upscale en 4K' } ] },
+  { id: 's6', parent: null, depth: 0, model: 'nb21', name: 'Logo KaTTY pastel', turns: [
+    { prompt: 'Un logo de chat stylisé, palette pastel', model: 'nb21', images: [{ sc: 'pastel' }] } ] },
+  { id: 's8', parent: 's6', pf: 0, depth: 1, model: 'nb21', frames: [
+    { kind: 'variation', title: 'Version monochrome', sc: 'pastel', prompt: 'Même logo en une seule couleur' } ] },
+  { id: 's7', parent: null, depth: 0, model: 'lite', name: 'Affiche rando', turns: [
+    { prompt: 'Affiche de randonnée en montagne, style linogravure', model: 'lite', images: [{ sc: 'dusk' }] } ] }
+];
+STRIPS.forEach(function (st) {
+  if (!st.turns) return;
+  st.frames = [];
+  st.turns.forEach(function (t, ti) {
+    t.images.forEach(function (im) {
+      if (im.status === 'loading') return;
+      im.kind = 'gen'; im.prompt = t.prompt; im.turn = ti; im.title = 'Image ' + (st.frames.length + 1);
+      st.frames.push(im);
+    });
+  });
+});
+STRIPS.forEach(function (st) {
+  if (st.turns) return;
+  st.frames.forEach(function (f) { if (!f.versions) f.versions = [{}]; if (f.chosen === undefined) f.chosen = null; });
+});
+var RATIOS = ['1:1', '3:2', '4:3', '16:9', '9:16', '21:9'];
+var ICONS = {
+  variation: 'M7 7h9v9H7z M4 13V4h9',
+  edit: 'M4 16l.8-3.2L13 4.6l2.4 2.4-8.2 8.2z M11.5 6.2l2.3 2.3',
+  layers: 'M10 3l7 4-7 4-7-4z M3 10.5l7 4 7-4 M3 13.5l7 4 7-4',
+  seg: 'M4 4h4M12 4h4M4 16h4M12 16h4M4 4v4M4 12v4M16 4v4M16 12v4',
+  up: 'M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5'
+};
+var TOOLDEFS = [
+  { key: 'variation', label: 'Variation' }, { key: 'edit', label: 'Éditer avec un masque' },
+  { key: 'layers', label: 'Couches' }, { key: 'seg', label: 'Segmenter' }, { key: 'up', label: 'Upscaler' }
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { dark: null, sel: 's2', fi: 2, rootMode: 'reprompt', par: 2, ver: 3, vi: 0, zoom: false, tab: 'params', model: 'nb3', size: '2K', ratio: '16:9', think: 'medium', transparent: false, thoughts: true, seg: false, open: { s1: true } };
+  }
+  renderVals() {
+    var self = this, s = this.state;
+    var dark = s.dark === null ? (this.props.theme || 'dark') === 'dark' : s.dark;
+    var byId = {};
+    STRIPS.forEach(function (n) { byId[n.id] = n; });
+    var kids = {};
+    STRIPS.forEach(function (n) { if (n.parent) kids[n.parent] = (kids[n.parent] || 0) + 1; });
+    var scene = function (n) {
+      var c = SC[n.sc];
+      return { sky1: c.sky1, sky2: c.sky2, sun: c.sun, sea: c.sea, tower: c.tower, hill: c.hill, roof: c.roof, lamp: c.lamp, stripe: c.stripe, clouds: !!c.clouds, stars: !!c.stars, gull: !!n.gull, gullD: GULLS[n.gull === true ? 'a' : n.gull] || '', loading: n.status === 'loading',
+        stageBg: c.cut ? 'background: repeating-conic-gradient(#8C8C8C 0% 25%, #B4B4B4 0% 50%) 50% / 16px 16px;' : '', thumbBg: c.cut ? 'background: repeating-conic-gradient(#8C8C8C 0% 25%, #B4B4B4 0% 50%) 50% / 8px 8px;' : '' };
+    };
+    var visible = function (n) {
+      var p = n.parent;
+      while (p) { if (!s.open[p]) return false; p = byId[p].parent; }
+      return true;
+    };
+    var strip = byId[s.sel];
+    var fi = Math.min(s.fi, strip.frames.length - 1);
+    var frame = strip.frames[fi];
+    var count = strip.frames.length;
+    var nKids = kids[strip.id] || 0;
+    var isLast = fi === count - 1;
+    var plural = function (n, one, many) { return n + ' ' + (n > 1 ? many : one); };
+    var rows = STRIPS.filter(visible).map(function (n) {
+      var on = n.id === s.sel;
+      var open = !!s.open[n.id];
+      var shown = on ? n.frames[Math.min(s.fi, n.frames.length - 1)] : n.frames[n.frames.length - 1];
+      var c = n.frames.length;
+      return Object.assign(scene(shown), {
+        id: n.id, title: n.name || n.frames[0].title, indent: n.depth * 16, kindLabel: n.turns ? (n.turns.length > 1 || c > 1 ? plural(n.turns.length, 'prompt', 'prompts') + ' · ' + plural(c, 'image', 'images') : KINDS.gen) : (c > 1 ? c + ' images' : KINDS[n.frames[0].kind]), modelShort: MODELS[n.model].short, fromLabel: n.parent && byId[n.parent].frames.length > 1 ? ' · ↳ image ' + (n.pf + 1) : '',
+        stack: n.turns ? 'none' : c > 2 ? '3px 3px 0 -0.5px var(--ctl), 6px 6px 0 -1px var(--ctl)' : c > 1 ? '3px 3px 0 -0.5px var(--ctl)' : 'none',
+        hasKids: !!kids[n.id], noKids: !kids[n.id], expanded: open ? 'true' : 'false',
+        chevStyle: open ? 'transform: rotate(90deg);' : 'transform: none;',
+        rowStyle: on ? 'background: var(--sel);' : '', weight: on ? 600 : 400, current: on ? 'true' : 'false',
+        toggle: function () { var o = Object.assign({}, s.open); o[n.id] = !o[n.id]; self.setState({ open: o }); },
+        pick: function () { self.setState({ zoom: false, vi: 0, sel: n.id, fi: c - 1, model: n.model, seg: n.frames[c - 1].kind === 'seg' }); }
+      });
+    });
+    var isRoot = strip.parent === null;
+    var ancestors = 0;
+    for (var p = strip.parent; p; p = byId[p].parent) ancestors += byId[p].frames.length;
+    var vers = frame.versions || [{}];
+    var nV = vers.length;
+    var vi = Math.min(s.vi, nV - 1);
+    var hasChosen = frame.chosen !== null && frame.chosen !== undefined && nV > 1;
+    var n0 = frame;
+    var m = MODELS[s.model];
+    var shownV = isRoot ? frame : Object.assign({}, frame, vers[vi]);
+    var cur = Object.assign(scene(shownV), { title: n0.title, kindLabel: KINDS[n0.kind], modelLabel: MODELS[strip.model].label, prompt: n0.prompt, msgs: isRoot ? 1 : ancestors + fi + 1, pos: 'Image ' + (fi + 1) + ' sur ' + count + (nV > 1 && !isRoot ? ' · version ' + LETTERS[vi] : ''), sizeLabel: '16:9 · 2K · ' + MODELS[strip.model].label });
+    var kidsAt = {};
+    STRIPS.forEach(function (k) { if (k.parent === strip.id) kidsAt[k.pf] = (kidsAt[k.pf] || 0) + 1; });
+    var hasContF = !isLast || nKids > 0;
+    var otherV = !isRoot && hasContF && hasChosen && vi !== frame.chosen && !isLast;
+    var frames = strip.frames.map(function (f, i) {
+      var on = i === fi;
+      var fv = f.versions || [{}];
+      var nf = fv.length;
+      var pickV = on ? fv[Math.min(s.vi, nf - 1)] : fv[f.chosen === null || f.chosen === undefined ? 0 : f.chosen];
+      return Object.assign(scene(Object.assign({}, f, pickV)), { num: i + 1, title: f.title, selected: on ? 'true' : 'false', border: on ? '#3574F0' : '#2A2C31', labelColor: on ? '#FFFFFF' : '#9DA0A8',
+        cutAfter: on && !isLast && !isRoot && !otherV, cutBefore: on && otherV, stack: nf > 1 ? '4px 4px 0 -1px #4E5157' : 'none', hasKids: isRoot ? !!kidsAt[i] : nf > 1, kidsLabel: isRoot ? '↳ ' + (kidsAt[i] || 0) : '×' + nf, gap: nf > 1 ? 6 : 0,
+        pick: function () { var chosen = f.chosen === null || f.chosen === undefined ? 0 : f.chosen; self.setState({ fi: i, vi: chosen, seg: f.kind === 'seg' }); } });
+    });
+    var rest = count - (fi + 1);
+    var child = s.rootMode === 'child';
+    var mode;
+    if (isRoot) {
+      mode = child
+        ? { isRoot: true, parallel: false, versions: true, chip: true, lead: 'Nouvelle branche depuis', ctx: 'Crée un nœud enfant, la discussion ne change pas', cut: false, button: 'Créer un nœud enfant' + (s.ver > 1 ? ' · ' + s.ver + ' versions' : ''), note: '', placeholder: 'Décris la variation ou la modification à générer à partir de cette image…' }
+        : { isRoot: true, parallel: true, versions: false, chip: false, lead: 'Nouveau prompt, à partir de zéro', ctx: s.par > 1 ? s.par + ' appels indépendants, lancés en parallèle, même prompt et mêmes paramètres' : 'Un seul appel, sans contexte : seul le prompt compte', cut: false, button: s.par > 1 ? 'Générer ' + s.par + ' images' : 'Générer', note: '', placeholder: 'Écris un prompt. Les images partent de zéro, sans nœud enfant…' };
+    } else {
+      var ph = 'Décris la modification ou la variation à générer à partir de cette image…';
+      var ctxTxt = 'Contexte : historique de la branche, ' + cur.msgs + ' échanges';
+      var hasCont = !isLast || nKids > 0;
+      var otherVersion = otherV;
+      var base = { isRoot: false, parallel: false, versions: true, chip: true, ctx: ctxTxt, placeholder: ph };
+      if (otherVersion) {
+        mode = Object.assign(base, { lead: 'Nouvelle branche depuis la version ' + LETTERS[vi] + ' de', cut: true, button: 'Créer une branche sœur',
+          note: 'Cette version n\'est pas celle de la suite de la bande. Générer coupe la bande avant l\'image ' + (fi + 1) + ' : les versions ' + LETTERS[frame.chosen] + ' et ' + LETTERS[vi] + ' deviennent la première image de deux nœuds frères, sous ' + (fi > 0 ? 'l\'image ' + fi : 'le nœud parent') + '.' });
+      } else if (isLast && !nKids) {
+        mode = Object.assign(base, { lead: nV > 1 ? 'Nouvelle image à la suite de la version ' + LETTERS[vi] + ' de' : 'Nouvelle image à la suite de', cut: false, button: 'Générer', note: '' });
+      } else if (isLast) {
+        mode = Object.assign(base, { lead: 'Nouvelle branche depuis', cut: false, button: 'Créer une branche', note: '' });
+      } else {
+        mode = Object.assign(base, { lead: 'Nouvelle branche depuis', cut: true, button: 'Couper et générer',
+          note: 'Cette image n\'est pas la dernière de la bande. La bande sera coupée : ' + (rest > 1 ? 'les images ' + (fi + 2) + ' à ' + count + ' deviennent' : 'l\'image ' + (fi + 2) + ' devient') + ' un nœud « ' + strip.frames[fi + 1].title + ' », frère de ta nouvelle branche.' });
+      }
+      if (s.ver > 1) mode.button += ' · ' + s.ver + ' versions';
+    }
+    var kept = hasChosen ? frame.chosen : -1;
+    var versionsList = vers.map(function (v, i) {
+      var on = i === vi;
+      return Object.assign(scene(Object.assign({}, frame, v)), { letter: LETTERS[i], checked: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--line)', kept: i === kept, pick: function () { self.setState({ vi: i }); } });
+    });
+    var versHint = nV < 2 ? '' : hasChosen
+      ? 'La version ' + LETTERS[frame.chosen] + ' est celle de la suite : c\'est elle qui s\'affiche dans la bande. Partir d\'une autre version crée un nœud frère.'
+      : 'Les versions attendent. Celle que tu prolonges devient l\'image de la bande, les autres restent consultables ici.';
+    var versInfo = { show: !isRoot && nV > 1, num: fi + 1, hint: versHint };
+    var verOpts = [1, 2, 3, 4].map(function (k) { var on = k === s.ver; return { label: String(k), checked: on ? 'true' : 'false', bg: on ? 'var(--bg)' : 'transparent', weight: on ? 600 : 400, pick: function () { self.setState({ ver: k }); } }; });
+    var rootModes = [['reprompt', 'Reprompter (de zéro)'], ['child', 'Partir de cette image']].map(function (r) {
+      var on = (r[0] === 'child') === child;
+      return { label: r[1], checked: on ? 'true' : 'false', bg: on ? 'var(--bg)' : 'transparent', weight: on ? 600 : 400, pick: function () { self.setState({ rootMode: r[0] }); } };
+    });
+    var stripInfo = { kindName: isRoot ? 'Discussion' : 'Bande', title: strip.name || strip.frames[0].title, count: plural(count, 'image', 'images') + (isRoot ? ' · générées de zéro' : ''), kids: nKids ? plural(nKids, 'branche', 'branches') : 'Aucune branche', slotNew: isRoot || (isLast && !nKids), slotKids: !isRoot && isLast && !!nKids, nextLabel: '+ image ' + (count + 1) };
+    var items = [], gi = 0;
+    if (isRoot) strip.turns.forEach(function (t, ti) {
+      var nI = t.images.length;
+      items.push({ isPrompt: true, isImage: false, isLoading: false, prompt: t.prompt, gap: ti ? 14 : 0, meta: MODELS[t.model].label + ' · 16:9 · 2K' + (nI > 1 ? ' · ' + nI + ' images en parallèle' : '') });
+      var span = nI === 1 || nI === 2 ? 6 : nI === 3 ? 4 : 3;
+      t.images.forEach(function (im) {
+        if (im.status === 'loading') { items.push({ isPrompt: false, isImage: false, isLoading: true, span: span }); return; }
+        var idx = gi++, on = idx === fi;
+        items.push(Object.assign(scene(im), { isPrompt: false, isImage: true, isLoading: false, span: span, num: idx + 1, selected: on, pressed: on ? 'true' : 'false',
+          border: on ? '#3574F0' : 'var(--line)', hasKids: !!kidsAt[idx], kidsLabel: '↳ ' + (kidsAt[idx] || 0),
+          pick: function () { self.setState({ fi: idx, seg: false }); } }));
+      });
+    });
+    var parOpts = [1, 2, 3, 4].map(function (k) { var on = k === s.par; return { label: String(k), checked: on ? 'true' : 'false', bg: on ? 'var(--bg)' : 'transparent', weight: on ? 600 : 400, pick: function () { self.setState({ par: k }); } }; });
+    var toolsLabel = isRoot ? 'Depuis cette image (nœud enfant) :' : 'Actions sur cette image';
+    var tools = TOOLDEFS.map(function (t) {
+      var ok = !!m.tools[t.key];
+      return { label: t.label, icon: t.key === 'variation' ? ICONS.variation : ICONS[t.key], off: !ok, bg: 'transparent',
+        tip: ok ? t.label : t.label + ' : indisponible avec ' + m.label + ' (Nano Banana 3 requis)',
+        run: function () { if (t.key === 'seg') self.setState({ seg: !s.seg }); } };
+    });
+    var pill = function (on) { return { on: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent' }; };
+    var models = Object.keys(MODELS).map(function (k) {
+      var on = k === s.model;
+      return { label: MODELS[k].label, hint: MODELS[k].hint, checked: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent',
+        pick: function () { self.setState({ model: k, size: MODELS[k].sizes.indexOf(s.size) >= 0 ? s.size : MODELS[k].sizes[0], think: MODELS[k].thinks.indexOf(s.think) >= 0 ? s.think : MODELS[k].thinks[0], transparent: MODELS[k].transparent ? s.transparent : false }); } };
+    });
+    var ratios = RATIOS.map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ ratio: r }); } }, pill(r === s.ratio)); });
+    var sizes = m.sizes.map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ size: r }); } }, pill(r === s.size)); });
+    var thinks = m.thinks.map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ think: r }); } }, pill(r === s.think)); });
+    var sw = function (label, sub, on, off, flip) { return { label: label, sub: sub, on: on ? 'true' : 'false', off: off, flip: flip, track: on ? '#3574F0' : 'var(--ctl)', knob: on ? 18 : 2 }; };
+    var switches = [
+      sw('Afficher les pensées', 'include_thoughts : résumés de réflexion', s.thoughts, false, function () { self.setState({ thoughts: !s.thoughts }); }),
+      sw('Fond transparent', m.transparent ? 'background : transparent (PNG RGBA)' : 'Nano Banana 3 requis', s.transparent && m.transparent, !m.transparent, function () { self.setState({ transparent: !s.transparent }); })
+    ];
+    var tabDefs = [['params', 'Paramètres'], ['thoughts', 'Pensées'], ['info', 'Infos']];
+    var tabs = tabDefs.map(function (t) {
+      var on = s.tab === t[0];
+      return { label: t[1], selected: on ? 'true' : 'false', style: on ? 'color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 #3574F0;' : 'color: var(--muted);', pick: function () { self.setState({ tab: t[0] }); } };
+    });
+    var thoughts = [
+      { title: 'Analyse de la demande', text: 'Le sujet est un phare isolé sur un rocher, avec une lumière de fin de journée. Je garde la mer calme et la tour claire pour qu\'elle ressorte.', hasImage: false },
+      { title: 'Composition', text: 'Phare au tiers gauche, soleil bas à droite pour équilibrer. L\'horizon se place à 60 % de la hauteur.', hasImage: false },
+      { title: 'Palette et lumière', text: 'Ciel violet vers orange à l\'horizon, reflets dorés sur l\'eau. Premier rendu de contrôle avant l\'image finale.', hasImage: true }
+    ];
+    return {
+      themeClass: dark ? 't-dark' : 't-light',
+      toggleTheme: function () { self.setState({ dark: !dark }); },
+      rows: rows, cur: cur, frames: frames, items: items, parOpts: parOpts, isRoot: isRoot, notRoot: !isRoot, zoom: s.zoom && isRoot, zoomOn: function () { self.setState({ zoom: true }); }, zoomOff: function () { self.setState({ zoom: false }); }, mode: mode, strip: stripInfo, rootModes: rootModes, toolsLabel: toolsLabel, versions: versionsList, vers: versInfo, verOpts: verOpts, tools: tools, models: models, ratios: ratios, sizes: sizes, thinks: thinks, switches: switches, tabs: tabs, thoughts: thoughts,
+      tabParams: s.tab === 'params', tabThoughts: s.tab === 'thoughts', tabInfo: s.tab === 'info',
+      thoughtsOn: s.thoughts, thoughtsOff: !s.thoughts, thoughtsState: s.thoughts ? 'activé pour ce nœud' : 'désactivé',
+      showSeg: s.seg, segPressed: s.seg ? 'true' : 'false', toggleSeg: function () { self.setState({ seg: !s.seg }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

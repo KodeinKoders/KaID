@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>KaID · Nouvelle discussion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--bg:#1E1F22;--panel:#2B2D30;--sep:#1E1F22;--line:#393B40;--hover:#393B40;--chip:#43454A;--ctl:#4E5157;--text:#DFE1E5;--muted:#9DA0A8;--faint:#868A91;--sel:#2E436E;--link:#548AF7;--field:#2B2D30;--frame:#393B40}
+.t-light{--bg:#FFFFFF;--panel:#F7F8FA;--sep:#EBECF0;--line:#EBECF0;--hover:#DFE1E5;--chip:#EBECF0;--ctl:#C9CCD6;--text:#1E1F22;--muted:#6C707E;--faint:#6C707E;--sel:#D4E2FF;--link:#2F64D6;--field:#FFFFFF;--frame:#C9CCD6}
+.ib:hover{background:var(--hover) !important}
+.field:focus-within{border-color:#3574F0 !important}
+button:focus-visible,a:focus-visible,textarea:focus-visible{outline:2px solid #3574F0;outline-offset:1px}
+button:disabled{opacity:.45;cursor:not-allowed !important}
+textarea::placeholder{color:var(--faint)}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 860px; height: 830px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4; border: 1px solid var(--frame); border-radius: 10px; overflow: hidden; box-sizing: border-box">
+<div style="flex: none; height: 44px; display: flex; align-items: center; padding: 0 8px 0 18px; background: var(--panel); border-bottom: 1px solid var(--sep)">
+<h1 style="margin: 0; flex: 1; font-size: 14px; font-weight: 600">Nouvelle discussion</h1>
+<a class="ib" href="Main.dc.html" aria-label="Fermer" style="width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); text-decoration: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"></path></svg></a>
+</div>
+
+<div style="padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p" style="font-weight: 600">Prompt</label>
+<div class="field" style="padding: 8px 12px; background: var(--field); border: 1px solid var(--ctl); border-radius: 6px">
+<textarea id="p" rows="3" placeholder="Décris l'image à générer…" style="width: 100%; resize: none; border: none; outline: none; background: transparent; color: var(--text); font: inherit; box-sizing: border-box">Un phare breton au crépuscule, mer calme, lumière dorée</textarea>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">Modèle</span>
+<div role="radiogroup" aria-label="Modèle" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{m.checked}}" onClick="{{m.pick}}" style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 12px; border: 1px solid {{m.border}}; border-radius: 8px; background: {{m.bg}}; color: var(--text); font: inherit; text-align: left; cursor: pointer">
+<span style="font-weight: 600">{{m.label}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted)">{{m.id}}</span>
+<span style="font-size: 12px; color: var(--muted)">{{m.caps}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">Format</span>
+<div style="display: flex; flex-wrap: wrap; gap: 4px">
+<sc-for list="{{ratios}}" as="r" hint-placeholder-count="6"><button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 28px; min-width: 44px; padding: 0 8px; border: 1px solid {{r.border}}; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{r.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">Résolution</span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{sizes}}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="flex: 1; height: 28px; border: 1px solid {{r.border}}; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{r.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">Niveau de réflexion</span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{thinks}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="flex: 1; height: 28px; border: 1px solid {{r.border}}; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{r.label}}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{switches}}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 36px">
+<span style="flex: 1; display: flex; flex-direction: column"><span>{{w.label}}</span><span style="font-size: 11px; color: var(--muted)">{{w.sub}}</span></span>
+<button type="button" role="switch" aria-checked="{{w.on}}" aria-label="{{w.label}}" onClick="{{w.flip}}" disabled="{{w.off}}" style="flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: none; border-radius: 10px; background: {{w.track}}; cursor: pointer"><span style="position: absolute; top: 2px; left: {{w.knob}}px; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></button>
+</div>
+</sc-for>
+</div>
+<div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 12px">
+<span id="par-l" style="font-weight: 600">Images en parallèle</span>
+<div role="radiogroup" aria-labelledby="par-l" style="display: inline-flex; gap: 4px">
+<sc-for list="{{pars}}" as="r" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{r.checked}}" onClick="{{r.pick}}" style="width: 40px; height: 28px; border: 1px solid {{r.border}}; border-radius: 4px; background: {{r.bg}}; color: var(--text); font: inherit; font-size: 12px; cursor: pointer">{{r.label}}</button></sc-for>
+</div>
+<span style="font-size: 12px; color: var(--muted)">Appels indépendants, même prompt, calculés en parallèle</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; gap: 8px"><span style="font-weight: 600">Images de référence</span><span style="font-size: 12px; color: var(--muted)">3 sur 14 maximum</span></div>
+<div style="display: flex; gap: 8px; align-items: center">
+<span style="width: 64px; height: 64px; border-radius: 6px; background: #CDB4DB; border: 1px solid var(--line)"></span>
+<span style="width: 64px; height: 64px; border-radius: 6px; background: #2B4A7A; border: 1px solid var(--line)"></span>
+<span style="width: 64px; height: 64px; border-radius: 6px; background: #E8845A; border: 1px solid var(--line)"></span>
+<button type="button" class="ib" style="flex: 1; height: 64px; border: 1px dashed var(--ctl); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; cursor: pointer">Glisser des images ici, ou parcourir</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-weight: 600">Aperçu de l'appel</span>
+<pre style="margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-family: 'JetBrains Mono', monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; color: var(--muted)">{{callPreview}}</pre>
+</div>
+</div>
+
+<div style="flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--sep); background: var(--panel)">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border: 1px solid var(--ctl); border-radius: 4px; color: var(--text); text-decoration: none">Annuler</a>
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 18px; border-radius: 4px; background: #3574F0; color: #FFFFFF; font-weight: 600; text-decoration: none">{{genLabel}}</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":860,"height":830}}'>
+var MODELS = {
+  nb3: { label: 'Nano Banana 3', id: 'gemini-nano-banana-3', caps: 'Génération, édition, couches, segmentation, upscaling jusqu\'à 8K', sizes: ['1K', '2K', '4K', '8K'], thinks: ['minimal', 'medium', 'high'], transparent: true },
+  nb21: { label: 'Nano Banana 2.1', id: 'gemini-nano-banana-2.1', caps: 'Génération et édition conversationnelle, jusqu\'à 4K', sizes: ['1K', '2K', '4K'], thinks: ['minimal', 'medium', 'high'], transparent: false },
+  lite: { label: 'Nano Banana 2 Lite', id: 'gemini-3.1-flash-lite-image', caps: 'Génération et édition rapides, 1K', sizes: ['1K'], thinks: ['minimal', 'high'], transparent: false }
+};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { model: 'nb3', ratio: '16:9', size: '2K', think: 'medium', transparent: false, thoughts: true, par: 2 };
+  }
+  renderVals() {
+    var self = this, s = this.state, m = MODELS[s.model];
+    var pill = function (on) { return { on: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent' }; };
+    var models = Object.keys(MODELS).map(function (k) {
+      var on = k === s.model, M = MODELS[k];
+      return { label: M.label, id: M.id, caps: M.caps, checked: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent',
+        pick: function () { self.setState({ model: k, size: M.sizes.indexOf(s.size) >= 0 ? s.size : M.sizes[0], think: M.thinks.indexOf(s.think) >= 0 ? s.think : M.thinks[0], transparent: M.transparent ? s.transparent : false }); } };
+    });
+    var ratios = ['1:1', '3:2', '4:3', '16:9', '9:16', '21:9'].map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ ratio: r }); } }, pill(r === s.ratio)); });
+    var sizes = m.sizes.map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ size: r }); } }, pill(r === s.size)); });
+    var thinks = m.thinks.map(function (r) { return Object.assign({ label: r, pick: function () { self.setState({ think: r }); } }, pill(r === s.think)); });
+    var sw = function (label, sub, on, off, flip) { return { label: label, sub: sub, on: on ? 'true' : 'false', off: off, flip: flip, track: on ? '#3574F0' : 'var(--ctl)', knob: on ? 18 : 2 }; };
+    var tr = s.transparent && m.transparent;
+    var lines = ['model: ' + m.id, 'response_format: { aspect_ratio: ' + s.ratio + ', image_size: ' + s.size + (tr ? ', background: transparent' : '') + ' }', 'generation_config: { thinking_level: ' + s.think + (s.thoughts ? ', thinking_summaries: auto' : '') + ' }'];
+    var pars = [1, 2, 3, 4].map(function (k) { return Object.assign({ label: String(k), pick: function () { self.setState({ par: k }); } }, { checked: k === s.par ? 'true' : 'false', border: k === s.par ? '#3574F0' : 'var(--ctl)', bg: k === s.par ? 'var(--sel)' : 'transparent' }); });
+    if (s.par > 1) lines.push('// ' + s.par + ' appels indépendants lancés en parallèle');
+    return {
+      themeClass: (this.props.theme || 'dark') === 'dark' ? 't-dark' : 't-light',
+      models: models, ratios: ratios, sizes: sizes, thinks: thinks, pars: pars,
+      switches: [
+        sw('Afficher les pensées', 'include_thoughts, résumés de réflexion', s.thoughts, false, function () { self.setState({ thoughts: !s.thoughts }); }),
+        sw('Fond transparent', m.transparent ? 'PNG RGBA' : 'Nano Banana 3 requis', tr, !m.transparent, function () { self.setState({ transparent: !s.transparent }); })
+      ],
+      callPreview: lines.join('\n'), genLabel: s.par > 1 ? 'Générer ' + s.par + ' images' : 'Générer'
+    };
+  }
+}
+</script>
+</body>
+</html>

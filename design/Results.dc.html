@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>KaID · Segmentation, couches, upscaling</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--bg:#1E1F22;--panel:#2B2D30;--sep:#1E1F22;--line:#393B40;--hover:#393B40;--chip:#43454A;--ctl:#4E5157;--text:#DFE1E5;--muted:#9DA0A8;--faint:#868A91;--sel:#2E436E;--frame:#393B40}
+.t-light{--bg:#FFFFFF;--panel:#F7F8FA;--sep:#EBECF0;--line:#EBECF0;--hover:#DFE1E5;--chip:#EBECF0;--ctl:#C9CCD6;--text:#1E1F22;--muted:#6C707E;--faint:#6C707E;--sel:#D4E2FF;--frame:#C9CCD6}
+.ib:hover{background:var(--hover) !important}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #3574F0;outline-offset:1px}
+.chk{background: repeating-conic-gradient(#8C8C8C 0% 25%, #B4B4B4 0% 50%) 50% / 10px 10px}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 1440px; height: 720px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4; border: 1px solid var(--frame); border-radius: 10px; overflow: hidden; box-sizing: border-box">
+<div style="flex: none; height: 40px; display: flex; align-items: center; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--sep)"><h1 style="margin: 0; font-size: 14px; font-weight: 600">Résultats des outils sur un nœud</h1><span style="margin-left: 12px; color: var(--muted)">Panneaux affichés à droite du viewer après l'action</span></div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 20px; box-sizing: border-box">
+
+<!-- Segmentation -->
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-height: 0">
+<div><h2 style="margin: 0; font-size: 14px; font-weight: 600">Segmentation d'objets</h2><p style="margin: 2px 0 0; color: var(--muted)">Chaque objet devient un détourage PNG RGBA sur fond transparent.</p></div>
+<div style="position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; border: 1px solid var(--line)">
+<svg viewBox="0 0 160 90" role="img" aria-label="Image avec objets repérés" style="position: absolute; inset: 0; width: 100%; height: 100%"><rect width="160" height="55" fill="#3B3A7A"></rect><rect y="40" width="160" height="15" fill="#E8845A"></rect><circle cx="118" cy="46" r="9" fill="#FFD38A"></circle><rect y="55" width="160" height="35" fill="#2B4A7A"></rect><polygon points="22,72 30,58 52,58 60,72" fill="#1F2A3D"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="#F4EDE4"></polygon><rect x="36" y="24" width="10" height="6" fill="#FFD38A"></rect><polygon points="35,24 41,18 47,24" fill="#2A2F45"></polygon>
+<sc-for list="{{objs}}" as="o" hint-placeholder-count="3"><rect x="{{o.bx}}" y="{{o.by}}" width="{{o.bw}}" height="{{o.bh}}" fill="{{o.fill}}" fill-opacity="{{o.fo}}" stroke="{{o.color}}" stroke-width=".7" stroke-dasharray="{{o.dash}}"></rect></sc-for></svg>
+</div>
+<div style="display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg)">
+<sc-for list="{{objs}}" as="o" hint-placeholder-count="3">
+<button class="ib" type="button" onClick="{{o.flip}}" aria-pressed="{{o.on}}" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border: none; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer">
+<span aria-hidden="true" style="flex: none; width: 18px; height: 18px; border: 1.5px solid {{o.color}}; border-radius: 4px; background: {{o.check}}"></span>
+<span class="chk" style="flex: none; width: 40px; height: 30px; border-radius: 3px"><svg viewBox="0 0 40 30" width="40" height="30" aria-hidden="true"><path d="{{o.cut}}" fill="{{o.cutFill}}"></path></svg></span>
+<span style="flex: 1; font-weight: 500">{{o.name}}</span>
+<span style="font-size: 11px; color: var(--muted)">PNG RGBA</span>
+</button>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 12px; color: var(--muted)">Scène chargée ? Entoure ou pointe l'objet avec une boîte ou une flèche rouge, le modèle utilisera ce repère.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+<button type="button" style="height: 32px; padding: 0 14px; border: none; border-radius: 4px; background: #3574F0; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">{{objButton}}</button>
+<button class="ib" type="button" style="height: 32px; padding: 0 14px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Utiliser comme masque</button>
+</div>
+</section>
+
+<!-- Couches -->
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-height: 0">
+<div><h2 style="margin: 0; font-size: 14px; font-weight: 600">Décomposition en couches</h2><p style="margin: 2px 0 0; color: var(--muted)">Un fond et plusieurs couches RGBA, pleine taille, de 3 à 6 au total.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{layers}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 10px; border: 1px solid {{l.border}}; border-radius: 8px; background: var(--bg)">
+<span class="chk" style="flex: none; width: 80px; height: 45px; border-radius: 3px; overflow: hidden; opacity: {{l.opacity}}"><svg viewBox="0 0 160 90" width="80" height="45" aria-hidden="true">
+<sc-if value="{{l.isBg}}" hint-placeholder-val="{{false}}"><rect width="160" height="55" fill="#3B3A7A"></rect><rect y="40" width="160" height="15" fill="#E8845A"></rect><rect y="55" width="160" height="35" fill="#2B4A7A"></rect></sc-if>
+<sc-if value="{{l.isSun}}" hint-placeholder-val="{{false}}"><circle cx="118" cy="46" r="9" fill="#FFD38A"></circle><rect x="110" y="57" width="16" height="1.6" fill="#FFD38A" opacity=".5"></rect></sc-if>
+<sc-if value="{{l.isRock}}" hint-placeholder-val="{{false}}"><polygon points="22,72 30,58 52,58 60,72" fill="#1F2A3D"></polygon></sc-if>
+<sc-if value="{{l.isTower}}" hint-placeholder-val="{{true}}"><polygon points="37,30 45,30 48,58 34,58" fill="#F4EDE4"></polygon><rect x="36" y="24" width="10" height="6" fill="#FFD38A"></rect><polygon points="35,24 41,18 47,24" fill="#2A2F45"></polygon></sc-if>
+</svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">{{l.name}}</span><span style="font-size: 11px; color: var(--muted)">{{l.sub}}</span></span>
+<button class="ib" type="button" onClick="{{l.flip}}" aria-pressed="{{l.on}}" aria-label="Afficher ou masquer la couche {{l.name}}" style="flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border: none; border-radius: 4px; background: transparent; color: {{l.eye}}; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"></path><circle cx="10" cy="10" r="2.5"></circle></svg></button>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto">
+<button type="button" style="height: 32px; padding: 0 14px; border: none; border-radius: 4px; background: #3574F0; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Créer 4 nœuds enfants</button>
+<button class="ib" type="button" style="height: 32px; padding: 0 14px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Exporter en SVG en couches</button>
+</div>
+</section>
+
+<!-- Upscaling -->
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); min-height: 0">
+<div><h2 style="margin: 0; font-size: 14px; font-weight: 600">Upscaling</h2><p style="margin: 2px 0 0; color: var(--muted)">Agrandit l'image sans prompt, jusqu'en 8K.</p></div>
+<div style="position: relative; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; border: 1px solid var(--line)">
+<svg viewBox="0 0 160 90" role="img" aria-label="Avant : image d'origine" style="position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(1.2px)"><rect width="160" height="55" fill="#3B3A7A"></rect><rect y="40" width="160" height="15" fill="#E8845A"></rect><circle cx="118" cy="46" r="9" fill="#FFD38A"></circle><rect y="55" width="160" height="35" fill="#2B4A7A"></rect><polygon points="22,72 30,58 52,58 60,72" fill="#1F2A3D"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="#F4EDE4"></polygon><rect x="36" y="24" width="10" height="6" fill="#FFD38A"></rect><polygon points="35,24 41,18 47,24" fill="#2A2F45"></polygon></svg>
+<svg viewBox="0 0 160 90" role="img" aria-label="Après : image agrandie" style="position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 0 0 {{pos}}%)"><rect width="160" height="55" fill="#3B3A7A"></rect><rect y="40" width="160" height="15" fill="#E8845A"></rect><circle cx="118" cy="46" r="9" fill="#FFD38A"></circle><rect y="55" width="160" height="35" fill="#2B4A7A"></rect><polygon points="22,72 30,58 52,58 60,72" fill="#1F2A3D"></polygon><polygon points="37,30 45,30 48,58 34,58" fill="#F4EDE4"></polygon><rect x="36" y="24" width="10" height="6" fill="#FFD38A"></rect><polygon points="35,24 41,18 47,24" fill="#2A2F45"></polygon></svg>
+<span aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: {{pos}}%; width: 2px; margin-left: -1px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4)"></span>
+<span style="position: absolute; left: 8px; top: 8px; padding: 1px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.65); color: #FFFFFF; font-size: 11px">Avant</span>
+<span style="position: absolute; right: 8px; top: 8px; padding: 1px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.65); color: #FFFFFF; font-size: 11px">Après</span>
+</div>
+<label style="display: flex; align-items: center; gap: 10px"><span style="color: var(--muted)">Comparer</span><input type="range" min="5" max="95" value="{{pos}}" onInput="{{onPos}}" style="flex: 1; min-width: 0"></label>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Taille cible</span>
+<div style="display: flex; gap: 4px">
+<sc-for list="{{targets}}" as="t" hint-placeholder-count="3"><button type="button" onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="flex: 1; height: 30px; border: 1px solid {{t.border}}; border-radius: 4px; background: {{t.bg}}; color: var(--text); font: inherit; cursor: pointer">{{t.label}}</button></sc-for>
+</div>
+<p style="margin: 0; font-size: 12px; color: var(--muted)">{{targetNote}}</p>
+</div>
+<div style="display: flex; gap: 8px; margin-top: auto">
+<button type="button" style="height: 32px; padding: 0 14px; border: none; border-radius: 4px; background: #3574F0; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Créer le nœud Upscale {{target}}</button>
+</div>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":720}}'>
+var OBJS = [
+  { id: 'o1', name: 'Phare', color: '#3574F0', box: [33, 17, 16, 42], cut: 'M15 4h8l2 22H13z', fill: '#F4EDE4' },
+  { id: 'o2', name: 'Rocher', color: '#F0A030', box: [21, 57, 40, 16], cut: 'M6 20l5-8h20l5 8z', fill: '#1F2A3D' },
+  { id: 'o3', name: 'Soleil', color: '#E0524A', box: [108, 37, 20, 20], cut: 'M20 6a8 8 0 1 0 0.01 0z', fill: '#FFD38A' }
+];
+var LAYERS = [
+  { name: 'Arrière-plan', sub: 'Ciel et mer, canevas complet', k: 'bg' },
+  { name: 'Soleil et reflets', sub: 'RGBA, pleine taille', k: 'sun' },
+  { name: 'Rocher', sub: 'RGBA, pleine taille', k: 'rock' },
+  { name: 'Phare', sub: 'RGBA, pleine taille', k: 'tower' }
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: { o1: true, o2: true, o3: false }, hid: {}, pos: 50, target: '4K' };
+  }
+  renderVals() {
+    var self = this, s = this.state;
+    var count = 0;
+    var objs = OBJS.map(function (o) {
+      var on = !!s.sel[o.id];
+      if (on) count++;
+      return { name: o.name, color: o.color, bx: o.box[0], by: o.box[1], bw: o.box[2], bh: o.box[3], fill: o.color, fo: on ? 0.25 : 0, dash: on ? 'none' : '2 1.2',
+        on: on ? 'true' : 'false', check: on ? o.color : 'transparent', cut: o.cut, cutFill: o.fill,
+        flip: function () { var x = Object.assign({}, s.sel); x[o.id] = !x[o.id]; self.setState({ sel: x }); } };
+    });
+    var layers = LAYERS.map(function (l) {
+      var off = !!s.hid[l.k];
+      return { name: l.name, sub: l.sub, isBg: l.k === 'bg', isSun: l.k === 'sun', isRock: l.k === 'rock', isTower: l.k === 'tower',
+        on: off ? 'false' : 'true', eye: off ? 'var(--faint)' : 'var(--text)', opacity: off ? 0.35 : 1, border: 'var(--line)',
+        flip: function () { var x = Object.assign({}, s.hid); x[l.k] = !x[l.k]; self.setState({ hid: x }); } };
+    });
+    var targets = ['2K', '4K', '8K'].map(function (t) {
+      var on = t === s.target;
+      return { label: t, on: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent', pick: function () { self.setState({ target: t }); } };
+    });
+    var notes = { '2K': 'Source 1920 × 1080 vers 2560 × 1440.', '4K': 'Source 1920 × 1080 vers 3840 × 2160.', '8K': 'L\'entrée doit faire au moins 2K environ : un 2K donne le résultat le plus net.' };
+    return {
+      themeClass: (this.props.theme || 'dark') === 'dark' ? 't-dark' : 't-light',
+      objs: objs, objButton: 'Créer ' + count + ' nœud' + (count > 1 ? 's' : '') + ' enfant' + (count > 1 ? 's' : ''),
+      layers: layers, targets: targets, target: s.target, targetNote: notes[s.target],
+      pos: s.pos, onPos: function (e) { self.setState({ pos: Number(e.target.value) }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

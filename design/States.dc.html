@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>KaID · Menus, chargement et erreurs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--bg:#1E1F22;--panel:#2B2D30;--sep:#1E1F22;--line:#393B40;--hover:#393B40;--chip:#43454A;--ctl:#4E5157;--text:#DFE1E5;--muted:#9DA0A8;--faint:#868A91;--sel:#2E436E;--frame:#393B40;--err:#F0707A;--errbg:#3A2528;--warn:#E5B64A;--warnbg:#38301D}
+.t-light{--bg:#FFFFFF;--panel:#F7F8FA;--sep:#EBECF0;--line:#EBECF0;--hover:#DFE1E5;--chip:#EBECF0;--ctl:#C9CCD6;--text:#1E1F22;--muted:#6C707E;--faint:#6C707E;--sel:#D4E2FF;--frame:#C9CCD6;--err:#C4252F;--errbg:#FCEBEC;--warn:#8A5A00;--warnbg:#FFF4D6}
+button:focus-visible,a:focus-visible{outline:2px solid #3574F0;outline-offset:1px}
+.mi:hover{background:var(--sel)}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sk{background:linear-gradient(100deg,var(--panel) 30%,var(--hover) 50%,var(--panel) 70%);background-size:200% 100%;animation:shimmer 2.4s linear infinite}
+.cur{animation:blink 1s steps(2,start) infinite}
+.spin{animation:spin 1s linear infinite;transform-origin:center}
+@media (prefers-reduced-motion: reduce){.sk,.cur,.spin{animation:none}}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 1440px; height: 700px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4; border: 1px solid var(--frame); border-radius: 10px; overflow: hidden; box-sizing: border-box">
+<div style="flex: none; height: 40px; display: flex; align-items: center; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--sep)"><h1 style="margin: 0; font-size: 14px; font-weight: 600">Menu de nœud, génération en cours, erreurs</h1></div>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr) 420px; gap: 20px; padding: 20px; box-sizing: border-box">
+
+<!-- Menu contextuel -->
+<section style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--muted)">Menu contextuel d'un nœud Nano Banana 2.1</h2>
+<div style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: 6px; background: var(--sel)"><span style="width: 44px; height: 25px; border-radius: 4px; background: #CDB4DB; border: 1px solid var(--line)"></span><span style="font-weight: 600">Logo KaTTY pastel</span></div>
+<div role="menu" aria-label="Actions du nœud" style="display: flex; flex-direction: column; padding: 4px; background: var(--panel); border: 1px solid var(--ctl); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28)">
+<sc-for list="{{menu}}" as="m" hint-placeholder-count="10">
+<sc-if value="{{m.sep}}" hint-placeholder-val="{{false}}"><div role="separator" style="height: 1px; margin: 4px 6px; background: var(--line)"></div></sc-if>
+<sc-if value="{{m.item}}" hint-placeholder-val="{{true}}">
+<div class="mi" role="menuitem" aria-disabled="{{m.off}}" style="display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 8px; border-radius: 4px; opacity: {{m.opacity}}; color: {{m.color}}">
+<span style="flex: 1; min-width: 0"><span>{{m.label}}</span><span style="display: block; font-size: 11px; color: var(--muted)">{{m.hint}}</span></span>
+<span style="font-size: 11px; color: var(--muted)">{{m.key}}</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+</section>
+
+<!-- Génération en cours -->
+<section style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--muted)">Génération en cours</h2>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel)">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg class="spin" aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="#3574F0" stroke-width="2" stroke-linecap="round"><path d="M10 3a7 7 0 1 0 7 7"></path></svg>
+<span style="font-weight: 600">Nano Banana 3 réfléchit et dessine…</span>
+<span style="color: var(--muted)">14 s</span>
+<span style="flex: 1"></span>
+<button type="button" style="height: 30px; padding: 0 14px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Annuler</button>
+</div>
+<div class="sk" style="aspect-ratio: 16 / 9; max-height: 250px; border-radius: 4px; border: 1px solid var(--line)"></div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg)">
+<span style="font-size: 11px; font-weight: 600; color: var(--muted)">Pensées, en direct</span>
+<p style="margin: 0; color: var(--muted)"><strong style="color: var(--text); font-weight: 600">Analyse de la demande.</strong> Phare isolé, lumière de fin de journée, mer calme.</p>
+<p style="margin: 0; color: var(--muted)"><strong style="color: var(--text); font-weight: 600">Composition.</strong> Phare au tiers gauche, soleil bas à droite, horizon à 60 % de la hauteur.</p>
+<p style="margin: 0"><strong style="font-weight: 600">Palette et lumière.</strong> Ciel violet vers orange, reflets dorés sur l'eau, tour claire pour le contraste<span class="cur" aria-hidden="true" style="display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: #3574F0"></span></p>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px; border-radius: 6px; background: var(--panel); border: 1px dashed var(--ctl)"><span class="sk" style="width: 44px; height: 25px; border-radius: 4px"></span><span style="color: var(--muted)">Nouveau nœud en cours de création dans l'arbre</span></div>
+</section>
+
+<!-- Erreurs -->
+<section style="display: flex; flex-direction: column; gap: 10px; min-height: 0">
+<h2 style="margin: 0; font-size: 12px; font-weight: 600; color: var(--muted)">Erreurs et avertissements</h2>
+<sc-for list="{{alerts}}" as="a" hint-placeholder-count="4">
+<div role="alert" style="display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 8px; background: {{a.bg}}; border: 1px solid {{a.color}}">
+<span style="font-weight: 600; color: {{a.color}}">{{a.title}}</span>
+<span>{{a.text}}</span>
+<span style="display: flex; gap: 8px; margin-top: 2px"><button type="button" style="height: 28px; padding: 0 12px; border: 1px solid {{a.color}}; border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">{{a.action}}</button></span>
+</div>
+</sc-for>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var it = function (label, key, hint, off, color) { return { item: true, sep: false, label: label, key: key, hint: hint || '', off: off ? 'true' : 'false', opacity: off ? 0.5 : 1, color: color || 'var(--text)' }; };
+    var sep = { item: false, sep: true, label: '', key: '', hint: '', off: 'false', opacity: 1, color: '' };
+    return {
+      themeClass: (this.props.theme || 'dark') === 'dark' ? 't-dark' : 't-light',
+      menu: [
+        it('Créer une variation', 'Entrée'), it('Éditer avec un masque…', 'M'),
+        it('Décomposer en couches', '', 'Nano Banana 3 requis', true), it('Segmenter les objets', '', 'Nano Banana 3 requis', true), it('Upscaler', '', 'Nano Banana 3 requis', true),
+        sep, it('Dupliquer la branche', ''), it('Renommer', 'F2'), it('Exporter l\'image…', '⌘E'), it('Copier le prompt', ''),
+        sep, it('Supprimer le nœud et ses enfants', '⌫', '', false, 'var(--err)')
+      ],
+      alerts: [
+        { title: 'Clé d\'API refusée', text: 'Google a rejeté la clé enregistrée. Elle a peut-être été révoquée ou appartient à un projet désactivé.', action: 'Ouvrir les réglages', color: 'var(--err)', bg: 'var(--errbg)' },
+        { title: 'Limite de requêtes atteinte', text: 'Trop de générations en peu de temps. KaID peut relancer l\'appel automatiquement.', action: 'Réessayer dans 30 s', color: 'var(--warn)', bg: 'var(--warnbg)' },
+        { title: 'Image non générée', text: 'Le modèle n\'a pas renvoyé d\'image pour ce prompt (filtre de sécurité). Reformule la demande ou change de référence.', action: 'Modifier le prompt', color: 'var(--warn)', bg: 'var(--warnbg)' },
+        { title: 'Hors ligne', text: 'Impossible de joindre l\'API Gemini. Les nœuds existants restent consultables.', action: 'Réessayer', color: 'var(--err)', bg: 'var(--errbg)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

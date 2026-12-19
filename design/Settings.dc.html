@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>KaID · Réglages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.t-dark{--bg:#1E1F22;--panel:#2B2D30;--sep:#1E1F22;--line:#393B40;--hover:#393B40;--chip:#43454A;--ctl:#4E5157;--text:#DFE1E5;--muted:#9DA0A8;--faint:#868A91;--sel:#2E436E;--link:#548AF7;--field:#2B2D30;--frame:#393B40;--ok:#5FB865}
+.t-light{--bg:#FFFFFF;--panel:#F7F8FA;--sep:#EBECF0;--line:#EBECF0;--hover:#DFE1E5;--chip:#EBECF0;--ctl:#C9CCD6;--text:#1E1F22;--muted:#6C707E;--faint:#6C707E;--sel:#D4E2FF;--link:#2F64D6;--field:#FFFFFF;--frame:#C9CCD6;--ok:#1E7A34}
+.ib:hover{background:var(--hover) !important}
+.field:focus-within{border-color:#3574F0 !important}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #3574F0;outline-offset:1px}
+input::placeholder{color:var(--faint)}
+</style>
+</helmet>
+<div class="{{themeClass}}" style="width: 980px; height: 720px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 13px; line-height: 1.4; border: 1px solid var(--frame); border-radius: 10px; overflow: hidden; box-sizing: border-box">
+<div style="flex: none; height: 40px; display: flex; align-items: center; justify-content: center; position: relative; background: var(--panel); border-bottom: 1px solid var(--sep)">
+<div aria-hidden="true" style="position: absolute; left: 12px; display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 6px; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28C840"></span></div>
+<span style="font-weight: 500">Réglages</span>
+<a class="ib" href="Main.dc.html" aria-label="Retour à KaID" style="position: absolute; right: 8px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); text-decoration: none"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"></path></svg></a>
+</div>
+<div style="flex: 1; min-height: 0; display: flex">
+<nav aria-label="Sections des réglages" style="flex: none; width: 220px; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; background: var(--panel); border-right: 1px solid var(--sep); box-sizing: border-box">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="5"><button type="button" onClick="{{n.pick}}" aria-current="{{n.cur}}" style="height: 34px; padding: 0 12px; border: none; border-radius: 6px; font: inherit; text-align: left; cursor: pointer; {{n.style}}">{{n.label}}</button></sc-for>
+</nav>
+<main style="flex: 1; min-width: 0; overflow-y: auto; padding: 24px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+
+<sc-if value="{{isKey}}" hint-placeholder-val="{{true}}">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Clé d'API</h1>
+<p style="margin: 0; color: var(--muted)">KaID appelle l'API Gemini avec cette clé. Elle est stockée dans le trousseau du système.</p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-weight: 600">Clé d'API Gemini</span>
+<div style="display: flex; gap: 8px">
+<sc-if value="{{notEditing}}" hint-placeholder-val="{{true}}"><div style="flex: 1; min-width: 0; display: flex; align-items: center; height: 34px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--ctl); border-radius: 4px; background: var(--panel); font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted)">••••••••••••••••••••••••••••••••••••</div></sc-if>
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><label class="field" style="flex: 1; min-width: 0; display: flex; align-items: center; height: 34px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--ctl); border-radius: 4px; background: var(--field)"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nouvelle clé d'API</span><input type="password" placeholder="Colle la nouvelle clé" style="flex: 1; min-width: 0; height: 30px; padding: 0; border: none; outline: none; background: transparent; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px"></label></sc-if>
+<button class="ib" type="button" onClick="{{toggleEdit}}" style="flex: none; height: 34px; padding: 0 16px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">{{editLabel}}</button>
+</div>
+<p style="margin: 0; display: flex; align-items: center; gap: 6px; color: var(--ok)"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 10.5l3.5 3.5 7.5-8"></path></svg>Clé valide, vérifiée à l'instant. Trois modèles accessibles.</p>
+</div>
+<div style="display: flex; gap: 8px">
+<button class="ib" type="button" style="height: 32px; padding: 0 14px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Tester la clé</button>
+<button class="ib" type="button" style="height: 32px; padding: 0 14px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Supprimer la clé</button>
+</div>
+<a href="https://aistudio.google.com/apikey" style="color: var(--link)">Gérer mes clés dans Google AI Studio</a>
+</sc-if>
+
+<sc-if value="{{isModels}}" hint-placeholder-val="{{false}}">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Modèles</h1>
+<p style="margin: 0; color: var(--muted)">Choisis le modèle proposé par défaut pour une nouvelle discussion. Les actions non prises en charge sont grisées dans l'interface.</p>
+<div role="radiogroup" aria-label="Modèle par défaut" style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{m.checked}}" onClick="{{m.pick}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid {{m.border}}; border-radius: 8px; background: {{m.bg}}; color: var(--text); font: inherit; text-align: left; cursor: pointer">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{m.label}}</span><span style="font-size: 12px; color: var(--muted)">{{m.caps}}</span></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted)">{{m.id}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isThoughts}}" hint-placeholder-val="{{false}}">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Pensées et contexte</h1>
+<sc-for list="{{switches}}" as="w" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel)">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{w.label}}</span><span style="font-size: 12px; color: var(--muted)">{{w.sub}}</span></span>
+<button type="button" role="switch" aria-checked="{{w.on}}" aria-label="{{w.label}}" onClick="{{w.flip}}" style="flex: none; position: relative; width: 36px; height: 20px; padding: 0; border: none; border-radius: 10px; background: {{w.track}}; cursor: pointer"><span style="position: absolute; top: 2px; left: {{w.knob}}px; width: 16px; height: 16px; border-radius: 8px; background: #FFFFFF"></span></button>
+</div>
+</sc-for>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px">
+<span style="font-weight: 600">Contexte des nœuds enfants</span>
+<span style="font-size: 12px; color: var(--muted)">Historique de la branche : chaque modification prolonge la conversation du nœud parent, pensées comprises.</span>
+</div>
+</sc-if>
+
+<sc-if value="{{isTheme}}" hint-placeholder-val="{{false}}">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Apparence</h1>
+<div role="radiogroup" aria-label="Thème" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{t.checked}}" onClick="{{t.pick}}" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid {{t.border}}; border-radius: 8px; background: {{t.bg}}; color: var(--text); font: inherit; text-align: left; cursor: pointer">
+<span aria-hidden="true" style="height: 64px; border-radius: 4px; border: 1px solid var(--ctl); background: {{t.swatch}}"></span>
+<span style="font-weight: 500">{{t.label}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isStorage}}" hint-placeholder-val="{{false}}">
+<h1 style="margin: 0; font-size: 18px; font-weight: 600">Stockage</h1>
+<p style="margin: 0; color: var(--muted)">Chaque projet est un dossier sur disque : un fichier project.json pour l'arbre et les images en PNG.</p>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-weight: 600">Dossier des projets</span>
+<div style="display: flex; gap: 8px">
+<div style="flex: 1; min-width: 0; display: flex; align-items: center; height: 34px; padding: 0 12px; box-sizing: border-box; border: 1px solid var(--ctl); border-radius: 4px; background: var(--panel); font-family: 'JetBrains Mono', monospace; font-size: 12px">~/Pictures/KaID</div>
+<button class="ib" type="button" style="height: 34px; padding: 0 16px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Changer…</button>
+<button class="ib" type="button" style="height: 34px; padding: 0 16px; border: 1px solid var(--ctl); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer">Ouvrir</button>
+</div>
+</div>
+</sc-if>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"light"},"$preview":{"width":980,"height":720}}'>
+var SECTIONS = [['key', 'Clé d\'API'], ['models', 'Modèles'], ['thoughts', 'Pensées et contexte'], ['theme', 'Apparence'], ['storage', 'Stockage']];
+var MODELS = [
+  { id: 'nb3', label: 'Nano Banana 3', mid: 'gemini-nano-banana-3', caps: 'Génération, édition, couches, segmentation, upscaling jusqu\'à 8K' },
+  { id: 'nb21', label: 'Nano Banana 2.1', mid: 'gemini-nano-banana-2.1', caps: 'Génération et édition conversationnelle, jusqu\'à 4K' },
+  { id: 'lite', label: 'Nano Banana 2 Lite', mid: 'gemini-3.1-flash-lite-image', caps: 'Génération et édition rapides, 1K' }
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sec: 'key', edit: false, model: 'nb3', thoughts: true, keep: true, theme: 'dark' };
+  }
+  renderVals() {
+    var self = this, s = this.state;
+    var nav = SECTIONS.map(function (x) {
+      var on = s.sec === x[0];
+      return { label: x[1], cur: on ? 'page' : 'false', style: on ? 'background: var(--sel); color: var(--text); font-weight: 600;' : 'background: transparent; color: var(--text);', pick: function () { self.setState({ sec: x[0] }); } };
+    });
+    var models = MODELS.map(function (m) {
+      var on = s.model === m.id;
+      return { label: m.label, id: m.mid, caps: m.caps, checked: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent', pick: function () { self.setState({ model: m.id }); } };
+    });
+    var sw = function (label, sub, on, flip) { return { label: label, sub: sub, on: on ? 'true' : 'false', flip: flip, track: on ? '#3574F0' : 'var(--ctl)', knob: on ? 18 : 2 }; };
+    var themes = [['light', 'Clair', '#FFFFFF'], ['dark', 'Sombre', '#1E1F22'], ['system', 'Système', 'linear-gradient(90deg, #FFFFFF 50%, #1E1F22 50%)']].map(function (t) {
+      var on = s.theme === t[0];
+      return { label: t[1], swatch: t[2], checked: on ? 'true' : 'false', border: on ? '#3574F0' : 'var(--ctl)', bg: on ? 'var(--sel)' : 'transparent', pick: function () { self.setState({ theme: t[0] }); } };
+    });
+    return {
+      themeClass: (this.props.theme || 'light') === 'dark' ? 't-dark' : 't-light',
+      nav: nav, models: models, themes: themes,
+      isKey: s.sec === 'key', isModels: s.sec === 'models', isThoughts: s.sec === 'thoughts', isTheme: s.sec === 'theme', isStorage: s.sec === 'storage',
+      editing: s.edit, notEditing: !s.edit, editLabel: s.edit ? 'Enregistrer' : 'Modifier', toggleEdit: function () { self.setState({ edit: !s.edit }); },
+      switches: [
+        sw('Afficher les pensées par défaut', 'include_thoughts : résumés de réflexion du modèle, dans l\'onglet Pensées', s.thoughts, function () { self.setState({ thoughts: !s.thoughts }); }),
+        sw('Conserver les pensées dans le projet', 'Les pensées restent consultables après la génération', s.keep, function () { self.setState({ keep: !s.keep }); })
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
