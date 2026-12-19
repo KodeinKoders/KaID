@@ -33,7 +33,7 @@ public enum class Language(public val tag: String) {
  * @property defaultModel The model that a new discussion starts with.
  * @property showThoughts Whether a new discussion asks for the model's thoughts (`includeThoughts`).
  * @property keepThoughts Whether the thoughts are kept in the project once the image came (else they are only shown while it is made).
- * @property language Null for the system's ([Language.ofSystem]).
+ * @property language French until the user chooses: KaID speaks French first. Null for the system's ([Language.ofSystem]).
  * @property projectsFolder Where new projects are made; null for the default one ([KaidDirectories.defaultProjects]).
  */
 @Serializable
@@ -42,7 +42,7 @@ public data class Settings(
     val showThoughts: Boolean = true,
     val keepThoughts: Boolean = true,
     val theme: ThemeChoice = ThemeChoice.Dark,
-    val language: Language? = null,
+    val language: Language? = Language.French,
     val projectsFolder: String? = null,
     /** Whether the user went through the welcome screen once (its "Commencer"). */
     val welcomed: Boolean = false,

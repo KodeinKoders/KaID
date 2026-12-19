@@ -1,0 +1,91 @@
+= KaID
+:toc: macro
+:toclevels: 2
+:idprefix:
+:idseparator: -
+:icons: font
+
+image::logo.png[KaID logo, 160, align=center]
+
+[.lead]
+*Kodein Agentic Image Development: make and edit images with Google's Nano Banana models, as a tree of discussions and film strips.*
+
+KaID calls the Gemini API with *your own key*, which stays in the keychain of your system.
+It *collects nothing about you*: no telemetry, no account, no server of its own.
+Your images are plain PNG files in a folder of your disk, with a `project.json` that says how they are related.
+
+KaID runs on macOS.
+Its code is portable (the keychain is called through FFM, as the rest of the platform), but only the macOS application is packaged for now.
+
+toc::[]
+
+
+== What you get
+
+=== Discussions and strips
+
+* A *project* is a folder.
+It holds *discussions*: a prompt, then the images that answer it, from one to four at once, each from its own call.
+* From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a film of images, each made from the one before, with the history of the strip as the model's context.
+* Each image of a strip can have up to four *versions*, made in parallel.
+The one that you continue from is the image of the strip; the others stay there to be looked at, until you delete them.
+* Continuing from an image that is not the last of its strip *cuts* it: the images after it become a strip of their own, beside your new branch.
+Continuing from a version that is not the retained one starts a sibling strip.
+The composer says which of these will happen before you click.
+* The tree on the left shows the discussions and their strips, with the image that each strip starts from.
+Rename, duplicate or delete a node from its right-click menu; a film image has "Delete this image and what follows".
+
+=== The tools
+
+* *Edit with a mask*: paint what has to change with a brush, an eraser, a rectangle, an ellipse or a lasso, in several selections, or click an object to select it (Nano Banana 3).
+Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag).
+The mask is sent as a black and white PNG at the size of the image.
+* *Layers* splits an image into transparent layers, which you can show or hide, export as a layered SVG, or turn into nodes.
+* *Segmentation* cuts the objects of an image out, each on a transparent background: create a node for each object you check, or use them as a mask.
+* *Upscaling* enlarges an image to 2K, 4K or 8K, with a slider to compare before and after.
+
+=== While the model works
+
+* The images arrive as their calls return, side by side with the ones that are still being made.
+* The thoughts of the model are shown as they come (Nano Banana 3 gives them at the `high` thinking level only), and kept with the image.
+* A call that fails is forgotten and the others are kept: a notice says why, and offers to try again when it can help.
+A call that is limited by the API waits and tries again by itself.
+
+=== Settings
+
+* The API key, tested against the API.
+* The default model, the thoughts, the theme (dark, light or system) and the language (French or English, French first).
+* The folder of new projects, `~/Pictures/KaID` by default.
+
+The project's actions are in the menu of its name, in the title bar: recent projects, the projects of the folder, *New…* (⌘N), *Open…* (⌘O) and *Rename*.
+KaID has no menu bar of its own, and opens again the projects that were open when it quit.
+
+
+== Installing
+
+[source,bash]
+----
+scripts/install.sh                  # into ~/Applications
+scripts/install.sh --dest /Applications
+----
+
+The script builds the application bundle and installs it where Spotlight and Raycast find it.
+It refuses to replace a KaID that runs from its destination.
+The bundle is signed ad hoc by the build, and is not notarized: it opens on the Mac that built it.
+
+
+== Building
+
+The build needs nothing but a JDK to start Gradle: Gradle downloads the JetBrains Runtime 25 that KaID runs on.
+
+[source,bash]
+----
+./gradlew build      # everything, with the tests
+./gradlew :app:run   # opens KaID
+----
+
+The documents of the project:
+
+* `design/spec-snapshot.md`, the functional specification, and `design/*.dc.html` with `design/renders/`, the design of each screen;
+* `ECARTS-API.adoc` (in French), where the Gemini API does not do what the specification expected, and what KaID does instead;
+* `AGENTS.md`, how to work on the code.

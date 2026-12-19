@@ -1,0 +1,66 @@
+# AGENTS.md
+
+Guidance for AI agents working on KaID, an image studio over Google's Nano Banana models, written in Kotlin with Compose for Desktop and Jewel.
+`README.adoc` describes the project for humans, this file is about how to work on it.
+
+## What it is
+
+KaID keeps a *project* (a folder: `project.json` and `images/`) as a tree of nodes, and calls the Gemini API (`v1beta`, `streamGenerateContent?alt=sse`) to add images to it.
+The specification is `design/spec-snapshot.md` (French), the design is `design/*.dc.html`, rendered in `design/renders/`: the screens must look like those.
+**Where the API differs from the specification, `ECARTS-API.adoc` says so and says what KaID does**: read it before touching `gemini/` or `Generator.kt`, and keep it true.
+
+## Modules
+
+| Module | Package | Role |
+| --- | --- | --- |
+| `app-core` | `app.kaid.core` | No Compose, `explicitApi()`. The model (`Model.kt`), the rules of strips (`Strips.kt`), the files (`ProjectStore`, `JsonFiles`, `Settings.kt`), the keychain (`Secrets.kt`, FFM on macOS), the Gemini client (`gemini/`), the requests (`Generator`), and `ProjectSession`, which runs the calls of a project and saves it. |
+| `app` | `app.kaid` | The windows: `Main.kt` (launch, one instance, the windows), `KaidApp` (state, key, open projects), `ProjectWindow` and `project/` (the tree, the viewer, the composer, the side panel, the tools' results), `mask/` (the mask editor), `ui/` (theme, strings, widgets, menus, images). |
+
+## The model, in short
+
+- A **root** (a discussion) has **turns**: a prompt and its images, made by independent calls in parallel.
+- A **strip** has **frames**: one image made from the one before, with up to four **versions** and a `retained` index.
+- A strip starts from an image (`origin`) of its parent. Continuing from an image is a `Continuation` (`Project.continuation` in `Strips.kt`): `RootTurn`, `RootChild`, `Append`, `Branch`, `Cut`, `SiblingBranch`. `Project.place()` applies it. **All the rules of the tree are in `Strips.kt` and tested in `StripsTest`**: the UI asks them, it never edits nodes by itself.
+- Deleting a node merges its only remaining child into its parent; the context of a call follows the branch back to its root (`Generator.request`), trimmed to 14 images and 12 MB of files (thought signatures included: they are big, see `ECARTS-API.adoc`).
+- A model's image goes back to the API **with its thought signature**, kept next to it as `images/<file>.sig`; without it, the API answers 400.
+
+## Threads and state
+
+- `ProjectSession.project` is a `StateFlow`: change it with `update { }` only. It is written to disk 300 ms after the last change (`flush()` writes it now: quitting, closing), then the files that no node uses are collected, but those of the tools' pending results.
+- A call runs in the session's scope. `start()` places the empty turn or frame **before** the calls, so that the tree shows where the images will come; when every call of a step failed, the step is undone (`abandon`). A partial failure keeps the images that came.
+- Never block the EDT: the keychain, image decoding (`ImageCache`, `rememberImage`) and file writes run on `Dispatchers.IO`.
+
+## Commands
+
+```shell
+./gradlew build                 # everything, with the tests
+./gradlew :app:run              # opens KaID, with the user's files and keychain
+./gradlew :app:test             # renders the screens into app/build/renders (look at them)
+scripts/install.sh              # builds the bundle and installs it in ~/Applications
+```
+
+**A tried KaID never touches the user's files nor keychain**:
+
+```shell
+./gradlew :app:run -Pkaid.support=<scratch dir> -Pkaid.secrets=memory -Pkaid.keyFile=$PWD/.nano-banana-test.env
+```
+
+`kaid.support` moves the support directory (settings, logs, lock), and the default projects folder into its `Projects`; `kaid.secrets=memory` keeps the key in memory, read from the `GEMINI_API_KEY=` line of `kaid.keyFile`.
+Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.json` to skip the welcome window.
+
+**`.nano-banana-test.env` holds a real, paid API key: it is in `.gitignore`, never commit it, never print it.**
+`KAID_LIVE_TESTS=1 ./gradlew :app-core:test --tests app.kaid.core.LiveApiTest` calls the real API once per operation, at 1K (add `KAID_LIVE_KEEP=1` to keep the project in `app-core/build/live`). It costs money: only when asked, or when the Gemini code changed.
+
+## Tests
+
+- `app-core`: the rules of strips, the client against recorded SSE answers (`src/test/resources/gemini`, CRLF kept by `.gitattributes`) and a local HTTP server, the generator, the session.
+- `app`: `ScreensRenderTest` draws every screen with the design's sample project (`Rendering.kt`) with `ImageComposeScene`, in both themes, into `app/build/renders`. Compare them with `design/renders` after a change of the UI: the checks are few, the pictures are what tells.
+
+## Conventions
+
+- The Gradle build follows the Kodein conventions (`kodein-gradle-kotlin-project` skill): the version catalog, typed project accessors, the JetBrains Runtime toolchain, a comment on what is not obvious.
+- KDoc on every declaration that is not obvious, in prose: what it is and why, not how.
+- Every text of the UI is in `ui/Strings.kt`, in French and in English. French is the first language: the default setting, and the one of the tests.
+- Jewel: pass `VerticallyScrollableContainer`'s state **by name** (`scrollState = …`); menus go through `KaidMenu`.
+- There is no menu bar: the project's actions are in the menu of its name in the title bar, and in ⌘N, ⌘O, ⌘W, ⌘,.
+- Commit messages are in English, a sentence that says what the commit does.
