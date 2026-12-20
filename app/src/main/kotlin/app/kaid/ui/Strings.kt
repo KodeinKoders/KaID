@@ -105,6 +105,7 @@ internal interface Strings {
     fun withVersions(label: String, versions: Int): String
     fun contextExchanges(count: Int): String
     fun cutNote(next: Int, last: Int, title: String): String
+    fun originBranchNote(strip: String): String
     fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?): String
     val promptPlaceholderRoot: String
     val promptPlaceholderChild: String
@@ -419,6 +420,8 @@ internal object French : Strings {
     override val createSiblingBranch = "Créer une branche sœur"
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Contexte : historique de la branche, ${plural(count, "échange", "échanges", true)}"
+    override fun originBranchNote(strip: String) =
+        "La bande n'est pas modifiée : ta nouvelle branche part de la même image, à côté de « $strip »."
     override fun cutNote(next: Int, last: Int, title: String) =
         "Cette image n'est pas la dernière de la bande. La bande sera coupée : " +
             (if (last > next) "les images $next à $last deviennent" else "l'image $next devient") +
@@ -745,6 +748,8 @@ internal object English : Strings {
     override val createSiblingBranch = "Create a sibling branch"
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Context: the branch's history, ${plural(count, "exchange", "exchanges", false)}"
+    override fun originBranchNote(strip: String) =
+        "The strip does not change: your new branch starts from the same image, beside “$strip”."
     override fun cutNote(next: Int, last: Int, title: String) =
         "This image is not the strip's last. The strip will be cut: " +
             (if (last > next) "images $next to $last become" else "image $next becomes") +

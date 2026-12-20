@@ -233,6 +233,8 @@ class ProjectInteractionTest {
         assertEquals(sample.dawn.id, ui.rootImage)
         assertEquals(strip.id, ui.shownNode(project))
         assertEquals(project.nodes.size, session.project.value.nodes.size)
+        // A new branch from it goes beside the strip, which does not change: the composer says so, by the scissors before its first image.
+        onNodeWithText(French.originBranchNote(strip.displayName)).assertExists()
         // Its frames are in the film, after the image: one of them opens the strip there.
         onAllNodesWithText(strip.frames.first().title).onLast().performClick()
         waitForIdle()

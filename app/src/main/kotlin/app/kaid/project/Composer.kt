@@ -62,10 +62,12 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
         if (image != null) {
             // The image is the first of a strip: one to come, which this call makes, or one that starts from it, beside which it makes another.
             val number = node.rootImages.indexOfFirst { it.id == image.id } + 1
-            val branch = project.childrenOf(node.id, image.id).isNotEmpty()
+            val shown = ui.stripOfRootImage(project)
+            // Beside the strip that is shown, as a cut before its first image would be: the scissors say so, and this note that it does not change.
             return ComposerPlan(
-                Continuation.RootChild, if (branch) s.newBranchFrom else s.newImageAfter, "Image $number", s.newChildContext,
-                if (branch) s.withVersions(s.createBranch, ui.versions) else s.createChild(ui.versions), null, ui.versions,
+                Continuation.RootChild, if (shown != null) s.newBranchFrom else s.newImageAfter, "Image $number", s.newChildContext,
+                if (shown != null) s.withVersions(s.createBranch, ui.versions) else s.createChild(ui.versions),
+                shown?.let { s.originBranchNote(it.displayName) }, ui.versions,
             )
         }
         // The prompts of the root go with the new one, not their images (Generator.promptHistory).

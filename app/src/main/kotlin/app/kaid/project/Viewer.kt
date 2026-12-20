@@ -325,6 +325,8 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                 OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
+                // From the first image, a new branch goes beside the strip: what a cut before its first image would make.
+                if (onOrigin && frames.isNotEmpty()) CutMarker()
             }
             frames.forEachIndexed { index, frame ->
                 if (index == cutBefore) CutMarker()
