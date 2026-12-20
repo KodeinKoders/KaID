@@ -23,9 +23,6 @@ import app.kaid.core.position
 /** The tabs of the right panel. */
 internal enum class SideTab { Params, Thoughts, Info }
 
-/** What the composer of a root does: a new prompt from nothing, or a child from the selected image. */
-internal enum class RootMode { Reprompt, Child }
-
 /**
  * What a project's window shows and edits, apart from the tree itself ([ProjectSession]): the node and the image that are selected, the composer's
  * prompt and parameters, the panels that are open.
@@ -63,11 +60,16 @@ internal class ProjectUi(val session: ProjectSession) {
     var version by mutableStateOf<Int?>(null)
         private set
 
-    /** The image of a root that is selected; null for none (the composer reprompts). */
+    /**
+     * The image of a root that is selected; null for none (the root's conversation, whose composer prompts again). A selected image of a root is
+     * shown as the first image of a strip: the one of [originStrip], or a strip that does not exist yet, which its first call makes.
+     */
     var rootImage by mutableStateOf<ImageId?>(null)
         private set
 
-    var rootMode by mutableStateOf(RootMode.Reprompt)
+    /** The strip shown from [rootImage], when several start from it: the one that the user came from. */
+    var originStrip by mutableStateOf<NodeId?>(null)
+        private set
     var prompt by mutableStateOf("")
     var params by mutableStateOf(Params())
 
@@ -82,7 +84,7 @@ internal class ProjectUi(val session: ProjectSession) {
     /** The nodes whose children the tree shows. */
     var expanded by mutableStateOf(setOf<NodeId>())
 
-    /** The image shown alone, big (Agrandir). */
+    /** The image shown alone, big (a click on the stage's image). */
     var zoomed by mutableStateOf<Image?>(null)
 
     var showSegmentation by mutableStateOf(false)
@@ -118,10 +120,10 @@ internal class ProjectUi(val session: ProjectSession) {
         frame = null
         version = null
         rootImage = null
+        originStrip = null
         val n = node?.let { project[it] } ?: return
         expanded = expanded + project.ancestors(n.id).map { it.id }
         lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)) }
-        if (n.isRoot) rootMode = RootMode.Reprompt
     }
 
     private fun lastParams(node: Node): Params? = node.frames.lastOrNull()?.params ?: node.turns.lastOrNull()?.params
@@ -132,10 +134,40 @@ internal class ProjectUi(val session: ProjectSession) {
         this.version = version
     }
 
-    /** Selects the image [image] of the root that is selected. */
-    fun selectRootImage(image: ImageId?) {
+    /**
+     * Selects the image [image] of the root that is selected, shown as the first image of [strip], or of the first strip that starts from it, or of
+     * a strip to come; null goes back to the root's conversation. Nothing is made: a strip is made by the first call from the image.
+     */
+    fun selectRootImage(image: ImageId?, strip: NodeId? = null) {
         rootImage = image
-        if (image == null) rootMode = RootMode.Reprompt
+        originStrip = strip?.takeIf { image != null }
+        frame = null
+        version = null
+    }
+
+    /** The strip that the selected image of a root is shown in: [originStrip], or the first that starts from it; null for one to come. */
+    fun stripOfRootImage(project: Project): Node? {
+        val root = node ?: return null
+        val image = rootImage ?: return null
+        val children = project.childrenOf(root, image)
+        return children.firstOrNull { it.id == originStrip } ?: children.firstOrNull()
+    }
+
+    /**
+     * The node that the window shows: the strip of a selected image of a root ([stripOfRootImage]) rather than the root, which the tree marks.
+     */
+    fun shownNode(project: Project): NodeId? = stripOfRootImage(project)?.id ?: node
+
+    /** Shows the image that [strip] starts from, first of its film: an image of a root (in this strip), or a frame of the strip before it. */
+    fun selectOrigin(strip: Node, project: Project = session.project.value) {
+        val parent = strip.parent?.let { project[it] } ?: return
+        val origin = strip.origin ?: return
+        select(parent.id, project)
+        if (parent.isRoot) {
+            selectRootImage(origin, strip.id)
+        } else {
+            project.position(parent.id, origin)?.let { selectFrame(parent.frames[it.frameIndex].id, it.versionIndex) }
+        }
     }
 
     /** Selects where an action that started went: the node, and its new frame. */
@@ -146,6 +178,7 @@ internal class ProjectUi(val session: ProjectSession) {
         frame = if (n?.isRoot == true) null else target.frame
         version = null
         rootImage = null
+        originStrip = null
         if (n != null) expanded = expanded + project.ancestors(n.id).map { it.id }
     }
 
@@ -173,6 +206,7 @@ internal class ProjectUi(val session: ProjectSession) {
         frame = null
         version = null
         rootImage = null
+        originStrip = null
         toolPanel = null
         params = newDiscussionParams()
         tab = SideTab.Params
@@ -195,6 +229,7 @@ internal class ProjectUi(val session: ProjectSession) {
         frame = null
         version = null
         rootImage = null
+        originStrip = null
     }
 
     /**
@@ -213,7 +248,7 @@ internal class ProjectUi(val session: ProjectSession) {
         val selection = resolve(project) ?: return false
         val target = if (selection.node.isRoot) {
             val image = selection.image
-            if (rootMode == RootMode.Child && image != null) {
+            if (image != null) {
                 session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
             } else {
                 session.start(Action.Generate(text, params, selection.node.id), parallel)

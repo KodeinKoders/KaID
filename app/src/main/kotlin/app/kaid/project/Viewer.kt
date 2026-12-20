@@ -124,11 +124,19 @@ internal fun Viewer(
             return@Column
         }
         ActionBar(project, selection, ui, actions)
-        if (selection.node.isRoot) {
-            RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
-        } else {
-            StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
-            FilmSection(project, selection, ui, store, actions)
+        val rootImage = selection.image.takeIf { selection.node.isRoot }
+        when {
+            rootImage != null -> {
+                // An image of a root, first of the strip that starts from it, or of one to come.
+                val strip = ui.stripOfRootImage(project)
+                OriginStage(selection.node, rootImage, ui, store, Modifier.weight(1f))
+                FilmSection(project, selection, strip, ui, store, actions)
+            }
+            selection.node.isRoot -> RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
+            else -> {
+                StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
+                FilmSection(project, selection, selection.node, ui, store, actions)
+            }
         }
     }
 }
@@ -227,6 +235,28 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
     }
 }
 
+/** An image of [root], big on the stage, as the first image of a strip: the one that starts from it, or one to come. */
+@Composable
+private fun OriginStage(root: Node, image: Image, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
+    val number = root.rootImages.indexOfFirst { it.id == image.id } + 1
+    Box(modifier.fillMaxWidth().background(Kaid.colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+        val ratio = ratioOf(image)
+        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
+            ProjectImage(
+                store.image(image.file),
+                Modifier.width(width).aspectRatio(ratio).border(1.dp, Kaid.colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
+                maxSize = 2048,
+                description = strings.discussionImage(number),
+            ) {
+                Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                    Text(strings.discussionImage(number), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
 /** The image that the frame of [selection] was made from: the one before it in its strip, or the image of the parent that the strip starts from. */
 private fun sourceOf(project: Project, selection: Resolved): Image? {
     val node = selection.node
@@ -237,37 +267,53 @@ private fun sourceOf(project: Project, selection: Resolved): Image? {
 }
 
 /**
- * The strip's film (its frames, their numbers, their versions, where it would be cut) and the versions of the selected frame, under the stage.
+ * The film of [strip] (its first image, the one it starts from, then its frames, their numbers, their versions, where it would be cut) and the
+ * versions of the selected frame, under the stage. [strip] is null for the strip to come from a selected image of a root: its film has that
+ * image only.
  */
 @Composable
-private fun FilmSection(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
     val colors = Kaid.colors
     val s = strings
-    val node = selection.node
-    val children = project.children(node.id)
+    val children = strip?.let { project.children(it.id) }.orEmpty()
     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(s.strip, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.text)
             Spacer(Modifier.width(8.dp))
-            Text("${node.displayName} · ${s.images(node.frames.size)}", color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(
+                if (strip == null) s.newStrip else "${strip.displayName} · ${s.images(strip.frames.size)}",
+                color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+            if (selection.node.isRoot) {
+                // From a root's image, the way back to its conversation.
+                Text(
+                    s.backToDiscussion, color = KaidColors.Accent, fontSize = 12.sp,
+                    modifier = Modifier.clickable { ui.selectRootImage(null) }.padding(end = 12.dp),
+                )
+            }
             Text(if (children.isEmpty()) s.noBranch else s.branches(children.size), color = colors.muted, fontSize = 12.sp)
         }
-        Film(project, selection, ui, store, actions)
+        Film(project, selection, strip, ui, store, actions)
         val frame = selection.frame
-        if (frame != null && (frame.versions.size > 1 || frame.count > 1)) {
+        if (strip != null && frame != null && (frame.versions.size > 1 || frame.count > 1)) {
             Versions(project, selection, ui, store, actions)
         }
     }
 }
 
 @Composable
-private fun Film(project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+private fun Film(project: Project, selection: Resolved, strip: Node?, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
     val s = strings
-    val node = selection.node
-    val children = project.children(node.id)
-    val cutAfter = selection.frameIndex.takeIf { it < node.frames.lastIndex && selection.versionIndex == selection.frame?.retained }
-    val cutBefore = selection.frameIndex.takeIf { selection.frame != null && selection.versionIndex != selection.frame.retained && project.hasContinuation(node, it) }
+    // The selection is the strip's first image when it is an image of a root (the strip shown from it).
+    val onOrigin = selection.node.isRoot
+    val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
+    val children = strip?.let { project.children(it.id) }.orEmpty()
+    val frames = strip?.frames.orEmpty()
+    val cutAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
+    val cutBefore = selection.frameIndex.takeIf {
+        !onOrigin && strip != null && selection.frame != null && selection.versionIndex != selection.frame.retained && project.hasContinuation(strip, it)
+    }
     Column(Modifier.fillMaxWidth().background(KaidColors.Film, RoundedCornerShape(6.dp)).padding(top = 4.dp, bottom = 4.dp)) {
         Perforations()
         Row(
@@ -275,9 +321,17 @@ private fun Film(project: Project, selection: Resolved, ui: ProjectUi, store: Pr
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            node.frames.forEachIndexed { index, frame ->
+            if (origin != null) {
+                OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
+                    if (strip != null) ui.selectOrigin(strip, project)
+                }
+            }
+            frames.forEachIndexed { index, frame ->
                 if (index == cutBefore) CutMarker()
-                FilmFrame(node, frame, index, selected = index == selection.frameIndex, store, ui, actions, project)
+                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex, store, ui, actions, project) {
+                    if (onOrigin) ui.select(strip.id, project)
+                    ui.selectFrame(frame.id)
+                }
                 if (index == cutAfter) CutMarker()
             }
             if (children.isEmpty()) {
@@ -285,7 +339,7 @@ private fun Film(project: Project, selection: Resolved, ui: ProjectUi, store: Pr
                     Modifier.size(104.dp, 58.dp).dashedBorder(Color(0xFF4E5157), 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s.nextImage(node.frames.size + 1), color = KaidColors.FilmMuted, fontSize = 11.sp)
+                    Text(s.nextImage(frames.size + 1), color = KaidColors.FilmMuted, fontSize = 11.sp)
                 }
             } else {
                 Box(Modifier.height(58.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
@@ -294,6 +348,44 @@ private fun Film(project: Project, selection: Resolved, ui: ProjectUi, store: Pr
             }
         }
         Perforations()
+    }
+}
+
+/** The image that [strip] starts from, with the node it is in: an image of a root, or a frame's version of the strip before. */
+private fun originOf(project: Project, strip: Node): Pair<Image, Node>? {
+    val parent = strip.parent?.let { project[it] } ?: return null
+    val image = strip.origin?.let { project.position(parent.id, it)?.image } ?: return null
+    return image to parent
+}
+
+/** The first image of a film: the one that the strip starts from, in its parent, marked ↳ rather than numbered. */
+@Composable
+private fun OriginFrame(project: Project, image: Image, parent: Node, selected: Boolean, store: ProjectStore, onClick: () -> Unit) {
+    val s = strings
+    val title = if (parent.isRoot) {
+        s.discussionImage(parent.rootImages.indexOfFirst { it.id == image.id } + 1)
+    } else {
+        parent.frames.firstOrNull { frame -> frame.versions.any { it.id == image.id } }?.title ?: parent.displayName
+    }
+    Column(Modifier.width(104.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(
+            Modifier
+                .size(104.dp, 58.dp)
+                .background(Color(0xFF24262B), RoundedCornerShape(2.dp))
+                .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(2.dp))
+                .padding(2.dp),
+        ) {
+            ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+            NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+        }
+        Text(
+            title,
+            color = if (selected) Color.White else KaidColors.FilmText,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -328,7 +420,9 @@ private fun CutMarker() {
 }
 
 @Composable
-private fun FilmFrame(node: Node, frame: Frame, index: Int, selected: Boolean, store: ProjectStore, ui: ProjectUi, actions: ImageActions, project: Project) {
+private fun FilmFrame(
+    node: Node, frame: Frame, index: Int, selected: Boolean, store: ProjectStore, ui: ProjectUi, actions: ImageActions, project: Project, onClick: () -> Unit,
+) {
     val s = strings
     val shown = frame.shown
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
@@ -337,7 +431,7 @@ private fun FilmFrame(node: Node, frame: Frame, index: Int, selected: Boolean, s
         Column(
             Modifier
                 .width(104.dp)
-                .clickable { ui.selectFrame(frame.id) }
+                .clickable(onClick = onClick)
                 .onPointerEvent(PointerEventType.Press) { event ->
                     if (event.button == PointerButton.Secondary) {
                         val p = event.changes.first().position
@@ -538,7 +632,6 @@ private fun ImageGrid(cells: List<Pair<Image, Int>?>, turn: Turn, project: Proje
 @Composable
 private fun RootImage(image: Image, number: Int, project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore) {
     val s = strings
-    val selected = selection.image?.id == image.id
     val kids = project.childrenOf(selection.node.id, image.id)
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     Box {
@@ -547,18 +640,18 @@ private fun RootImage(image: Image, number: Int, project: Project, selection: Re
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(ratioOf(image))
-                .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(6.dp))
                 .padding(2.dp)
-                .clickable { ui.selectRootImage(if (selected) null else image.id) }
+                // A click shows it as the first image of its strip, or of a strip to come: nothing is made until a call starts from it.
+                .clickable { ui.selectRootImage(image.id) }
                 .onPointerEvent(PointerEventType.Press) { event ->
                     if (event.button == PointerButton.Secondary) {
-                        ui.selectRootImage(image.id)
                         val p = event.changes.first().position
                         menuAt = IntOffset(p.x.toInt(), p.y.toInt())
                     }
                 },
             maxSize = 1024,
             contentScale = ContentScale.Crop,
+            description = s.discussionImage(number),
         ) {
             NumberBadge("$number", Modifier.align(Alignment.BottomStart).padding(8.dp))
             if (kids.isNotEmpty()) {
@@ -567,20 +660,6 @@ private fun RootImage(image: Image, number: Int, project: Project, selection: Re
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("↪ ${kids.size}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            if (selected) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .height(24.dp)
-                        .background(KaidColors.Badge, RoundedCornerShape(12.dp))
-                        .clickable { ui.zoomed = image }
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(s.enlarge, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

@@ -91,8 +91,14 @@ class ScreensRenderTest {
         for (dark in listOf(true, false)) {
             val ui = ui()
             ui.select(sample.root)
-            ui.selectRootImage(sample.dusk.id)
             render("project-root-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+        // An image of the root is the first image of a strip: the one that starts from it, or one to come.
+        for ((name, image) in listOf("strip" to sample.dusk.id, "new" to sample.snow.id)) {
+            val ui = ui()
+            ui.select(sample.root)
+            ui.selectRootImage(image)
+            render("project-root-image-$name-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
         val ui = ui()
         ui.select(sample.root)

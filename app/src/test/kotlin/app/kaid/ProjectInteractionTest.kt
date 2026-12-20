@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -185,6 +186,55 @@ class ProjectInteractionTest {
         } finally {
             kept?.let { runCatching { clipboard.setContents(it, null) } }
         }
+    }
+
+    @Test
+    fun anImageOfTheRootOpensAsAStripToComeAndItsFirstCallMakesIt() = runComposeUiTest {
+        ui.select(sample.root)
+        screen(this)
+        val nodes = session.project.value.nodes.size
+        val snow = session.project.value.node(sample.root).rootImages.indexOfFirst { it.id == sample.snow.id } + 1
+        onNodeWithContentDescription(French.discussionImage(snow)).performClick()
+        waitForIdle()
+        // Shown as the first image of a strip to come: nothing is made.
+        assertEquals(sample.root, ui.node)
+        assertEquals(sample.snow.id, ui.rootImage)
+        assertEquals(nodes, session.project.value.nodes.size)
+        onNodeWithText(French.newStrip).assertExists()
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ajoute un bonhomme de neige")
+        onNodeWithText(French.createChild(1)).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.project.value.nodes.size == nodes + 1 }
+        val strip = session.project.value.childrenOf(sample.root, sample.snow.id).single()
+        assertEquals(strip.id, ui.node)
+        waitUntil(timeoutMillis = 10_000) { session.project.value.node(strip.id).frames.single().versions.size == 1 }
+        // Back to the conversation with Escape from the image: here, from the strip's first image.
+        ui.selectOrigin(session.project.value.node(strip.id))
+        waitForIdle()
+        assertEquals(sample.snow.id, ui.rootImage)
+        assertEquals(strip.id, ui.shownNode(session.project.value))
+        onNodeWithText(French.backToDiscussion).performClick()
+        waitForIdle()
+        assertEquals(null, ui.rootImage)
+    }
+
+    @Test
+    fun anImageOfTheRootWithAStripOpensThatStrip() = runComposeUiTest {
+        ui.select(sample.root)
+        screen(this)
+        val project = session.project.value
+        val dawn = project.node(sample.root).rootImages.indexOfFirst { it.id == sample.dawn.id } + 1
+        val strip = project.childrenOf(sample.root, sample.dawn.id).first()
+        onNodeWithContentDescription(French.discussionImage(dawn)).performClick()
+        waitForIdle()
+        assertEquals(sample.dawn.id, ui.rootImage)
+        assertEquals(strip.id, ui.shownNode(project))
+        assertEquals(project.nodes.size, session.project.value.nodes.size)
+        // Its frames are in the film, after the image: one of them opens the strip there.
+        onAllNodesWithText(strip.frames.first().title).onLast().performClick()
+        waitForIdle()
+        assertEquals(strip.id, ui.node)
+        assertEquals(strip.frames.first().id, ui.frame, "The film's frame was clicked, not the tree's row")
+        assertEquals(null, ui.rootImage)
     }
 
     @Test

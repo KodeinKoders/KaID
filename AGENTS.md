@@ -66,5 +66,6 @@ Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.js
 - A prompt that is shown (a bubble of the conversation, the Infos tab, and any new place) is in a `SelectionContainer`: the user selects and copies it.
 - Jewel: pass `VerticallyScrollableContainer`'s state **by name** (`scrollState = …`); menus go through `KaidMenu`.
 - There is no menu bar: the project's actions are in the menu of its name in the title bar, and in ⌘N, ⌘O, ⌘W, ⌘,.
+- A click on an image of a root shows it as the first image of a strip (`ProjectUi.selectRootImage`, `stripOfRootImage`): the selection stays the root's image, so that the calls from it make a child as before, but the viewer shows the strip that starts from it, or one to come that the first call makes. There is no "Partir de cette image" mode nor "Agrandir" button (the user's choice, against the design).
 - There is no "Nouvelle discussion" window, though the specification and the design have one (the user's choice): "+" empties the selection (`ProjectUi.startNewDiscussion`), the composer makes a root, and the right panel holds every parameter, the references included. Do not bring a window back for it.
 - Commit messages are in English, a sentence that says what the commit does.

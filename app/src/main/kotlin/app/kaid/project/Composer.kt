@@ -59,10 +59,13 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
     val node = selection.node
     if (node.isRoot) {
         val image = selection.image
-        if (ui.rootMode == RootMode.Child && image != null) {
+        if (image != null) {
+            // The image is the first of a strip: one to come, which this call makes, or one that starts from it, beside which it makes another.
             val number = node.rootImages.indexOfFirst { it.id == image.id } + 1
+            val branch = project.childrenOf(node.id, image.id).isNotEmpty()
             return ComposerPlan(
-                Continuation.RootChild, s.newBranchFrom, "Image $number", s.newChildContext, s.createChild(ui.versions), null, ui.versions,
+                Continuation.RootChild, if (branch) s.newBranchFrom else s.newImageAfter, "Image $number", s.newChildContext,
+                if (branch) s.withVersions(s.createBranch, ui.versions) else s.createChild(ui.versions), null, ui.versions,
             )
         }
         // The prompts of the root go with the new one, not their images (Generator.promptHistory).
@@ -128,26 +131,13 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
         modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (selection.node.isRoot) {
+        if (plan.continuation == Continuation.RootTurn) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Pills(
-                    listOf(RootMode.Reprompt, RootMode.Child),
-                    if (selection.image == null) RootMode.Reprompt else ui.rootMode,
-                    onSelect = { mode ->
-                        if (mode == RootMode.Child && selection.image == null) {
-                            selection.node.rootImages.lastOrNull()?.let { ui.selectRootImage(it.id) }
-                        }
-                        ui.rootMode = mode
-                    },
-                    label = { if (it == RootMode.Reprompt) s.rootModeReprompt else s.rootModeChild },
-                )
-                val child = plan.continuation == Continuation.RootChild
-                Text(if (child) s.parallelVersions else s.parallelImages, color = colors.muted, fontSize = 12.sp)
-                Pills(listOf(1, 2, 3, 4), if (child) ui.versions else ui.parallel, onSelect = { if (child) ui.versions = it else ui.parallel = it })
+                Text(s.parallelImages, color = colors.muted, fontSize = 12.sp)
+                Pills(listOf(1, 2, 3, 4), ui.parallel, onSelect = { ui.parallel = it })
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(plan.header, color = colors.muted, fontSize = 12.sp)
-                plan.chip?.let { Chip(it) }
                 Text(plan.sub, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {

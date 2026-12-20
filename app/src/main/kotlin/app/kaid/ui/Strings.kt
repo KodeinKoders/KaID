@@ -48,6 +48,9 @@ internal interface Strings {
     // The viewer.
     val actionsOnImage: String
     val actionsFromRootImage: String
+    val newStrip: String
+    val backToDiscussion: String
+    fun discussionImage(number: Int): String
     val variation: String
     val maskEdit: String
     val layers: String
@@ -68,7 +71,6 @@ internal interface Strings {
     val continuation: String
     fun retainedHint(letter: Char): String
     val waitingVersionsHint: String
-    val enlarge: String
     val imagesOfStrip: String
     val generatedFromScratch: String
     val noImage: String
@@ -80,8 +82,6 @@ internal interface Strings {
     val retainThisVersion: String
 
     // The composer.
-    val rootModeReprompt: String
-    val rootModeChild: String
     val generationType: String
     val parallelImages: String
     val parallelVersions: String
@@ -361,6 +361,9 @@ internal object French : Strings {
 
     override val actionsOnImage = "Actions sur cette image"
     override val actionsFromRootImage = "Depuis cette image (nœud enfant) :"
+    override val newStrip = "Nouvelle bande, créée au premier appel"
+    override val backToDiscussion = "← Retour à la discussion"
+    override fun discussionImage(number: Int) = "Image $number de la discussion"
     override val variation = "Variation"
     override val maskEdit = "Éditer avec un masque"
     override val layers = "Couches"
@@ -382,7 +385,6 @@ internal object French : Strings {
     override fun retainedHint(letter: Char) =
         "La version $letter est celle de la suite : c'est elle qui s'affiche dans la bande. Partir d'une autre version crée un nœud frère."
     override val waitingVersionsHint = "Les versions attendent. Celle que tu prolonges devient l'image de la bande, les autres restent consultables ici."
-    override val enlarge = "Agrandir"
     override val imagesOfStrip = "Images de la bande"
     override val generatedFromScratch = "générées de zéro"
     override val noImage = "Aucune image"
@@ -393,8 +395,6 @@ internal object French : Strings {
     override val copyPrompt = "Copier le prompt"
     override val retainThisVersion = "Afficher cette version dans la bande"
 
-    override val rootModeReprompt = "Reprompter (de zéro)"
-    override val rootModeChild = "Partir de cette image"
     override val generationType = "Type de génération"
     override val parallelImages = "Images en parallèle"
     override val parallelVersions = "Versions en parallèle"
@@ -426,7 +426,7 @@ internal object French : Strings {
     override fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?) =
         "Cette version n'est pas celle de la suite de la bande. Générer coupe la bande avant l'image $number : les versions $retained et $chosen " +
             "deviennent la première image de deux nœuds frères, sous " + (under?.let { "l'image $it" } ?: "le nœud parent") + "."
-    override val promptPlaceholderRoot = "Écris un prompt. Les images partent de zéro, sans nœud enfant…"
+    override val promptPlaceholderRoot = "Écris un prompt. Les images partent de zéro…"
     override val promptPlaceholderChild = "Décris la variation ou la modification à générer à partir de cette image…"
     override val promptPlaceholderStrip = "Décris la modification ou la variation à générer à partir de cette image…"
     override val prompt = "Prompt"
@@ -687,6 +687,9 @@ internal object English : Strings {
 
     override val actionsOnImage = "Actions on this image"
     override val actionsFromRootImage = "From this image (child node):"
+    override val newStrip = "New strip, made by the first call"
+    override val backToDiscussion = "← Back to the discussion"
+    override fun discussionImage(number: Int) = "Image $number of the discussion"
     override val variation = "Variation"
     override val maskEdit = "Edit with a mask"
     override val layers = "Layers"
@@ -708,7 +711,6 @@ internal object English : Strings {
     override fun retainedHint(letter: Char) =
         "Version $letter is the one the strip goes on from: the strip shows it. Starting from another version makes a sibling node."
     override val waitingVersionsHint = "The versions wait. The one you go on from becomes the strip's image, the others stay here."
-    override val enlarge = "Enlarge"
     override val imagesOfStrip = "Images of the strip"
     override val generatedFromScratch = "generated from scratch"
     override val noImage = "No image"
@@ -719,8 +721,6 @@ internal object English : Strings {
     override val copyPrompt = "Copy the prompt"
     override val retainThisVersion = "Show this version in the strip"
 
-    override val rootModeReprompt = "Reprompt (from scratch)"
-    override val rootModeChild = "Start from this image"
     override val generationType = "Kind of generation"
     override val parallelImages = "Images in parallel"
     override val parallelVersions = "Versions in parallel"
@@ -752,7 +752,7 @@ internal object English : Strings {
     override fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?) =
         "This version is not the one the strip goes on from. Generating cuts the strip before image $number: versions $retained and $chosen " +
             "become the first image of two sibling nodes, under " + (under?.let { "image $it" } ?: "the parent node") + "."
-    override val promptPlaceholderRoot = "Write a prompt. The images start from scratch, with no child node…"
+    override val promptPlaceholderRoot = "Write a prompt. The images start from scratch…"
     override val promptPlaceholderChild = "Describe the variation or the change to make from this image…"
     override val promptPlaceholderStrip = "Describe the change or the variation to make from this image…"
     override val prompt = "Prompt"

@@ -131,6 +131,7 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     return when {
         event.key == Key.Escape && ui.zoomed != null -> { ui.zoomed = null; true }
         event.key == Key.Escape && ui.toolPanel != null -> { ui.toolPanel = null; true }
+        event.key == Key.Escape && ui.rootImage != null -> { ui.selectRootImage(null); true }
         event.key == Key.F2 -> { actions.startRename(node); true }
         event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.export(node); true }
         event.isMetaPressed -> false
@@ -217,10 +218,7 @@ private class WindowImageActions(private val ui: ProjectUi) : ImageActions {
         }
         val ref = ImageRef(node.id, image.id)
         when (tool) {
-            Tool.Variation -> {
-                if (node.isRoot) ui.rootMode = RootMode.Child
-                ui.focusPrompt++
-            }
+            Tool.Variation -> ui.focusPrompt++
             Tool.MaskEdit -> {
                 ui.initialMask = null
                 ui.maskEditor = ref

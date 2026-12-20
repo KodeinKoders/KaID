@@ -140,7 +140,8 @@ private fun TreeRowView(project: Project, row: TreeRow, ui: ProjectUi, store: Pr
     val colors = Kaid.colors
     val s = strings
     val node = row.node
-    val selected = ui.node == node.id
+    // The strip shown from an image of a root is the one marked, rather than the root.
+    val selected = ui.shownNode(project) == node.id
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     val model = ImageModels.of(node.model)
     Box {
