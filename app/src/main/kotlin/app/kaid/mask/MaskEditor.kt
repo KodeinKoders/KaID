@@ -292,18 +292,20 @@ internal fun MaskEditorContent(
                 Triple(MaskTool.Rectangle, Icons.Rectangle, s.rectangle), Triple(MaskTool.Ellipse, Icons.Ellipse, s.ellipse),
                 Triple(MaskTool.Lasso, Icons.Lasso, s.lasso), Triple(MaskTool.Object, Icons.ObjectClick, s.objectClick),
             )
+            // The keys of maskKeys.
+            val keys = mapOf(MaskTool.Brush to "B", MaskTool.Eraser to "E", MaskTool.Rectangle to "R", MaskTool.Ellipse to "O", MaskTool.Lasso to "L")
             for ((tool, icon, label) in tools) {
                 val offered = tool != MaskTool.Object || model.offers(app.kaid.core.Tool.Segmentation)
                 IconButton(
                     icon, if (offered) label else s.modelRequired(ImageModels.nanoBanana3.label), onClick = { editor.tool = tool },
-                    size = 36.dp, iconSize = 20.dp, selected = editor.tool == tool, enabled = offered,
+                    size = 36.dp, iconSize = 20.dp, selected = editor.tool == tool, enabled = offered, shortcut = keys[tool],
                 )
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pills(listOf(true, false), editor.add, { editor.add = it }, label = { if (it) s.add else s.subtract })
+                Pills(listOf(true, false), editor.add, { editor.add = it }, label = { if (it) s.add else s.subtract }, shortcut = "X")
                 KaidButton(s.invertSelection, onClick = { editor.model.checkpoint(); editor.model.invert() })
                 KaidButton(s.clearAll, onClick = { editor.model.selections.forEachIndexed { i, _ -> editor.model.current = i; editor.model.checkpoint() }; editor.model.clearAll() })
                 Spacer(Modifier.weight(1f))
@@ -320,8 +322,8 @@ internal fun MaskEditorContent(
                 }
                 editor.message?.let { Text(it, color = colors.muted, fontSize = 12.sp, maxLines = 1) }
                 Spacer(Modifier.weight(1f))
-                IconButton(Icons.Undo, s.undo, onClick = { editor.model.undo() }, enabled = editor.model.canUndo)
-                IconButton(Icons.Redo, s.redo, onClick = { editor.model.redo() }, enabled = editor.model.canRedo)
+                IconButton(Icons.Undo, s.undo, onClick = { editor.model.undo() }, enabled = editor.model.canUndo, shortcut = "⌘Z")
+                IconButton(Icons.Redo, s.redo, onClick = { editor.model.redo() }, enabled = editor.model.canRedo, shortcut = "⌘⇧Z")
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
@@ -529,10 +531,10 @@ private fun MaskPanel(editor: MaskEditorState, params: Params, onCancel: () -> U
             }
             if (empty) Text(s.maskEmpty, color = colors.faint, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KaidButton(s.cancel, onClick = onCancel, height = 34.dp)
+                KaidButton(s.cancel, onClick = onCancel, height = 34.dp, shortcut = s.escapeKey)
                 KaidButton(
                     s.applyVersions(editor.versions), onClick = onApply, primary = true, enabled = canApply,
-                    height = 34.dp, modifier = Modifier.weight(1f), shortcut = SUBMIT_SHORTCUT,
+                    height = 34.dp, modifier = Modifier.weight(1f), shortcut = SUBMIT_SHORTCUT, shortcutInLabel = true, fill = true,
                 )
             }
         }

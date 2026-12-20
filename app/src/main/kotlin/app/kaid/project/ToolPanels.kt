@@ -95,7 +95,7 @@ internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, sto
             Spacer(Modifier.height(2.dp))
             Text(text, color = colors.muted, fontSize = 12.sp)
         }
-        IconButton(Icons.Close, s.close, onClick = close, iconSize = 14.dp)
+        IconButton(Icons.Close, s.close, onClick = close, iconSize = 14.dp, shortcut = s.escapeKey)
     }
     if (position == null) {
         Text(s.noImage, color = colors.muted, modifier = Modifier.padding(16.dp))

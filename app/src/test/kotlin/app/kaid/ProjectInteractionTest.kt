@@ -271,6 +271,28 @@ class ProjectInteractionTest {
     }
 
     @Test
+    fun aButtonWithAShortcutSaysItsKeysInItsTooltip() = runComposeUiTest {
+        ui.select(sample.strip)
+        screen(this)
+        for ((button, keys) in listOf(French.maskEdit to "M", French.variation to "↩")) {
+            onNodeWithText(button).performMouseInput { moveTo(center) }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            onAllNodesWithText(keys).onFirst().assertExists("The tooltip of $button says $keys")
+            onAllNodes(androidx.compose.ui.test.isRoot()).onFirst().performMouseInput { moveTo(Offset(1f, 1f)) }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+        }
+        // An icon's button too: its name, then its keys.
+        ui.toolPanel = app.kaid.project.ToolPanel(app.kaid.core.Operation.Upscaling, app.kaid.project.ImageRef(sample.strip, session.project.value.node(sample.strip).frames.last().shown!!.id))
+        waitForIdle()
+        onNodeWithContentDescription(French.close).performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(2_000)
+        waitForIdle()
+        onAllNodesWithText(French.escapeKey).onFirst().assertExists("The close button's tooltip says Échap")
+    }
+
+    @Test
     fun theMenuOfANodeDuplicatesItsBranch() = runComposeUiTest {
         ui.select(sample.root)
         screen(this)

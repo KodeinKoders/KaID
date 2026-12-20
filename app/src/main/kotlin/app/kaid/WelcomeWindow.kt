@@ -155,7 +155,7 @@ internal fun WelcomeContent(initialKey: String, client: GeminiClient, onStart: (
                     trailing = { IconButton(if (visible) Icons.EyeOff else Icons.Eye, if (visible) s.hideKey else s.showKey, onClick = { visible = !visible }, size = 22.dp) },
                 )
                 Spacer(Modifier.width(8.dp))
-                KaidButton(s.testKey, onClick = { testKey(scope, client, key) { test = it } }, enabled = key.isNotBlank() && test != KeyTest.Testing, height = 34.dp)
+                KaidButton(s.testKey, onClick = { testKey(scope, client, key) { test = it } }, enabled = key.isNotBlank() && test != KeyTest.Testing, height = 34.dp, shortcut = "↩")
             }
             Spacer(Modifier.height(8.dp))
             if (test == null) Text(s.pasteKeyHint, color = colors.muted) else KeyTestLine(test, s)

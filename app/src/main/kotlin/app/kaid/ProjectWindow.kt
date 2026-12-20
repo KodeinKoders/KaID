@@ -158,7 +158,7 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 IconButton(if (dark) Icons.Moon else Icons.Sun, s.toggleTheme, onClick = {
                     app.updateSettings { it.copy(theme = if (dark) ThemeChoice.Light else ThemeChoice.Dark) }
                 }, size = 30.dp)
-                IconButton(Icons.Sliders, s.settings, onClick = { app.settingsOpen = true }, size = 30.dp)
+                IconButton(Icons.Sliders, s.settings, onClick = { app.settingsOpen = true }, size = 30.dp, shortcut = "⌘,")
             }
         }
         Box {

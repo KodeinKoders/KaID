@@ -152,6 +152,9 @@ internal fun hovered(source: MutableInteractionSource): Boolean = source.collect
 
 /**
  * A button of the design: a bordered one (`--ctl`), or the primary one, in the accent. Disabled, it is at 45 % of its opacity.
+ *
+ * @param shortcut The keys that do what it does: its tooltip says them, and its label too with [shortcutInLabel].
+ * @param fill Whether it fills the width that its [modifier] gives it (a weight), its label in the middle: the tooltip of a [shortcut] wraps it.
  */
 @Composable
 internal fun KaidButton(
@@ -166,6 +169,8 @@ internal fun KaidButton(
     height: Dp = 28.dp,
     fontSize: TextUnit = 13.sp,
     shortcut: String? = null,
+    shortcutInLabel: Boolean = false,
+    fill: Boolean = false,
 ) {
     val colors = Kaid.colors
     val source = remember { MutableInteractionSource() }
@@ -191,23 +196,41 @@ internal fun KaidButton(
         .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
         .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
         .padding(horizontal = 12.dp)
-    Row(modifier.then(base), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+    val button = @Composable { outer: Modifier ->
+    Row(outer.then(base), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         if (icon != null) {
             Icon(icon, content, 15.dp)
             Spacer(Modifier.width(6.dp))
         }
         Text(text, color = content, fontSize = fontSize, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-        if (shortcut != null) {
+        if (shortcut != null && shortcutInLabel) {
             Spacer(Modifier.width(8.dp))
             Text(shortcut, color = content.copy(alpha = 0.7f), fontSize = fontSize, maxLines = 1)
         }
+    }
+    }
+    if (shortcut == null) {
+        button(modifier)
+    } else {
+        // The caller's modifier places the tooltip's wrapper, which the button is in.
+        Tooltip(tooltip = { ShortcutTooltip(text, shortcut) }, modifier = modifier) { button(if (fill) Modifier.fillMaxWidth() else Modifier) }
+    }
+}
+
+/** The tooltip of a control that has a shortcut: what it does, then its keys. */
+@Composable
+internal fun ShortcutTooltip(label: String, shortcut: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label)
+        Spacer(Modifier.width(12.dp))
+        Text(shortcut, modifier = Modifier.alpha(0.65f))
     }
 }
 
 /** The keys that run a prompt from its field ([TextInput]'s `onSubmit`), shown on the button that does the same. */
 internal const val SUBMIT_SHORTCUT: String = "⌘↩"
 
-/** A square button of an icon, with a hover background and a tooltip. */
+/** A square button of an icon, with a hover background and a tooltip, which says the keys of its [shortcut] when it has one. */
 @Composable
 internal fun IconButton(
     icon: IconPath,
@@ -219,13 +242,14 @@ internal fun IconButton(
     selected: Boolean = false,
     enabled: Boolean = true,
     tint: Color? = null,
+    shortcut: String? = null,
 ) {
     val colors = Kaid.colors
     val source = remember { MutableInteractionSource() }
     val hover = hovered(source)
     // The modifier is the outer box's: an alignment given by the caller is for the place of the button in its parent, not in the tooltip.
     Box(modifier) {
-        Tooltip(tooltip = { Text(tooltip) }) {
+        Tooltip(tooltip = { if (shortcut != null) ShortcutTooltip(tooltip, shortcut) else Text(tooltip) }) {
         Box(
             Modifier
                 .size(size)
@@ -303,10 +327,25 @@ internal fun <T> ChoiceRow(
 }
 
 /**
- * The design's pills (Versions en parallèle, Ajouter / Soustraire): a group on the chip's color, where the chosen one is darker.
+ * The design's pills (Versions en parallèle, Ajouter / Soustraire): a group on the chip's color, where the chosen one is darker. With a
+ * [shortcut], its tooltip says [tooltip] and the keys.
  */
 @Composable
-internal fun <T> Pills(options: List<T>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, label: (T) -> String = { it.toString() }) {
+internal fun <T> Pills(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    label: (T) -> String = { it.toString() },
+    tooltip: String? = null,
+    shortcut: String? = null,
+) {
+    if (shortcut != null) {
+        Tooltip(tooltip = { ShortcutTooltip(tooltip ?: options.joinToString(" / ") { label(it) }, shortcut) }, modifier = modifier) {
+            Pills(options, selected, onSelect, Modifier, label)
+        }
+        return
+    }
     val colors = Kaid.colors
     Row(
         modifier.background(colors.chip, RoundedCornerShape(6.dp)).padding(3.dp),

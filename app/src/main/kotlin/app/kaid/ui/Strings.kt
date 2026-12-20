@@ -50,6 +50,7 @@ internal interface Strings {
     val actionsFromRootImage: String
     val newStrip: String
     val backToDiscussion: String
+    val escapeKey: String
     fun discussionImage(number: Int): String
     val variation: String
     val maskEdit: String
@@ -364,6 +365,7 @@ internal object French : Strings {
     override val actionsFromRootImage = "Depuis cette image (nœud enfant) :"
     override val newStrip = "Nouvelle bande, créée au premier appel"
     override val backToDiscussion = "← Retour à la discussion"
+    override val escapeKey = "Échap"
     override fun discussionImage(number: Int) = "Image $number de la discussion"
     override val variation = "Variation"
     override val maskEdit = "Éditer avec un masque"
@@ -692,6 +694,7 @@ internal object English : Strings {
     override val actionsFromRootImage = "From this image (child node):"
     override val newStrip = "New strip, made by the first call"
     override val backToDiscussion = "← Back to the discussion"
+    override val escapeKey = "Esc"
     override fun discussionImage(number: Int) = "Image $number of the discussion"
     override val variation = "Variation"
     override val maskEdit = "Edit with a mask"

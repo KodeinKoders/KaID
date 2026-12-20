@@ -69,6 +69,7 @@ import app.kaid.ui.KaidColors
 import app.kaid.ui.KaidMenu
 import app.kaid.ui.NumberBadge
 import app.kaid.ui.ProjectImage
+import app.kaid.ui.ShortcutTooltip
 import app.kaid.ui.Spinner
 import app.kaid.ui.Toggle
 import app.kaid.ui.letter
@@ -157,6 +158,8 @@ private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, acti
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(if (node.isRoot) s.actionsFromRootImage else s.actionsOnImage, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
+        // The window's keys (handleProjectKey) of the tools that have one.
+        val keys = mapOf(Tool.Variation to "↩", Tool.MaskEdit to "M")
         val tools = listOf(
             Triple(Tool.Variation, s.variation, Icons.Variation),
             Triple(Tool.MaskEdit, s.maskEdit, Icons.Edit),
@@ -167,7 +170,10 @@ private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, acti
         for ((tool, label, icon) in tools) {
             val offered = model.offers(tool)
             val button = @Composable {
-                KaidButton(label, onClick = { if (image != null) actions.tool(tool, node, image) }, icon = icon, enabled = image != null && offered, height = 30.dp)
+                KaidButton(
+                    label, onClick = { if (image != null) actions.tool(tool, node, image) }, icon = icon, enabled = image != null && offered, height = 30.dp,
+                    shortcut = keys[tool]?.takeIf { offered },
+                )
             }
             // What the model does not offer is greyed, and says which model does.
             if (offered) button() else Tooltip(tooltip = { Text(s.requires(label, model.label)) }) { button() }
@@ -287,10 +293,9 @@ private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui:
             )
             if (selection.node.isRoot) {
                 // From a root's image, the way back to its conversation.
-                Text(
-                    s.backToDiscussion, color = KaidColors.Accent, fontSize = 12.sp,
-                    modifier = Modifier.clickable { ui.selectRootImage(null) }.padding(end = 12.dp),
-                )
+                Tooltip(tooltip = { ShortcutTooltip(s.backToDiscussion.removePrefix("← "), s.escapeKey) }, modifier = Modifier.padding(end = 12.dp)) {
+                    Text(s.backToDiscussion, color = KaidColors.Accent, fontSize = 12.sp, modifier = Modifier.clickable { ui.selectRootImage(null) })
+                }
             }
             Text(if (children.isEmpty()) s.noBranch else s.branches(children.size), color = colors.muted, fontSize = 12.sp)
         }

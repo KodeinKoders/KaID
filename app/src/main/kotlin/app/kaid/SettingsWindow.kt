@@ -162,7 +162,7 @@ private fun KeySection(key: String?, client: GeminiClient, onKey: (String?) -> U
             Spacer(Modifier.width(8.dp))
             KaidButton(s.save, onClick = {
                 testKey(scope, client, draft) { result -> test = result; if (result is KeyTest.Valid) { onKey(draft); editing = false } }
-            }, primary = true, enabled = draft.isNotBlank(), height = 34.dp)
+            }, primary = true, enabled = draft.isNotBlank(), height = 34.dp, shortcut = "↩")
             if (key != null) {
                 Spacer(Modifier.width(8.dp))
                 KaidButton(s.cancel, onClick = { editing = false; draft = ""; test = null }, height = 34.dp)

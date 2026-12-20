@@ -64,6 +64,7 @@ Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.js
 - KDoc on every declaration that is not obvious, in prose: what it is and why, not how.
 - Every text of the UI is in `ui/Strings.kt`, in French and in English. French is the first language: the default setting, and the one of the tests.
 - A prompt that is shown (a bubble of the conversation, the Infos tab, and any new place) is in a `SelectionContainer`: the user selects and copies it.
+- A control that has a keyboard shortcut passes it as `shortcut =` (`KaidButton`, `IconButton`, `Pills`; `ShortcutTooltip` for anything else): its tooltip says the keys. A menu entry gives its keys to `action(label, keys)`. A new shortcut gets both.
 - Jewel: pass `VerticallyScrollableContainer`'s state **by name** (`scrollState = …`); menus go through `KaidMenu`.
 - There is no menu bar: the project's actions are in the menu of its name in the title bar, and in ⌘N, ⌘O, ⌘W, ⌘,.
 - A click on an image of a root shows it as the first image of a strip (`ProjectUi.selectRootImage`, `stripOfRootImage`): the selection stays the root's image, so that the calls from it make a child as before, but the viewer shows the strip that starts from it, or one to come that the first call makes. There is no "Partir de cette image" mode nor "Agrandir" button (the user's choice, against the design).

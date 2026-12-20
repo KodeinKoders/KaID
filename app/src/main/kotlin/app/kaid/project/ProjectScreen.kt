@@ -395,7 +395,7 @@ internal fun NameDialog(title: String, initial: String, action: String, error: S
             error?.let { Text(it, color = colors.error, fontSize = 12.sp) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 KaidButton(s.cancel, onClick = { onDone(null) })
-                KaidButton(action, onClick = { onDone(name.trim().takeIf { it.isNotEmpty() }) }, primary = true, enabled = name.isNotBlank())
+                KaidButton(action, onClick = { onDone(name.trim().takeIf { it.isNotEmpty() }) }, primary = true, enabled = name.isNotBlank(), shortcut = "↩")
             }
         }
     }

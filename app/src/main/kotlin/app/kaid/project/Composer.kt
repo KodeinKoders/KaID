@@ -193,6 +193,7 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
                 enabled = canRun,
                 height = 30.dp,
                 shortcut = SUBMIT_SHORTCUT,
+                shortcutInLabel = true,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
             )
         }
@@ -245,6 +246,7 @@ private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusR
                 enabled = canRun,
                 height = 30.dp,
                 shortcut = SUBMIT_SHORTCUT,
+                shortcutInLabel = true,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
             )
         }
