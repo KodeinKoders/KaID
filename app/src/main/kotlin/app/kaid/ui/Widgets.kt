@@ -53,6 +53,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -423,14 +425,18 @@ internal fun TextInput(
         interactionSource = source,
         visualTransformation = if (password) PasswordVisualTransformation('•') else VisualTransformation.None,
         keyboardOptions = KeyboardOptions.Default,
-        modifier = modifier.onPreviewKeyEvent { event ->
-            if (onSubmit != null && event.type == KeyEventType.KeyDown && event.key == Key.Enter && (event.isMetaPressed || singleLine)) {
-                onSubmit()
-                true
-            } else {
-                false
+        modifier = modifier
+            .onPreviewKeyEvent { event ->
+                if (onSubmit != null && event.type == KeyEventType.KeyDown && event.key == Key.Enter && (event.isMetaPressed || singleLine)) {
+                    onSubmit()
+                    true
+                } else {
+                    false
+                }
             }
-        },
+            // The keys of the text are the field's: a letter is typed as a character, and its key event would otherwise reach the window's
+            // shortcuts (M, ↩, ⌫). Those with ⌘ or Ctrl, and Escape, still go on.
+            .onKeyEvent { event -> !event.isMetaPressed && !event.isCtrlPressed && event.key != Key.Escape },
         decorationBox = { inner ->
             Row(
                 Modifier

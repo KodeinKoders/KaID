@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -241,6 +242,32 @@ class ProjectInteractionTest {
         assertEquals(strip.id, ui.node)
         assertEquals(strip.frames.first().id, ui.frame, "The film's frame was clicked, not the tree's row")
         assertEquals(null, ui.rootImage)
+    }
+
+    @Test
+    fun theKeysOfThePromptAreNotTheWindowsShortcuts() = runComposeUiTest {
+        ui.select(sample.strip)
+        // The keys that nothing took go to the window's shortcuts, as ProjectWindow does.
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.onKeyEvent { app.kaid.project.handleProjectKey(ui, it) }) {
+                        ProjectScreen(ui, "Phares de Bretagne", {})
+                    }
+                }
+            }
+        }
+        val nodes = session.project.value.nodes.size
+        val field = onAllNodes(hasSetTextAction()).onFirst()
+        field.performClick()
+        // M opens the mask editor, ↩ makes a variation, ⌫ deletes the node: not while the user types a prompt.
+        field.performKeyInput {
+            for (key in listOf(Key.M, Key.Enter, Key.Backspace, Key.Delete)) pressKey(key)
+        }
+        waitForIdle()
+        assertEquals(null, ui.maskEditor)
+        assertEquals(null, ui.confirm)
+        assertEquals(nodes, session.project.value.nodes.size)
     }
 
     @Test
