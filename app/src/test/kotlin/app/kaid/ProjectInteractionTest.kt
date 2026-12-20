@@ -160,32 +160,36 @@ class ProjectInteractionTest {
     @Test
     fun aPromptIsSelectedAndCopied() = runComposeUiTest {
         ui.select(sample.root)
-        screen(this)
-        val prompt = "Un phare breton sous la neige, style aquarelle"
-        val clipboard = java.awt.Toolkit.getDefaultToolkit().systemClipboard
-        // The test copies into the system's clipboard: what the user had there is given back.
-        val kept = runCatching { clipboard.getContents(null) }.getOrNull()
-        try {
-            clipboard.setContents(java.awt.datatransfer.StringSelection(""), null)
-            // A drag across the prompt selects it, ⌘C copies it.
-            onNodeWithText(prompt).performMouseInput {
-                moveTo(Offset(1f, centerY))
-                press()
-                for (step in 1..10) moveTo(Offset(width * step / 10f - 1f, centerY))
-                release()
-            }
-            waitForIdle()
-            onNodeWithText(prompt).performKeyInput {
-                keyDown(Key.MetaLeft)
-                pressKey(Key.C)
-                keyUp(Key.MetaLeft)
-            }
-            waitForIdle()
-            val copied = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as String
-            assertTrue(copied.isNotEmpty() && prompt.contains(copied), "The selected prompt is copied: '$copied'")
-        } finally {
-            kept?.let { runCatching { clipboard.setContents(it, null) } }
+        // A clipboard of the test's own: the system's is the user's, who may copy something while the tests run.
+        var copied: androidx.compose.ui.platform.ClipEntry? = null
+        val clipboard = object : androidx.compose.ui.platform.Clipboard {
+            override suspend fun getClipEntry() = copied
+            override suspend fun setClipEntry(clipEntry: androidx.compose.ui.platform.ClipEntry?) { copied = clipEntry }
         }
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French, androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+                    ProjectScreen(ui, "Phares de Bretagne", {})
+                }
+            }
+        }
+        val prompt = "Un phare breton sous la neige, style aquarelle"
+        // A drag across the prompt selects it, ⌘C copies it.
+        onNodeWithText(prompt).performMouseInput {
+            moveTo(Offset(1f, centerY))
+            press()
+            for (step in 1..10) moveTo(Offset(width * step / 10f - 1f, centerY))
+            release()
+        }
+        waitForIdle()
+        onNodeWithText(prompt).performKeyInput {
+            keyDown(Key.MetaLeft)
+            pressKey(Key.C)
+            keyUp(Key.MetaLeft)
+        }
+        waitForIdle()
+        val text = (copied?.nativeClipEntry as? java.awt.datatransfer.Transferable)?.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String
+        assertTrue(!text.isNullOrEmpty() && prompt.contains(text), "The selected prompt is copied: '$text'")
     }
 
     @Test
