@@ -943,16 +943,22 @@ internal fun GenerationPanel(calls: List<RunningCall>, ui: ProjectUi, modifier: 
             Spinner(18.dp)
             Spacer(Modifier.width(10.dp))
             val model = call?.let { ImageModels.of(it.model).label } ?: ImageModels.of(ui.params.model).label
-            Text(s.thinkingAndDrawing(model), fontWeight = FontWeight.SemiBold, color = colors.text)
-            Spacer(Modifier.width(10.dp))
-            if (call != null) {
-                val waiting = call.waitingUntil
+            // In a narrow panel (a tool's), the title goes on two lines, never the chronometer next to it.
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (waiting != null) s.retryIn(((waiting - now) / 1000).coerceAtLeast(0)) else s.seconds((now - call.startedAt) / 1000),
-                    color = colors.muted,
+                    s.thinkingAndDrawing(model), Modifier.weight(1f, fill = false),
+                    fontWeight = FontWeight.SemiBold, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                if (call != null) {
+                    Spacer(Modifier.width(10.dp))
+                    val waiting = call.waitingUntil
+                    Text(
+                        if (waiting != null) s.retryIn(((waiting - now) / 1000).coerceAtLeast(0)) else s.seconds((now - call.startedAt) / 1000),
+                        color = colors.muted, maxLines = 1, softWrap = false,
+                    )
+                }
             }
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             if (calls.isNotEmpty()) KaidButton(s.cancel, onClick = { calls.forEach { ui.session.cancel(it.id) } })
         }
         // The thoughts of one call: those of the other versions are the same reasoning, made apart, and would repeat it.

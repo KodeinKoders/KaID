@@ -137,6 +137,23 @@ class StatesRenderTest {
         }
     }
 
+    /** A tool that runs, in the narrow panel on the right: its chronometer stays on one line. */
+    @Test
+    fun aToolThatRuns() {
+        handler = { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            runCatching { Thread.sleep(20_000) }
+            runCatching { exchange.responseBody.close() }
+        }
+        val ui = ui()
+        ui.select(sample.root)
+        ui.selectRootImage(sample.dusk.id)
+        ui.toolPanel = ToolPanel(Operation.Layers, ImageRef(sample.root, sample.dusk.id))
+        session.runTool(Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
+        waitFor { session.calls.value.isNotEmpty() }
+        render("state-tool-running-light", 1440, 920, false) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
     @Test
     fun theNoticesOfTheErrors() {
         val ui = ui()
