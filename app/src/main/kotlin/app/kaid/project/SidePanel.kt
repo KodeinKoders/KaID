@@ -78,7 +78,7 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
     val tool = ui.toolPanel
     Column(modifier.width(SidePanelWidth).fillMaxHeight().background(colors.panel)) {
         if (tool != null) {
-            ToolPanelView(project, tool, ui, store, calls)
+            ToolPanelView(project, tool, ui, store)
             return@Column
         }
         Tabs(ui)

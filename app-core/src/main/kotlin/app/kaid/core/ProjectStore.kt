@@ -74,7 +74,7 @@ public class ProjectStore(public val folder: Path) {
     /**
      * Deletes the files of `images/` that [project] does not name: those of the images, versions and nodes that were deleted. A file being
      * written ([writeImage]'s temporary one) is not one of them; one written but not yet named (a call whose image came between the save and this)
-     * is kept for a while ([graceMillis]), as the files of [keep] (the results of a tool, shown before they go into the tree).
+     * is kept for a while ([graceMillis]), as the files of [keep] (the references of a prompt being written).
      */
     public fun collect(project: Project, keep: Set<String> = emptySet(), graceMillis: Long = 10 * 60 * 1000L, now: Long = System.currentTimeMillis()) {
         if (!Files.isDirectory(images)) return

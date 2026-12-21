@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,17 +36,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.PointerButton
-import kotlinx.coroutines.launch
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +68,7 @@ import app.kaid.core.Turn
 import app.kaid.core.canDeleteVersion
 import app.kaid.core.hasContinuation
 import app.kaid.core.position
+import app.kaid.core.resultOf
 import app.kaid.ui.Icon
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
@@ -82,6 +83,8 @@ import app.kaid.ui.Toggle
 import app.kaid.ui.letter
 import app.kaid.ui.menu
 import app.kaid.ui.strings
+import kotlinx.coroutines.launch
+import org.jetbrains.jewel.ui.component.Slider
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.Tooltip
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
@@ -134,25 +137,35 @@ internal fun Viewer(
         ActionBar(project, selection, ui, actions)
         val rootImage = selection.image.takeIf { selection.node.isRoot }
         val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
+        // A tool's result of the selected image is on the stage in its place.
+        val result = ui.result?.let { project.resultOf(it) }?.takeIf { selection.image != null && it.image.id == selection.image.id }
         when {
             rootImage != null -> {
                 // An image of a root, first of the strip that starts from it, or of one to come.
                 val strip = ui.stripOfRootImage(project)
-                OriginStage(
-                    rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1),
-                    selection.turnOf(rootImage)?.prompt, ui, store, Modifier.weight(1f),
-                )
+                if (result != null) {
+                    ResultStage(project, result, ui, store, calls, Modifier.weight(1f))
+                } else {
+                    OriginStage(
+                        rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1),
+                        selection.turnOf(rootImage)?.prompt, ui, store, Modifier.weight(1f),
+                    )
+                }
                 FilmSection(project, selection, strip, ui, store, actions)
             }
             shownFrom != null && selection.image != null -> {
                 // A frame of a strip, first of the strip that starts from it, where the user stays.
                 val title = selection.frame?.title ?: selection.node.displayName
-                OriginStage(selection.image, "${selection.node.displayName} · $title", selection.frame?.prompt, ui, store, Modifier.weight(1f))
+                if (result != null) {
+                    ResultStage(project, result, ui, store, calls, Modifier.weight(1f))
+                } else {
+                    OriginStage(selection.image, "${selection.node.displayName} · $title", selection.frame?.prompt, ui, store, Modifier.weight(1f))
+                }
                 FilmSection(project, selection, shownFrom, ui, store, actions)
             }
             selection.node.isRoot -> RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
             else -> {
-                StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
+                if (result != null) ResultStage(project, result, ui, store, calls, Modifier.weight(1f)) else StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
                 FilmSection(project, selection, selection.node, ui, store, actions)
             }
         }
@@ -227,6 +240,27 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
         val segmentation = frame.operation == Operation.Segmentation
         val source = if (segmentation) sourceOf(project, selection) else null
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val upscaled = if (frame.operation == Operation.Upscaling) sourceOf(project, selection) else null
+            if (upscaled != null) {
+                // An upscale is compared with the image it enlarged, by a slider under them.
+                var split by remember(frame.id) { mutableFloatStateOf(0.5f) }
+                var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+                val compared = minOf(maxWidth, (maxHeight - 40.dp) * ratio, 1200.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(compared).border(1.dp, colors.line, RoundedCornerShape(4.dp)).onSecondaryPress { menuAt = it }.semantics { contentDescription = frame.title }) {
+                        BeforeAfter(store, upscaled, image, split)
+                        menuAt?.let { offset -> StageImageMenu(project, selection, image, offset) { menuAt = null } }
+                    }
+                    Row(Modifier.width(compared).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.compare, color = colors.text, fontSize = 13.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Slider(split, { split = it }, Modifier.weight(1f))
+                        Spacer(Modifier.width(10.dp))
+                        Text("${upscaled.width} × ${upscaled.height} → ${image.width} × ${image.height}", color = colors.muted, fontSize = 12.sp)
+                    }
+                }
+                return@BoxWithConstraints
+            }
             val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
             if (segmentation && ui.showSegmentation && source != null) {
                 ProjectImage(store.image(source.file), Modifier.width(width).aspectRatio(ratio).alpha(0.35f), maxSize = 2048)
@@ -452,7 +486,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     if (strip != null) ui.showOriginInParent(strip, project) else ui.selectRootImage(null)
                 }
                 Link()
-                OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
+                OriginFrame(project, origin.first, origin.second, strip, selected = onOrigin && ui.result == null, ui, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
                 // From the first image, a new branch goes beside the strip: what a branch before its first image would make.
@@ -463,7 +497,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
             }
             frames.forEachIndexed { index, frame ->
                 if (index == branchBefore) BranchMarker(note)
-                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex, store, ui, actions, project) {
+                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex && ui.result == null, store, ui, actions, project) {
                     if (onOrigin) ui.select(strip.id, project)
                     ui.selectFrame(frame.id)
                 }
@@ -597,19 +631,25 @@ private fun originOf(project: Project, strip: Node): Pair<Image, Node>? {
 
 /** The first step of a strip: the image that it starts from, in its parent, marked ↳ rather than numbered. */
 @Composable
-private fun OriginFrame(project: Project, image: Image, parent: Node, selected: Boolean, store: ProjectStore, onClick: () -> Unit) {
+private fun OriginFrame(
+    project: Project, image: Image, parent: Node, strip: Node?, selected: Boolean, ui: ProjectUi, store: ProjectStore, onClick: () -> Unit,
+) {
     val s = strings
     val title = if (parent.isRoot) {
         s.discussionImage(parent.rootImages.indexOfFirst { it.id == image.id } + 1)
     } else {
         parent.frames.firstOrNull { frame -> frame.versions.any { it.id == image.id } }?.title ?: parent.displayName
     }
-    Column(Modifier.width(104.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Step(selected) {
-            ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
-            NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
+    Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Step(selected) {
+                ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+                NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
+            }
+            StepTitle(title, selected)
         }
-        StepTitle(title, selected)
+        // The results of tools on the image hang under it; the user stays on this strip to see them.
+        ResultThumbs(image.results, ui.result, ui, store) { id -> if (strip != null) ui.selectResult(id, strip, project) else ui.selectResult(id, project = project) }
     }
 }
 
@@ -683,6 +723,7 @@ private fun FilmFrame(
     val shown = frame.shown
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     val pending = frame.count - frame.versions.size
+    Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Box {
         Column(
             Modifier
@@ -725,6 +766,9 @@ private fun FilmFrame(
                 offset = offset,
             )
         }
+    }
+        // The results of tools on its versions hang under it.
+        ResultThumbs(frame.versions.flatMap { it.results }, ui.result, ui, store) { id -> ui.selectResult(id, node, project) }
     }
 }
 

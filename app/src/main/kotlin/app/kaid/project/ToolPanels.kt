@@ -67,20 +67,15 @@ import org.jetbrains.jewel.ui.component.Slider
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 
-/** The colors of the objects of a segmentation, in turn (the design's blue, orange, red…). */
-internal val ObjectColors = listOf(
-    Color(0xFF3574F0), Color(0xFFF0A030), Color(0xFFE5484D), Color(0xFF5FB865), Color(0xFFB16CE8), Color(0xFF3FB8C9),
-)
-
 /** The upscaling's targets: the longer side of each size. */
 internal val UpscaleSides = mapOf("2K" to 2048, "4K" to 4096, "8K" to 8192)
 
 /**
- * The panel of a tool on an image, in place of the right panel's tabs: what it asks before it runs (details, a target size), the call while it
- * runs, then its results, which the user puts in the tree or not.
+ * The panel of a tool on an image, in place of the right panel's tabs: what it asks before it runs (details, a target size). Once it runs, the
+ * panel closes: the call and its result are on the stage, the result kept under its image in the line ([ResultStage]), an upscale a frame.
  */
 @Composable
-internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>) {
+internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, store: ProjectStore) {
     val colors = Kaid.colors
     val s = strings
     val position = project.position(tool.ref.node, tool.ref.image)
@@ -89,10 +84,7 @@ internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, sto
         Operation.Segmentation -> s.segmentationTitle to s.segmentationText
         else -> s.upscaleTitle to s.upscaleText
     }
-    val close = {
-        ui.toolPanel = null
-        ui.session.dismissResults()
-    }
+    val close = { ui.toolPanel = null }
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.text)
@@ -106,29 +98,14 @@ internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, sto
         return
     }
     val source = position.image
-    val result by ui.session.results.collectAsState()
-    val running = calls.filter { it.step == null && it.node == tool.ref.node }
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
         VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when {
-                    running.isNotEmpty() -> RunningTool(running, ui)
-                    result != null && result!!.source == source.id -> when (tool.operation) {
-                        Operation.Segmentation -> SegmentationResults(project, result!!, ui, store, source)
-                        Operation.Layers -> LayersResults(project, result!!, ui, store)
-                        else -> UpscaleResults(project, result!!, ui, store, source)
-                    }
-                    else -> ToolSetup(tool, ui, store, source)
-                }
+                ToolSetup(tool, ui, store, source)
             }
         }
     }
-}
-
-@Composable
-private fun RunningTool(calls: List<RunningCall>, ui: ProjectUi) {
-    GenerationPanel(calls, ui, Modifier.fillMaxWidth())
 }
 
 /** What a tool asks before it runs: details for the layers and the objects, the target size of an upscaling. */
@@ -158,7 +135,12 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
             if (longer < 2048) Text(s.upscale8kNeeds2k, color = colors.faint, fontSize = 11.sp)
             KaidButton(
                 s.runUpscale(target),
-                onClick = { ui.session.runTool(Action.Upscale(tool.ref.node, source.id, params.copy(imageSize = target))) },
+                onClick = {
+                    ui.session.start(Action.Upscale(tool.ref.node, source.id, params.copy(imageSize = target)), 1)?.let { placed ->
+                        ui.toolPanel = null
+                        ui.selectTarget(placed)
+                    }
+                },
                 primary = true,
                 enabled = target !in disabled,
             )
@@ -175,179 +157,13 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
                     } else {
                         Action.Segmentation(tool.ref.node, source.id, details.trim(), params)
                     }
-                    ui.session.runTool(action)
+                    ui.session.runTool(action)?.let { id ->
+                        ui.toolPanel = null
+                        ui.selectResult(id)
+                    }
                 },
                 primary = true,
             )
-        }
-    }
-}
-
-/** The label of the button that puts results in the tree: what [Project.place] will do with them. */
-private fun acceptLabel(project: Project, result: ToolResult, count: Int, s: app.kaid.ui.Strings): String {
-    val node = project[result.node] ?: return s.createNodes(count)
-    if (count > 1) return s.createNodes(count)
-    return when (project.continuationOf(node, project.position(node.id, result.source)?.image)) {
-        Continuation.RootChild -> s.createChild(1)
-        Continuation.Append -> s.addToStrip
-        Continuation.SiblingBranch -> s.createSiblingBranch
-        else -> s.createBranch
-    }
-}
-
-/** The objects of a segmentation: each a cutout, checked to become a node or a mask. */
-@Composable
-private fun SegmentationResults(project: Project, result: ToolResult, ui: ProjectUi, store: ProjectStore, source: Image) {
-    val colors = Kaid.colors
-    val s = strings
-    var checked by remember(result) { mutableStateOf(result.images.indices.toSet()) }
-    val names = result.images.mapIndexed { i, image -> image.caption?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 } ?: s.objectNumber(i + 1) }
-    ResultThoughts(result, store)
-    // The image, with the checked objects over it in their colors.
-    Box(Modifier.fillMaxWidth().aspectRatio(source.width.toFloat() / source.height.coerceAtLeast(1))) {
-        ProjectImage(store.image(source.file), Modifier.fillMaxSize(), maxSize = 800)
-        result.images.forEachIndexed { i, image ->
-            if (i in checked) {
-                val tint = ObjectColors[i % ObjectColors.size].copy(alpha = 0.55f)
-                ProjectImage(
-                    store.image(image.file), Modifier.fillMaxSize(), maxSize = 800, checkerboard = false,
-                    colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint, androidx.compose.ui.graphics.BlendMode.SrcIn),
-                )
-            }
-        }
-    }
-    Column(Modifier.fillMaxWidth().border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
-        result.images.forEachIndexed { i, image ->
-            val color = ObjectColors[i % ObjectColors.size]
-            Row(
-                Modifier.fillMaxWidth().clickable { checked = if (i in checked) checked - i else checked + i }.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    Modifier.size(18.dp).background(if (i in checked) color else Color.Transparent, RoundedCornerShape(3.dp)).border(1.5.dp, color, RoundedCornerShape(3.dp)),
-                )
-                Spacer(Modifier.width(10.dp))
-                ProjectImage(store.image(image.file), Modifier.size(40.dp, 30.dp), maxSize = 120)
-                Spacer(Modifier.width(10.dp))
-                Text(names[i], fontWeight = FontWeight.Medium, color = colors.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("PNG RGBA", color = colors.muted, fontSize = 11.sp)
-            }
-        }
-    }
-    val chosen = result.images.filterIndexed { i, _ -> i in checked }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KaidButton(
-            acceptLabel(project, result, chosen.size, s),
-            onClick = {
-                ui.session.acceptResults(chosen, names.filterIndexed { i, _ -> i in checked })?.let { ui.selectTarget(it) }
-                ui.toolPanel = null
-            },
-            primary = true,
-            enabled = chosen.isNotEmpty(),
-        )
-        KaidButton(
-            s.useAsMask,
-            onClick = {
-                ui.initialMask = maskOf(chosen, store, source)
-                ui.maskEditor = ImageRef(result.node, result.source)
-                ui.session.dismissResults()
-                ui.toolPanel = null
-            },
-            enabled = chosen.isNotEmpty(),
-        )
-        KaidButton(s.exportPngs, onClick = { exportPngs(chosen, names.filterIndexed { i, _ -> i in checked }, store, ui) }, enabled = chosen.isNotEmpty())
-    }
-}
-
-/** A binary mask of [source]'s size, white where [objects] (cutouts on a transparent ground) are opaque. */
-internal fun maskOf(objects: List<Image>, store: ProjectStore, source: Image): java.awt.image.BufferedImage {
-    val mask = java.awt.image.BufferedImage(source.width, source.height, java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
-    for (image in objects) {
-        val cut = runCatching { javax.imageio.ImageIO.read(store.image(image.file).toFile()) }.getOrNull() ?: continue
-        val scaled = if (cut.width != source.width || cut.height != source.height) {
-            val s = java.awt.image.BufferedImage(source.width, source.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            s.createGraphics().apply { drawImage(cut, 0, 0, source.width, source.height, null); dispose() }
-            s
-        } else {
-            cut
-        }
-        for (y in 0 until source.height) {
-            for (x in 0 until source.width) {
-                if ((scaled.getRGB(x, y) ushr 24) > 127) mask.raster.setSample(x, y, 0, 255)
-            }
-        }
-    }
-    return mask
-}
-
-/** The layers of a decomposition: each RGBA, full size, shown or not, and put in the tree or exported as a layered SVG. */
-@Composable
-private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, store: ProjectStore) {
-    val colors = Kaid.colors
-    val s = strings
-    var shown by remember(result) { mutableStateOf(result.images.indices.toSet()) }
-    val names = result.images.mapIndexed { i, image ->
-        image.caption?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 } ?: if (i == 0) s.layerBackground else s.layerNumber(i + 1)
-    }
-    ResultThoughts(result, store)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        result.images.forEachIndexed { i, image ->
-            Row(
-                Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp)).padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ProjectImage(store.image(image.file), Modifier.size(80.dp, 45.dp), maxSize = 200)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(names[i], fontWeight = FontWeight.SemiBold, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.layerRgba, color = colors.muted, fontSize = 11.sp)
-                }
-                IconButton(
-                    if (i in shown) Icons.Eye else Icons.EyeOff, s.showHide,
-                    onClick = { shown = if (i in shown) shown - i else shown + i },
-                )
-            }
-        }
-    }
-    val chosen = result.images.filterIndexed { i, _ -> i in shown }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        KaidButton(
-            acceptLabel(project, result, chosen.size, s),
-            onClick = {
-                ui.session.acceptResults(chosen, names.filterIndexed { i, _ -> i in shown })?.let { ui.selectTarget(it) }
-                ui.toolPanel = null
-            },
-            primary = true,
-            enabled = chosen.isNotEmpty(),
-        )
-        KaidButton(s.exportLayeredSvg, onClick = { exportLayeredSvg(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
-        KaidButton(s.exportPngs, onClick = { exportPngs(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
-    }
-}
-
-/**
- * The thoughts of the call that made [result] (layers, objects), in a box that the user opens: closed at first, the results come first. Nothing when the call
- * brought none (the thoughts were not asked, or not kept).
- */
-@Composable
-private fun ResultThoughts(result: ToolResult, store: ProjectStore) {
-    val colors = Kaid.colors
-    val s = strings
-    // The images of one call share its thoughts.
-    val thoughts = result.images.firstOrNull()?.thoughts.orEmpty().filter { it.text.isNotBlank() || it.image != null }
-    if (thoughts.isEmpty()) return
-    var open by remember(result) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.pointerHoverIcon(PointerIcon.Hand).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Chevron, colors.muted, 12.dp, Modifier.rotate(if (open) 90f else 0f))
-            Spacer(Modifier.width(8.dp))
-            Text(s.tabThoughts, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.weight(1f))
-        }
-        if (open) {
-            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) { ThoughtList(thoughts, store) }
         }
     }
 }
@@ -377,31 +193,6 @@ internal fun exportPngs(images: List<Image>, names: List<String>, store: Project
     } catch (e: Exception) {
         ui.toast = e.message
     }
-}
-
-/** An upscaled image, compared with its source by a slider, and put in the tree. */
-@Composable
-private fun UpscaleResults(project: Project, result: ToolResult, ui: ProjectUi, store: ProjectStore, source: Image) {
-    val colors = Kaid.colors
-    val s = strings
-    val after = result.images.firstOrNull() ?: return
-    var split by remember(result) { mutableFloatStateOf(0.5f) }
-    // No thoughts here: an upscale is a task of the API, which refuses any thinkingConfig (ECARTS-API.adoc).
-    BeforeAfter(store, source, after, split)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(s.compare, color = colors.text, fontSize = 13.sp)
-        Spacer(Modifier.width(10.dp))
-        Slider(split, { split = it }, Modifier.weight(1f))
-    }
-    Text("${source.width} × ${source.height} → ${after.width} × ${after.height}", color = colors.muted, fontSize = 12.sp)
-    KaidButton(
-        acceptLabel(project, result, 1, s),
-        onClick = {
-            ui.session.acceptResults(listOf(after), listOf("Upscale ${result.params.imageSize}"))?.let { ui.selectTarget(it) }
-            ui.toolPanel = null
-        },
-        primary = true,
-    )
 }
 
 /** The design's comparator: the source on the left of [split], the result on its right, with a line between. */

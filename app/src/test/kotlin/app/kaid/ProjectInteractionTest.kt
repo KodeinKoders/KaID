@@ -51,6 +51,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import app.kaid.core.abandon
+import app.kaid.core.resultOf
 import kotlin.test.assertTrue
 
 /**
@@ -415,20 +416,28 @@ class ProjectInteractionTest {
     }
 
     @Test
-    // The panel of the layers is narrow and long: the thoughts' box is at its top, the buttons at its bottom.
+    // A window as big as the renders': the result's panel is beside its image on the stage.
     fun theThoughtsOfTheLayersAreInABoxThatTheUserOpens() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
-        ui.toolPanel = app.kaid.project.ToolPanel(app.kaid.core.Operation.Layers, app.kaid.project.ImageRef(sample.root, sample.dusk.id))
-        session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
-        waitUntil(timeoutMillis = 10_000) { session.results.value != null }
+        val id = session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!
+        waitUntil(timeoutMillis = 10_000) { session.calls.value.isEmpty() }
+        ui.selectResult(id)
         screen(this)
         val thought = "Synthesizing minimalist coastal scene"
         onAllNodesWithText(thought, substring = true).assertCountEquals(0)
         onNodeWithText(French.exportPngs).assertExists()
-        onNodeWithText(French.tabThoughts).performClick()
+        onNodeWithText(French.resultThoughts).performClick()
         waitForIdle()
         onAllNodesWithText(thought, substring = true).onFirst().assertExists()
+        // The result is under its image in the line: a click there shows it again, after the image.
+        ui.closeResult()
+        waitForIdle()
+        onNodeWithText(French.exportPngs).assertDoesNotExist()
+        onNodeWithContentDescription(French.layersTitle, substring = true).performClick()
+        waitForIdle()
+        assertEquals(id, ui.result)
+        onNodeWithText(French.exportPngs).assertExists()
     }
 
     @Test
@@ -501,7 +510,8 @@ class ProjectInteractionTest {
     }
 
     @Test
-    fun aSegmentationIsRunAndAcceptedIntoTheTree() = runComposeUiTest {
+    // A window as big as the renders': the result's panel is beside its image on the stage.
+    fun aSegmentationIsRunKeptUnderItsImageAndMadeANode() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         ui.selectFrame(sample.frame3, 0)
         screen(this)
@@ -510,8 +520,13 @@ class ProjectInteractionTest {
         onNodeWithText(French.segment).performClick()
         waitForIdle()
         onNodeWithText(French.run).performClick()
-        waitUntil(timeoutMillis = 10_000) { session.results.value != null }
         waitForIdle()
+        // The panel closes: the result is on the stage, and kept under the image in the line.
+        assertEquals(null, ui.toolPanel)
+        val id = assertNotNull(ui.result)
+        waitUntil(timeoutMillis = 10_000) { session.project.value.resultOf(id)?.result?.images?.isNotEmpty() == true }
+        waitForIdle()
+        onNodeWithContentDescription(French.segmentationTitle, substring = true).assertExists()
         // One object, from the last image of the strip: it goes on the strip.
         onNodeWithText(French.addToStrip).performClick()
         waitUntil(timeoutMillis = 5_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 }

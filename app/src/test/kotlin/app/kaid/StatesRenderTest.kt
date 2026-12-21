@@ -5,17 +5,13 @@ import app.kaid.core.Generator
 import app.kaid.core.Operation
 import app.kaid.core.Params
 import app.kaid.core.ProjectSession
+import app.kaid.core.StepId
 import app.kaid.core.gemini.GeminiClient
-import app.kaid.project.ImageRef
+import app.kaid.core.resultOf
 import app.kaid.project.ProjectScreen
 import app.kaid.project.ProjectUi
-import app.kaid.project.ToolPanel
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.awt.AlphaComposite
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -29,7 +25,11 @@ import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 /**
  * Draws what the design's "States" and "Results" boards show: a generation that runs, with its thoughts; the notices of the errors; the results
@@ -137,7 +137,7 @@ class StatesRenderTest {
         }
     }
 
-    /** A tool that runs, in the narrow panel on the right: its chronometer stays on one line. */
+    /** A tool that runs: its result, kept under its image in the line, is on the stage, with the call. */
     @Test
     fun aToolThatRuns() {
         handler = { exchange ->
@@ -148,8 +148,7 @@ class StatesRenderTest {
         val ui = ui()
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
-        ui.toolPanel = ToolPanel(Operation.Layers, ImageRef(sample.root, sample.dusk.id))
-        session.runTool(Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
+        ui.selectResult(session.runTool(Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!)
         waitFor { session.calls.value.isNotEmpty() }
         render("state-tool-running-light", 1440, 920, false) { ProjectScreen(ui, "Phares de Bretagne", {}) }
     }
@@ -175,19 +174,20 @@ class StatesRenderTest {
         }
     }
 
-    private fun results(name: String, operation: Operation, sse: String, action: Action): ProjectUi {
+    /** The result of [action] on the first image of the discussion, on the stage, kept under the image in the line. Returns its id. */
+    private fun results(name: String, sse: String, action: Action): Pair<ProjectUi, StepId> {
         handler = { answer(it, 200, sse) }
         val ui = ui()
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
-        ui.toolPanel = ToolPanel(operation, ImageRef(sample.root, sample.dusk.id))
-        session.runTool(action)
-        waitFor { session.results.value != null }
-        assertNotNull(session.results.value)
+        val id = session.runTool(action)!!
+        waitFor { session.calls.value.isEmpty() }
+        assertTrue(session.project.value.resultOf(id)!!.result.images.isNotEmpty())
+        ui.selectResult(id)
         for (dark in listOf(true, false)) {
             render("results-$name-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
-        return ui
+        return ui to id
     }
 
     private val scene = picture(Scene.Dusk, 640, 360)
@@ -201,10 +201,9 @@ class StatesRenderTest {
     fun theResultsOfASegmentation() {
         val sse = thought("**Repérer les objets.** Un phare, le rocher qui le porte, le soleil bas.") + caption("Phare\n") + image(cut(scene, ::lighthouse)) + caption("Rocher\n") + image(cut(scene, ::rock)) +
             caption("Soleil\n") + image(cut(scene, ::sun)) + done
-        val ui = results("segmentation", Operation.Segmentation, sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
-        // One object accepted: a child of the root's image, shown over the image it was cut from.
-        val target = session.acceptResults(session.results.value!!.images.take(1), listOf("Phare"))!!
-        ui.toolPanel = null
+        val (ui, id) = results("segmentation", sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
+        // One object made a node: a child of the root's image, shown over the image it was cut from.
+        val target = session.createNodes(id, session.project.value.resultOf(id)!!.result.images.take(1), listOf("Phare"))!!
         ui.selectTarget(target)
         for (shown in listOf(false, true)) {
             ui.showSegmentation = shown
@@ -218,7 +217,7 @@ class StatesRenderTest {
         val sse = thought("**Séparer les plans.** Le ciel et la mer forment le fond, le soleil, le rocher et le phare viennent devant.") +
             caption("Arrière-plan\n") + image(background) + caption("Soleil et reflets\n") + image(cut(scene, ::sun)) +
             caption("Rocher\n") + image(cut(scene, ::rock)) + caption("Phare\n") + image(cut(scene, ::lighthouse)) + done
-        results("layers", Operation.Layers, sse, Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
+        results("layers", sse, Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
     }
 
     @Test
@@ -230,6 +229,15 @@ class StatesRenderTest {
                 dispose()
             }
         }
-        results("upscale", Operation.Upscaling, image(big) + done, Action.Upscale(sample.root, sample.dusk.id, Params(imageSize = "4K")))
+        // An upscale is a frame of its strip, compared on the stage with the image it enlarged.
+        handler = { answer(it, 200, image(big) + done) }
+        val ui = ui()
+        val last = session.project.value[sample.strip]!!.frames.last().shown!!
+        val target = session.start(Action.Upscale(sample.strip, last.id, Params(imageSize = "4K")), 1)!!
+        waitFor { session.calls.value.isEmpty() }
+        ui.selectTarget(target)
+        for (dark in listOf(true, false)) {
+            render("results-upscale-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
     }
 }

@@ -104,19 +104,20 @@ class LiveApiTest {
         settle()
         println("Mask edit: ${images(masked.node).last()}")
 
-        // The tools: their results wait for the user.
+        // The tools: their results are kept on the image; an upscale is a frame.
         for (action in listOf(
             Action.Segmentation(root.node, first.id, "", nb3),
             Action.Layers(root.node, first.id, "", nb3.copy(transparent = true)),
-            Action.Upscale(root.node, first.id, nb3.copy(imageSize = "2K")),
         )) {
-            session.runTool(action)
+            val id = session.runTool(action) ?: fail("No call for ${action.operation}")
             settle()
-            val result = session.results.value ?: fail("No result for ${action.operation}")
+            val result = session.project.value.resultOf(id)?.result ?: fail("No result for ${action.operation}")
             println("${action.operation}: ${result.images.size} image(s): ${result.images.map { "${it.width}×${it.height} ${it.caption}" }}")
             assertTrue(result.images.isNotEmpty(), "${action.operation} gave images")
-            session.dismissResults()
         }
+        val upscale = session.start(Action.Upscale(root.node, first.id, nb3.copy(imageSize = "2K")), 1)!!
+        settle()
+        println("Upscaling: ${images(upscale.node).last()}")
     }
 
     /**
@@ -162,12 +163,11 @@ class LiveApiTest {
             println("  → ${image.width}×${image.height}, png ${Files.size(store.image(image.file))}, signature ${signatureSize(image)}")
         }
 
-        // A 4K upscale of the last one, accepted into the strip, then a variation of it.
-        session.runTool(Action.Upscale(node, image.id, p2k.copy(imageSize = "4K")))
+        // A 4K upscale of the last one, a frame of the strip, then a variation of it.
+        val placed = session.start(Action.Upscale(node, image.id, p2k.copy(imageSize = "4K")), 1)!!
         settle()
-        val upscaled = session.results.value!!.images.single()
+        val upscaled = images(placed.node).last()
         println("4K: ${upscaled.width}×${upscaled.height}, png ${Files.size(store.image(upscaled.file))}, signature ${signatureSize(upscaled)}")
-        val placed = session.acceptResults(listOf(upscaled), listOf("4K"))!!
         val from4k = Action.Variation(placed.node, upscaled.id, "Make it night", p2k)
         println("Variation from 4K: body ${bodySize(from4k)} bytes")
         session.start(from4k, 1)
@@ -202,10 +202,9 @@ class LiveApiTest {
         val root = session.start(Action.Generate("A Breton lighthouse at dusk, calm sea", nb3), 1)!!
         settle()
         val first = images(root.node).single()
-        session.runTool(Action.Upscale(root.node, first.id, nb3.copy(imageSize = "4K")))
+        val placed = session.start(Action.Upscale(root.node, first.id, nb3.copy(imageSize = "4K")), 1)!!
         settle()
-        val big = session.results.value!!.images.single()
-        val placed = session.acceptResults(listOf(big), listOf("4K"))!!
+        val big = images(placed.node).last()
         println("4K: ${big.width}×${big.height}")
 
         val (w, h) = maskSize(big.width, big.height)

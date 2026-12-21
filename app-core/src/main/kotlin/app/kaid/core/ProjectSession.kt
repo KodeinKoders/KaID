@@ -20,7 +20,8 @@ import java.time.Duration
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * A call that runs: where its image will go ([step]), and what the model thought so far, which the generation panel shows live.
+ * A call that runs: where its image will go ([step]: a turn, a frame, or a tool's result), and what the model thought so far, which the generation
+ * panel shows live.
  *
  * @property node The node that holds [step] when the call started (a cut may move it: [Project.nodeOf] says where it is now).
  * @property index Which of the parallel calls of [step] it is, from 0.
@@ -62,19 +63,6 @@ public sealed interface Notice {
 }
 
 /**
- * The results of a tool that are shown before they go into the tree (the layers, the objects, an upscaled image): the user chooses which become
- * nodes.
- */
-public data class ToolResult(
-    val node: NodeId,
-    val source: ImageId,
-    val operation: Operation,
-    val prompt: String,
-    val params: Params,
-    val images: List<Image>,
-)
-
-/**
  * A project open in a window: its tree, which every change goes through ([update]) and which is written to `project.json` shortly after it changes,
  * and the calls that run for it.
  *
@@ -86,7 +74,7 @@ public class ProjectSession(
     private val scope: CoroutineScope,
     private val saveDelayMillis: Long = 300,
 ) {
-    private val _project = MutableStateFlow(store.load())
+    private val _project = MutableStateFlow(store.load().withoutEmptyResults())
     public val project: StateFlow<Project> = _project.asStateFlow()
 
     private val _calls = MutableStateFlow<List<RunningCall>>(emptyList())
@@ -98,11 +86,6 @@ public class ProjectSession(
 
     /** What went wrong, until the user dismisses it. */
     public val notices: StateFlow<List<Notice>> = _notices.asStateFlow()
-
-    private val _results = MutableStateFlow<ToolResult?>(null)
-
-    /** The results of the last tool that makes several images, until they go into the tree or are dismissed. */
-    public val results: StateFlow<ToolResult?> = _results.asStateFlow()
 
     /**
      * The files that the windows hold and the project does not name yet: the references of a prompt being written. They are not collected, however
@@ -130,8 +113,7 @@ public class ProjectSession(
     private fun save(project: Project) {
         try {
             store.save(project)
-            val results = _results.value?.images?.flatMap { listOfNotNull(it.file, it.signature) }.orEmpty()
-            store.collect(project, keep = results.toSet() + held())
+            store.collect(project, keep = held())
         } catch (e: Exception) {
             logger.error("Cannot save the project {}", store.folder, e)
         }
@@ -185,7 +167,7 @@ public class ProjectSession(
                 val frame = Frame(
                     id = step,
                     operation = action.operation,
-                    title = titleOf(action.prompt).ifEmpty { action.params.imageSize },
+                    title = if (action is Action.Upscale) "Upscale ${action.params.imageSize}" else titleOf(action.prompt).ifEmpty { action.params.imageSize },
                     prompt = action.prompt,
                     params = action.params,
                     mask = mask,
@@ -250,25 +232,33 @@ public class ProjectSession(
     }
 
     /**
-     * Runs a tool whose results are shown before they go into the tree ([results]): the layers, the objects, an upscaled image. One call.
+     * Runs a tool that does not go on with a strip, the layers or the objects of an image: its result ([ToolResult]) is kept on the image at once,
+     * empty, and filled when the call returns; a call that fails or is stopped takes it away. One call. Returns the result's id, which the window
+     * shows; null when the request cannot be made. An upscale is a frame of its strip: [start] makes it.
      */
-    public fun runTool(action: Action) {
+    public fun runTool(action: Action): StepId? {
+        val (node, source) = action.start ?: return null
+        if (project.value.position(node, source) == null) return null
         val request = try {
             generator.request(project.value, action)
         } catch (e: Exception) {
             notify(Notice.Other(ids.incrementAndGet(), e.message ?: e.toString()))
-            return
+            return null
         }
-        val (node, source) = action.start ?: return
+        val now = System.currentTimeMillis()
+        val step = StepId.random()
+        update { it.attachResult(node, source, ToolResult(step, action.operation, action.prompt, action.params, createdAt = now)) }
         val id = ids.incrementAndGet()
-        _results.value = null
-        _calls.update { it + RunningCall(id, null, node, 0, request.model, action.operation, System.currentTimeMillis()) }
+        _calls.update { it + RunningCall(id, step, node, 0, request.model, action.operation, now) }
         val job = scope.launch {
             try {
                 val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }
-                _results.value = ToolResult(node, source, action.operation, action.prompt, action.params, images)
+                // The images of one call share its thoughts: the result keeps them once.
+                update { it.fillResult(step, images.map { image -> image.copy(thoughts = emptyList()) }, images.firstOrNull()?.thoughts.orEmpty()) }
             } catch (_: CancellationException) {
+                update { it.deleteResult(step) }
             } catch (e: Throwable) {
+                update { it.deleteResult(step) }
                 notify(noticeOf(e, action.prompt) { runTool(action) })
             } finally {
                 synchronized(jobs) { jobs.remove(id) }
@@ -276,37 +266,43 @@ public class ProjectSession(
             }
         }
         synchronized(jobs) { jobs[id] = job }
+        return step
     }
 
     /**
-     * Puts the images [chosen] of the results in the tree: one is added to the strip (or starts a child of a root), several become children
-     * ([place]). Returns the node of the first.
+     * Makes nodes of the images [chosen] of the tool's result [result], named [titles]: one is added to the strip (or starts a child of a root),
+     * several become children ([place]). The result stays on its image. Returns the node of the first.
      */
-    public fun acceptResults(chosen: List<Image>, titles: List<String>): Placement.Target? {
-        val result = _results.value ?: return null
+    public fun createNodes(result: StepId, chosen: List<Image>, titles: List<String>): Placement.Target? {
         if (chosen.isEmpty()) return null
         val now = System.currentTimeMillis()
-        val frames = chosen.mapIndexed { i, image ->
-            Frame(
-                id = StepId.random(),
-                operation = result.operation,
-                title = titles.getOrNull(i) ?: image.caption ?: result.operation.name,
-                prompt = result.prompt,
-                params = result.params,
-                versions = listOf(image),
-                count = 1,
-                createdAt = now,
-            )
-        }
         var first: Placement.Target? = null
         update { project ->
-            if (project.position(result.node, result.source) == null) return@update project
-            val (placed, placement) = project.place(result.node, result.source, frames, now)
+            val (node, source, tool) = project.resultOf(result) ?: return@update project
+            val frames = chosen.mapIndexed { i, image ->
+                Frame(
+                    id = StepId.random(),
+                    operation = tool.operation,
+                    title = titles.getOrNull(i) ?: image.caption ?: tool.operation.name,
+                    prompt = tool.prompt,
+                    params = tool.params,
+                    // An image of its own: the result keeps its own, which the node's deletion leaves.
+                    versions = listOf(image.copy(id = ImageId.random(), thoughts = tool.thoughts)),
+                    count = 1,
+                    createdAt = now,
+                )
+            }
+            val (placed, placement) = project.place(node.id, source.id, frames, now)
             first = placement.targets.first()
             placed
         }
-        _results.value = null
         return first
+    }
+
+    /** Deletes the tool's result [result], stopping its call if it runs. */
+    public fun deleteResult(result: StepId) {
+        cancelStep(result)
+        update { it.deleteResult(result) }
     }
 
     /**
@@ -314,11 +310,6 @@ public class ProjectSession(
      * into a selection. Throws a [GeminiException].
      */
     public suspend fun runOnce(action: Action): List<Image> = generator.call(generator.request(project.value, action))
-
-    /** Forgets the results without putting them in the tree. */
-    public fun dismissResults() {
-        _results.value = null
-    }
 
     /** Stops the call [id]: it is as if it had failed, without a notice. */
     public fun cancel(id: Long) {
