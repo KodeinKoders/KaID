@@ -48,8 +48,6 @@ internal interface Strings {
     // The viewer.
     val actionsOnImage: String
     val actionsFromRootImage: String
-    val newStrip: String
-    val backToDiscussion: String
     val escapeKey: String
     fun discussionImage(number: Int): String
     val variation: String
@@ -62,10 +60,8 @@ internal interface Strings {
     fun version(letter: Char): String
     val showSegmentation: String
     val generating: String
-    val strip: String
     val discussion: String
     fun branches(count: Int): String
-    val noBranch: String
     fun nextImage(number: Int): String
     val branchPoint: String
     fun versionsOf(number: Int): String
@@ -363,8 +359,6 @@ internal object French : Strings {
 
     override val actionsOnImage = "Actions sur cette image"
     override val actionsFromRootImage = "Depuis cette image (nœud enfant) :"
-    override val newStrip = "Nouvelle bande, créée au premier appel"
-    override val backToDiscussion = "← Retour à la discussion"
     override val escapeKey = "Échap"
     override fun discussionImage(number: Int) = "Image $number de la discussion"
     override val variation = "Variation"
@@ -377,10 +371,8 @@ internal object French : Strings {
     override fun version(letter: Char) = "version $letter"
     override val showSegmentation = "Afficher la segmentation"
     override val generating = "Génération en cours…"
-    override val strip = "Bande"
     override val discussion = "Discussion"
     override fun branches(count: Int) = plural(count, "branche", "branches", true)
-    override val noBranch = "Aucune branche"
     override fun nextImage(number: Int) = "+ image $number"
     override val branchPoint = "La prochaine image part d'ici, en branche"
     override fun versionsOf(number: Int) = "Versions de l'image $number"
@@ -692,8 +684,6 @@ internal object English : Strings {
 
     override val actionsOnImage = "Actions on this image"
     override val actionsFromRootImage = "From this image (child node):"
-    override val newStrip = "New strip, made by the first call"
-    override val backToDiscussion = "← Back to the discussion"
     override val escapeKey = "Esc"
     override fun discussionImage(number: Int) = "Image $number of the discussion"
     override val variation = "Variation"
@@ -706,10 +696,8 @@ internal object English : Strings {
     override fun version(letter: Char) = "version $letter"
     override val showSegmentation = "Show the segmentation"
     override val generating = "Generating…"
-    override val strip = "Strip"
     override val discussion = "Discussion"
     override fun branches(count: Int) = plural(count, "branch", "branches", false)
-    override val noBranch = "No branch"
     override fun nextImage(number: Int) = "+ image $number"
     override val branchPoint = "The next image starts from here, as a branch"
     override fun versionsOf(number: Int) = "Versions of image $number"

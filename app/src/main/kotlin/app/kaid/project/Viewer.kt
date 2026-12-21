@@ -289,25 +289,9 @@ private fun sourceOf(project: Project, selection: Resolved): Image? {
 @Composable
 private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
     val colors = Kaid.colors
-    val s = strings
-    val children = strip?.let { project.children(it.id) }.orEmpty()
     Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.strip, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = colors.text)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                if (strip == null) s.newStrip else "${strip.displayName} · ${s.images(strip.frames.size)}",
-                color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            if (selection.node.isRoot) {
-                // From a root's image, the way back to its conversation.
-                Tooltip(tooltip = { ShortcutTooltip(s.backToDiscussion.removePrefix("← "), s.escapeKey) }, modifier = Modifier.padding(end = 12.dp)) {
-                    Text(s.backToDiscussion, color = KaidColors.Accent, fontSize = 12.sp, modifier = Modifier.clickable { ui.selectRootImage(null) })
-                }
-            }
-            Text(if (children.isEmpty()) s.noBranch else s.branches(children.size), color = colors.muted, fontSize = 12.sp)
-        }
+    // No header: the strip's name is in the tree, its images and branches on its line.
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Film(project, selection, strip, ui, store, actions)
         val frame = selection.frame
         if (strip != null && strip.id == selection.node.id && frame != null && (frame.versions.size > 1 || frame.count > 1)) {

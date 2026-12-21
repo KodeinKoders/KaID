@@ -194,6 +194,7 @@ class ProjectInteractionTest {
     }
 
     @Test
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
     fun anImageOfTheRootOpensAsAStripToComeAndItsFirstCallMakesIt() = runComposeUiTest {
         ui.select(sample.root)
         screen(this)
@@ -205,19 +206,20 @@ class ProjectInteractionTest {
         assertEquals(sample.root, ui.node)
         assertEquals(sample.snow.id, ui.rootImage)
         assertEquals(nodes, session.project.value.nodes.size)
-        onNodeWithText(French.newStrip).assertExists()
+        onNodeWithText(French.nextImage(1)).assertExists()
         onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ajoute un bonhomme de neige")
         onNodeWithText(French.createChild(1)).performClick()
         waitUntil(timeoutMillis = 10_000) { session.project.value.nodes.size == nodes + 1 }
         val strip = session.project.value.childrenOf(sample.root, sample.snow.id).single()
         assertEquals(strip.id, ui.node)
         waitUntil(timeoutMillis = 10_000) { session.project.value.node(strip.id).frames.single().versions.size == 1 }
-        // Back to the conversation with Escape from the image: here, from the strip's first image.
+        // From the strip's first image, Escape goes back to the conversation.
         ui.selectOrigin(session.project.value.node(strip.id))
         waitForIdle()
         assertEquals(sample.snow.id, ui.rootImage)
         assertEquals(strip.id, ui.shownNode(session.project.value))
-        onNodeWithText(French.backToDiscussion).performClick()
+        // (A text field keeps Escape, as any does: the window has it when no field has the focus.)
+        assertTrue(app.kaid.project.handleProjectKey(ui, androidx.compose.ui.input.key.KeyEvent(Key.Escape, androidx.compose.ui.input.key.KeyEventType.KeyDown)))
         waitForIdle()
         assertEquals(null, ui.rootImage)
     }
