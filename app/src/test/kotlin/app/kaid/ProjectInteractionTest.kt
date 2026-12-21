@@ -418,7 +418,7 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the result's panel is beside its image on the stage.
-    fun aFrameOfLayersHasItsThoughtsInTheRightPanelAndItsExportsInItsMenu() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun aFrameOfLayersHasItsThoughtsInTheRightPanelAndItsExportsUnderItsList() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
         val target = session.start(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), 1, title = French.layersFrame)!!
@@ -430,11 +430,15 @@ class ProjectInteractionTest {
         onNodeWithText(French.tabThoughts).performClick()
         waitForIdle()
         onAllNodesWithText(thought, substring = true).assertCountEquals(1)
-        // The layers are exported together from the menu of the image on the stage.
+        // The layers are exported by the buttons under their list, not from the menu of the image.
+        val layers = session.project.value[target.node]!!.frames.single().versions.size
+        onNodeWithText(French.exportLayersSvg(layers)).assertExists()
+        onNodeWithText(French.exportPngsCount(layers)).assertExists()
         onNodeWithContentDescription(French.layersFrame).performMouseInput { rightClick() }
         waitForIdle()
-        onNodeWithText(French.exportLayeredSvg).assertExists()
-        onNodeWithText(French.exportPngs).assertExists()
+        onNodeWithText(French.exportImage).assertExists()
+        onNodeWithText(French.exportLayeredSvg).assertDoesNotExist()
+        onNodeWithText(French.exportPngs).assertDoesNotExist()
     }
 
     @Test
@@ -446,9 +450,14 @@ class ProjectInteractionTest {
         screen(this)
         // The frame as a whole, as a click on it in the line shows it: its layers stacked, each with its eye.
         val background = French.layerBackground
+        val layers = session.project.value[target.node]!!.frames.single().versions.size
+        onNodeWithText(French.exportPngsCount(layers)).assertExists()
         onNodeWithContentDescription("${French.showHide} · $background").performClick()
         waitForIdle()
         assertEquals(setOf(0), ui.hiddenParts[target.frame])
+        // The exports are of the layers that are shown.
+        onNodeWithText(French.exportPngsCount(layers - 1)).assertExists()
+        onNodeWithText(French.exportLayersSvg(layers - 1)).assertExists()
         // A layer of the row of versions is shown alone, without the list.
         onNodeWithContentDescription(background).performClick()
         waitForIdle()

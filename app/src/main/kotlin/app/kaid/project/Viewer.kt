@@ -340,7 +340,7 @@ private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: 
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
-        VerticallyScrollableContainer(scrollState = rememberScrollState(), modifier = Modifier.width(240.dp).fillMaxHeight().background(colors.panel)) {
+        VerticallyScrollableContainer(scrollState = rememberScrollState(), modifier = Modifier.width(280.dp).fillMaxHeight().background(colors.panel)) {
             Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (segmentation) s.objectsOf(selection.frameIndex + 1) else s.layersOf(selection.frameIndex + 1),
@@ -363,6 +363,21 @@ private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: 
                         Text(name, color = if (shown) colors.text else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                // The exports of those that are shown, in their order: what the stage shows.
+                val visible = frame.versions.indices.filter { it !in hidden }
+                val images = visible.map { frame.versions[it] }
+                val names = visible.map { versionName(frame, it, s) }
+                Spacer(Modifier.height(4.dp))
+                if (!segmentation) {
+                    KaidButton(
+                        s.exportLayersSvg(images.size), onClick = { exportLayeredSvg(images, names, store, ui) }, enabled = images.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                KaidButton(
+                    s.exportPngsCount(images.size), onClick = { exportPngs(images, names, store, ui) }, enabled = images.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
     }
@@ -531,16 +546,13 @@ private fun sourceRefOf(project: Project, node: Node, frameIndex: Int): Pair<Nod
 }
 
 /**
- * What the menus of a frame of layers or objects add: the layers exported together (a layered SVG, PNGs in a folder), the objects as PNGs, and
- * the object [image] as a mask of the image they were cut from.
+ * What the menus of a frame of objects add: the object [image] as a mask of the image they were cut from. The exports of the layers and the
+ * objects are buttons under their list ([PartsStage]), of those that are shown.
  */
 private fun app.kaid.ui.MenuBuilder.partsEntries(
     project: Project, node: Node, frame: Frame, frameIndex: Int, image: Image?, ui: ProjectUi, store: ProjectStore, s: app.kaid.ui.Strings,
 ) {
     if (!frame.hasParts || frame.versions.isEmpty()) return
-    val names = frame.versions.indices.map { versionName(frame, it, s) }
-    if (frame.operation == Operation.Layers) action(s.exportLayeredSvg) { exportLayeredSvg(frame.versions, names, store, ui) }
-    action(s.exportPngs) { exportPngs(frame.versions, names, store, ui) }
     val source = sourceRefOf(project, node, frameIndex)
     if (frame.operation == Operation.Segmentation && image != null && source != null) {
         action(s.useAsMask) {

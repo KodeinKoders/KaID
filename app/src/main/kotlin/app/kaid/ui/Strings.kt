@@ -251,6 +251,8 @@ internal interface Strings {
     val layerRgba: String
     val exportLayeredSvg: String
     val exportPngs: String
+    fun exportLayersSvg(count: Int): String
+    fun exportPngsCount(count: Int): String
     val layersFrame: String
     val objectsFrame: String
     fun layersOf(number: Int): String
@@ -589,6 +591,8 @@ internal object French : Strings {
     override val layerRgba = "RGBA, pleine taille"
     override val exportLayeredSvg = "Exporter en SVG en couches…"
     override val exportPngs = "Exporter en PNG dans un dossier…"
+    override fun exportLayersSvg(count: Int) = "Exporter ${if (count == 1) "1 couche" else "$count couches"} en SVG…"
+    override fun exportPngsCount(count: Int) = "Exporter $count PNG dans un dossier…"
     override val layersFrame = "Couches"
     override val objectsFrame = "Objets"
     override fun layersOf(number: Int) = "Couches de l'image $number"
@@ -927,6 +931,8 @@ internal object English : Strings {
     override val layerRgba = "RGBA, full size"
     override val exportLayeredSvg = "Export as a layered SVG…"
     override val exportPngs = "Export as PNGs in a folder…"
+    override fun exportLayersSvg(count: Int) = "Export ${if (count == 1) "1 layer" else "$count layers"} as SVG…"
+    override fun exportPngsCount(count: Int) = "Export ${if (count == 1) "1 PNG" else "$count PNGs"} to a folder…"
     override val layersFrame = "Layers"
     override val objectsFrame = "Objects"
     override fun layersOf(number: Int) = "Layers of image $number"
