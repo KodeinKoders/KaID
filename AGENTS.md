@@ -63,7 +63,7 @@ Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.js
 - The Gradle build follows the Kodein conventions (`kodein-gradle-kotlin-project` skill): the version catalog, typed project accessors, the JetBrains Runtime toolchain, a comment on what is not obvious.
 - KDoc on every declaration that is not obvious, in prose: what it is and why, not how.
 - Every text of the UI is in `ui/Strings.kt`, in French and in English. French is the first language: the default setting, and the one of the tests.
-- A prompt that is shown (a bubble of the conversation, the Infos tab, and any new place) is in a `SelectionContainer`: the user selects and copies it.
+- A prompt that is shown (a bubble of the conversation, the Infos tab, and any new place) is in a `SelectionContainer`: the user selects and copies it. The prompt under the image of a strip's stage (`PromptCaption`, three lines at most) is the exception: a click copies it whole (the user's choice).
 - A control that has a keyboard shortcut passes it as `shortcut =` (`KaidButton`, `IconButton`, `Pills`; `ShortcutTooltip` for anything else): its tooltip says the keys. A menu entry gives its keys to `action(label, keys)`. A new shortcut gets both.
 - Jewel: pass `VerticallyScrollableContainer`'s state **by name** (`scrollState = …`); menus go through `KaidMenu`.
 - There is no menu bar: the project's actions are in the menu of its name in the title bar, and in ⌘N, ⌘O, ⌘W, ⌘,.

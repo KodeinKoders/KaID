@@ -104,6 +104,8 @@ internal interface Strings {
     fun cutNote(next: Int, last: Int, title: String): String
     fun originBranchNote(strip: String): String
     fun backToParentStrip(strip: String): String
+    val clickToCopyPrompt: String
+    val promptCopied: String
     fun backToDiscussion(discussion: String): String
     fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?): String
     val promptPlaceholderRoot: String
@@ -416,6 +418,8 @@ internal object French : Strings {
     override val createSiblingBranch = "Créer une branche sœur"
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Contexte : historique de la branche, ${plural(count, "échange", "échanges", true)}"
+    override val clickToCopyPrompt = "Cliquer pour copier le prompt"
+    override val promptCopied = "Prompt copié"
     override fun backToParentStrip(strip: String) = "Revenir à « $strip », à l'image d'où part cette bande"
     override fun backToDiscussion(discussion: String) = "Revenir à la discussion « $discussion »"
     override fun originBranchNote(strip: String) =
@@ -743,6 +747,8 @@ internal object English : Strings {
     override val createSiblingBranch = "Create a sibling branch"
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Context: the branch's history, ${plural(count, "exchange", "exchanges", false)}"
+    override val clickToCopyPrompt = "Click to copy the prompt"
+    override val promptCopied = "Prompt copied"
     override fun backToParentStrip(strip: String) = "Back to “$strip”, at the image this strip starts from"
     override fun backToDiscussion(discussion: String) = "Back to the discussion “$discussion”"
     override fun originBranchNote(strip: String) =

@@ -194,6 +194,31 @@ class ProjectInteractionTest {
     }
 
     @Test
+    fun thePromptUnderTheImageIsCopiedByAClick() = runComposeUiTest {
+        val strip = session.project.value.node(sample.strip)
+        ui.select(sample.strip)
+        ui.selectFrame(strip.frames[1].id)
+        var copied: androidx.compose.ui.platform.ClipEntry? = null
+        val clipboard = object : androidx.compose.ui.platform.Clipboard {
+            override suspend fun getClipEntry() = copied
+            override suspend fun setClipEntry(clipEntry: androidx.compose.ui.platform.ClipEntry?) { copied = clipEntry }
+        }
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French, androidx.compose.ui.platform.LocalClipboard provides clipboard) {
+                    ProjectScreen(ui, "Phares de Bretagne", {})
+                }
+            }
+        }
+        val prompt = strip.frames[1].prompt
+        onNode(androidx.compose.ui.test.hasText(prompt) and androidx.compose.ui.test.hasClickAction()).performClick()
+        waitForIdle()
+        val text = (copied?.nativeClipEntry as? java.awt.datatransfer.Transferable)?.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String
+        assertEquals(prompt, text)
+        assertEquals("✓ ${French.promptCopied}", ui.toast)
+    }
+
+    @Test
     @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
     fun anImageOfTheRootOpensAsAStripToComeAndItsFirstCallMakesIt() = runComposeUiTest {
         ui.select(sample.root)

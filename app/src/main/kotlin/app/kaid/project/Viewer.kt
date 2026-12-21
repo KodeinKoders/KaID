@@ -41,6 +41,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.PointerButton
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
@@ -135,13 +138,16 @@ internal fun Viewer(
             rootImage != null -> {
                 // An image of a root, first of the strip that starts from it, or of one to come.
                 val strip = ui.stripOfRootImage(project)
-                OriginStage(rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1), ui, store, Modifier.weight(1f))
+                OriginStage(
+                    rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1),
+                    selection.turnOf(rootImage)?.prompt, ui, store, Modifier.weight(1f),
+                )
                 FilmSection(project, selection, strip, ui, store, actions)
             }
             shownFrom != null && selection.image != null -> {
                 // A frame of a strip, first of the strip that starts from it, where the user stays.
                 val title = selection.frame?.title ?: selection.node.displayName
-                OriginStage(selection.image, "${selection.node.displayName} · $title", ui, store, Modifier.weight(1f))
+                OriginStage(selection.image, "${selection.node.displayName} · $title", selection.frame?.prompt, ui, store, Modifier.weight(1f))
                 FilmSection(project, selection, shownFrom, ui, store, actions)
             }
             selection.node.isRoot -> RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
@@ -207,13 +213,15 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
     val colors = Kaid.colors
     val s = strings
     val frame = selection.frame
-    Box(modifier.fillMaxWidth().background(colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
-        val image = selection.image
-        if (frame == null) return@Box
-        if (image == null) {
+    val image = selection.image
+    if (frame != null && image == null) {
+        Box(modifier.fillMaxWidth().background(colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
             GenerationPanel(calls.filter { it.step == frame.id }, ui, Modifier.widthIn(max = 780.dp).fillMaxWidth())
-            return@Box
         }
+        return
+    }
+    Stage(frame?.prompt, ui, modifier) {
+        if (frame == null || image == null) return@Stage
         val ratio = ratioOf(image)
         // A cutout of a segmentation is shown on a checkerboard, or over the image it was cut from ("Show the segmentation").
         val segmentation = frame.operation == Operation.Segmentation
@@ -254,8 +262,8 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
 
 /** An image of [root], big on the stage, as the first image of a strip: the one that starts from it, or one to come. */
 @Composable
-private fun OriginStage(image: Image, label: String, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().background(Kaid.colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
+private fun OriginStage(image: Image, label: String, prompt: String?, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
+    Stage(prompt, ui, modifier) {
         val ratio = ratioOf(image)
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
@@ -270,6 +278,63 @@ private fun OriginStage(image: Image, label: String, ui: ProjectUi, store: Proje
                 }
             }
         }
+    }
+}
+
+/**
+ * The stage of an image: the image, big, then the prompt that made it, under it, on three lines at most ([PromptCaption]).
+ */
+@Composable
+private fun Stage(prompt: String?, ui: ProjectUi, modifier: Modifier, image: @Composable () -> Unit) {
+    Column(
+        modifier.fillMaxWidth().background(Kaid.colors.stage).padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { image() }
+        if (!prompt.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            PromptCaption(prompt, ui, Modifier.widthIn(max = 780.dp))
+        }
+    }
+}
+
+/**
+ * The prompt that made the image on the stage, on three lines at most: a click copies it whole, which its tooltip says, with the whole prompt
+ * when it does not fit. It is copied rather than selected, the user's choice.
+ */
+@Composable
+private fun PromptCaption(prompt: String, ui: ProjectUi, modifier: Modifier = Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    val clipboard = androidx.compose.ui.platform.LocalClipboard.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var cut by remember(prompt) { mutableStateOf(false) }
+    Tooltip(
+        tooltip = {
+            Column(Modifier.widthIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (cut) Text(prompt)
+                Text(s.clickToCopyPrompt, color = colors.muted)
+            }
+        },
+        modifier = modifier,
+    ) {
+        Text(
+            prompt,
+            color = colors.muted,
+            fontSize = 13.sp,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            onTextLayout = { cut = it.hasVisualOverflow },
+            modifier = Modifier
+                .clickable {
+                    scope.launch {
+                        clipboard.setClipEntry(androidx.compose.ui.platform.ClipEntry(java.awt.datatransfer.StringSelection(prompt)))
+                        ui.toast = "✓ ${s.promptCopied}"
+                    }
+                }
+                .pointerHoverIcon(PointerIcon.Hand),
+        )
     }
 }
 
