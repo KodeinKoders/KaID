@@ -47,7 +47,6 @@ import org.jetbrains.jewel.ui.component.Text
 internal data class ComposerPlan(
     val continuation: Continuation,
     val header: String,
-    val chip: String?,
     val sub: String,
     val button: String,
     val note: String?,
@@ -61,11 +60,10 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
         val image = selection.image
         if (image != null) {
             // The image is the first of a strip: one to come, which this call makes, or one that starts from it, beside which it makes another.
-            val number = node.rootImages.indexOfFirst { it.id == image.id } + 1
             val shown = ui.stripOfRootImage(project)
             // Beside the strip that is shown, as a cut before its first image would be: the scissors say so, and this note that it does not change.
             return ComposerPlan(
-                Continuation.RootChild, if (shown != null) s.newBranchFrom else s.newImageAfter, "Image $number", s.newChildContext,
+                Continuation.RootChild, if (shown != null) s.newBranchFrom else s.newImageAfter, s.newChildContext,
                 if (shown != null) s.withVersions(s.createBranch, ui.versions) else s.createChild(ui.versions),
                 shown?.let { s.originBranchNote(it.displayName) }, ui.versions,
             )
@@ -77,27 +75,26 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
             ui.parallel > 1 -> s.previousPrompts(history) + " · " + s.parallelCalls(ui.parallel)
             else -> s.previousPrompts(history)
         }
-        return ComposerPlan(Continuation.RootTurn, s.newPromptFromScratch, null, sub, s.generateImages(ui.parallel), null, ui.parallel)
+        return ComposerPlan(Continuation.RootTurn, s.newPromptFromScratch, sub, s.generateImages(ui.parallel), null, ui.parallel)
     }
     val frame = selection.frame
     val image = selection.image
     val contextSize = if (image != null) project.context(node.id, image.id).size else 0
     val sub = s.contextExchanges(contextSize)
     val continuation = project.continuationOf(node, image)
-    val title = frame?.title ?: node.displayName
     val versions = ui.versions
     val several = (frame?.versions?.size ?: 0) > 1
     return when (continuation) {
         // From the first image of a strip shown from a strip before it, a branch goes beside the strip shown, which does not change.
         Continuation.Branch -> ComposerPlan(
-            continuation, s.newBranchFrom, title, sub, s.withVersions(s.createBranch, versions),
+            continuation, s.newBranchFrom, sub, s.withVersions(s.createBranch, versions),
             ui.stripShownFrom(project)?.let { s.originBranchNote(it.displayName) }, versions,
         )
         Continuation.Cut -> {
             val next = selection.frameIndex + 2
             val nextTitle = node.frames.getOrNull(selection.frameIndex + 1)?.title ?: ""
             ComposerPlan(
-                continuation, s.newBranchFrom, title, sub, s.withVersions(s.cutAndGenerate, versions),
+                continuation, s.newBranchFrom, sub, s.withVersions(s.cutAndGenerate, versions),
                 s.cutNote(next, node.frames.size, nextTitle), versions,
             )
         }
@@ -105,14 +102,14 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
             val retained = letter(frame?.retained ?: 0)
             val chosen = letter(selection.versionIndex)
             ComposerPlan(
-                continuation, s.newBranchFromVersion(chosen), title, sub, s.withVersions(s.createSiblingBranch, versions),
+                continuation, s.newBranchFromVersion(chosen), sub, s.withVersions(s.createSiblingBranch, versions),
                 s.siblingNote(selection.frameIndex + 1, retained, chosen, selection.frameIndex.takeIf { it > 0 }), versions,
             )
         }
         else -> ComposerPlan(
             Continuation.Append,
             if (several) s.newImageAfterVersion(letter(selection.versionIndex)) else s.newImageAfter,
-            title, sub, s.withVersions(s.generate, versions), null, versions,
+            sub, s.withVersions(s.generate, versions), null, versions,
         )
     }
 }
@@ -149,7 +146,6 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(plan.header, color = colors.muted, fontSize = 12.sp)
-                plan.chip?.let { Chip(it) }
                 Spacer(Modifier.width(2.dp))
                 Text(plan.sub, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
