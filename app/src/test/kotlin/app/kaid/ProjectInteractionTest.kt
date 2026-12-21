@@ -471,6 +471,20 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the stage has room for the comparison.
+    fun anUpscaledImageIsShownBigByAClick() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val last = session.project.value[sample.strip]!!.frames.last().shown!!
+        val target = session.start(app.kaid.core.Action.Upscale(sample.strip, last.id, Params(imageSize = "4K")), 1)!!
+        waitUntil(timeoutMillis = 10_000) { session.calls.value.isEmpty() }
+        ui.selectTarget(target)
+        screen(this)
+        val frame = session.project.value[target.node]!!.frames.last()
+        onNodeWithContentDescription(frame.title).performClick()
+        waitForIdle()
+        assertEquals(frame.shown, ui.zoomed)
+    }
+
+    @Test
     fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)

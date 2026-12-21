@@ -241,7 +241,11 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
                 var menuAt by remember { mutableStateOf<IntOffset?>(null) }
                 val compared = minOf(maxWidth, (maxHeight - 40.dp) * ratio, 1200.dp)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.width(compared).border(1.dp, colors.line, RoundedCornerShape(4.dp)).onSecondaryPress { menuAt = it }.semantics { contentDescription = frame.title }) {
+                    // A click shows the enlarged image alone, big, as any image of the stage.
+                    Box(
+                        Modifier.width(compared).border(1.dp, colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image }
+                            .onSecondaryPress { menuAt = it }.semantics { contentDescription = frame.title },
+                    ) {
                         BeforeAfter(store, upscaled, image, split)
                         menuAt?.let { offset -> StageImageMenu(project, selection, image, ui, store, offset) { menuAt = null } }
                     }
