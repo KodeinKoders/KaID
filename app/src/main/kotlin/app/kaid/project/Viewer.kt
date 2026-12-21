@@ -231,13 +231,16 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
             if (segmentation && ui.showSegmentation && source != null) {
                 ProjectImage(store.image(source.file), Modifier.width(width).aspectRatio(ratio).alpha(0.35f), maxSize = 2048)
             }
+            var menuAt by remember { mutableStateOf<IntOffset?>(null) }
             ProjectImage(
                 store.image(image.file),
-                Modifier.width(width).aspectRatio(ratio).border(1.dp, colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
+                Modifier.width(width).aspectRatio(ratio).border(1.dp, colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image }
+                    .onSecondaryPress { menuAt = it },
                 maxSize = 2048,
                 description = frame.title,
                 checkerboard = segmentation && !ui.showSegmentation,
             ) {
+                menuAt?.let { offset -> StageImageMenu(project, selection, image, offset) { menuAt = null } }
                 val position = buildString {
                     append(s.imageOf(selection.frameIndex + 1, selection.node.frames.size))
                     if (frame.versions.size > 1) append(" · ").append(s.version(letter(selection.versionIndex)))
@@ -267,18 +270,70 @@ private fun OriginStage(image: Image, label: String, prompt: String?, ui: Projec
         val ratio = ratioOf(image)
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
+            var menuAt by remember { mutableStateOf<IntOffset?>(null) }
             ProjectImage(
                 store.image(image.file),
-                Modifier.width(width).aspectRatio(ratio).border(1.dp, Kaid.colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
+                Modifier.width(width).aspectRatio(ratio).border(1.dp, Kaid.colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image }
+                    .onSecondaryPress { menuAt = it },
                 maxSize = 2048,
                 description = label,
             ) {
+                menuAt?.let { offset ->
+                    // The image is another node's, which the strip starts from: it is exported or its prompt copied here, not changed.
+                    val actions = LocalImageActions.current
+                    val s = strings
+                    KaidMenu(
+                        menu {
+                            action(s.exportImage) { actions?.export(image) }
+                            action(s.copyPrompt, enabled = !prompt.isNullOrEmpty()) { prompt?.let { actions?.copyPrompt(it) } }
+                        },
+                        onDismiss = { menuAt = null },
+                        offset = offset,
+                    )
+                }
                 Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
                     Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
     }
+}
+
+/** Calls [onPress] with where the secondary button (the right click) pressed this element. */
+private fun Modifier.onSecondaryPress(onPress: (IntOffset) -> Unit): Modifier = onPointerEvent(PointerEventType.Press) { event ->
+    if (event.button == PointerButton.Secondary) {
+        val p = event.changes.first().position
+        onPress(IntOffset(p.x.toInt(), p.y.toInt()))
+    }
+}
+
+/**
+ * The menu of the image on a strip's stage, the version of a frame that is selected: the film's menu of its frame, with those of its version
+ * when the frame has several.
+ */
+@Composable
+private fun StageImageMenu(project: Project, selection: Resolved, image: Image, offset: IntOffset, onDismiss: () -> Unit) {
+    val s = strings
+    val actions = LocalImageActions.current ?: return
+    val node = selection.node
+    val frame = selection.frame ?: return
+    val index = selection.frameIndex
+    val v = selection.versionIndex
+    val several = frame.versions.size > 1
+    KaidMenu(
+        menu {
+            action(s.exportImage) { actions.export(image) }
+            action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
+            if (several && !project.hasContinuation(node, index) && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, index, v) }
+            divider()
+            if (several) {
+                action(s.deleteVersion, danger = true, enabled = project.canDeleteVersion(node.id, index, v)) { actions.deleteVersion(node, index, v) }
+            }
+            action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
+        },
+        onDismiss = onDismiss,
+        offset = offset,
+    )
 }
 
 /**

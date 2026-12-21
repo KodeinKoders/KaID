@@ -377,6 +377,27 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': in the default one, the line, the versions and the composer leave the stage no height.
+    fun theImageOnTheStageHasTheMenuOfItsFrame() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val frame = session.project.value.node(sample.strip).frames[1]
+        ui.select(sample.strip)
+        ui.selectFrame(frame.id, 0)
+        screen(this)
+        onNodeWithContentDescription(frame.title).performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.exportImage).assertExists()
+        onNodeWithText(French.copyPrompt).assertExists()
+        onNodeWithText(French.deleteImageAndAfter).assertExists()
+        // Version A of an image that has two: the menu deletes it alone too.
+        onNodeWithText(French.deleteVersion).performClick()
+        waitForIdle()
+        assertTrue(
+            ui.confirm != null || session.project.value.node(sample.strip).frames[1].versions.size == 1,
+            "Deleting the version is asked, or done",
+        )
+    }
+
+    @Test
     fun aSegmentationIsRunAndAcceptedIntoTheTree() = runComposeUiTest {
         ui.select(sample.strip)
         ui.selectFrame(sample.frame3, 0)
