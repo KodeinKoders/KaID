@@ -5,6 +5,7 @@ package app.kaid
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.test.performTextInput
@@ -528,6 +530,27 @@ class ProjectInteractionTest {
         onNodeWithText(French.objectsOf(frames + 1)).assertExists()
         assertEquals(before, session.project.value.nodes.size)
         assertTrue(bodies.last().contains("Segment"), "The request asks for a segmentation")
+    }
+
+    @Test
+    // A window as big as the renders': the tool's panel is on the right of the stage.
+    fun commandEnterInTheInstructionsOfLayersRunsThem() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        screen(this)
+        val frames = session.project.value[sample.strip]!!.frames.size
+        onNodeWithText(French.layers).performClick()
+        waitForIdle()
+        // The button says its keys.
+        onAllNodesWithText(app.kaid.ui.SUBMIT_SHORTCUT, substring = true).onFirst().assertExists()
+        val field = onNode(hasSetTextAction() and hasText(French.instructionsPlaceholder, substring = true))
+        field.performClick()
+        field.performTextInput("Le phare seul au premier plan")
+        // The placeholder went with the first letter: the field is found by its text.
+        onNode(hasSetTextAction() and hasText("Le phare seul", substring = true)).performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        waitForIdle()
+        assertEquals(null, ui.toolPanel)
+        waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
+        assertTrue(bodies.last().contains("Le phare seul au premier plan"), "The instructions go with the request")
     }
 
     @Test

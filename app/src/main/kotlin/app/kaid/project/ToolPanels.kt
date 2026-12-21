@@ -46,6 +46,7 @@ import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
 import app.kaid.ui.ProjectImage
+import app.kaid.ui.SUBMIT_SHORTCUT
 import app.kaid.ui.TextInput
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
@@ -130,25 +131,26 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
             )
         }
         else -> {
+            val run = {
+                val action = if (tool.operation == Operation.Layers) {
+                    Action.Layers(tool.ref.node, source.id, details.trim(), params)
+                } else {
+                    Action.Segmentation(tool.ref.node, source.id, details.trim(), params)
+                }
+                val title = if (tool.operation == Operation.Layers) s.layersFrame else s.objectsFrame
+                ui.session.start(action, 1, title = title)?.let { placed ->
+                    ui.toolPanel = null
+                    ui.selectTarget(placed)
+                }
+            }
             FieldLabel(s.instructions)
-            TextInput(details, { details = it }, Modifier.fillMaxWidth(), placeholder = s.instructionsPlaceholder, singleLine = false, minLines = 2)
-            if (tool.operation == Operation.Segmentation) Text(s.segmentationHint, color = colors.muted, fontSize = 12.sp)
-            KaidButton(
-                s.run,
-                onClick = {
-                    val action = if (tool.operation == Operation.Layers) {
-                        Action.Layers(tool.ref.node, source.id, details.trim(), params)
-                    } else {
-                        Action.Segmentation(tool.ref.node, source.id, details.trim(), params)
-                    }
-                    val title = if (tool.operation == Operation.Layers) s.layersFrame else s.objectsFrame
-                    ui.session.start(action, 1, title = title)?.let { placed ->
-                        ui.toolPanel = null
-                        ui.selectTarget(placed)
-                    }
-                },
-                primary = true,
+            // ⌘↩ in the field runs the tool, as in the composer.
+            TextInput(
+                details, { details = it }, Modifier.fillMaxWidth(), placeholder = s.instructionsPlaceholder, singleLine = false, minLines = 2,
+                onSubmit = { run() },
             )
+            if (tool.operation == Operation.Segmentation) Text(s.segmentationHint, color = colors.muted, fontSize = 12.sp)
+            KaidButton(s.run, onClick = { run() }, primary = true, shortcut = SUBMIT_SHORTCUT, shortcutInLabel = true)
         }
     }
 }
