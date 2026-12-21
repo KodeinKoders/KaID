@@ -417,7 +417,7 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the result's panel is beside its image on the stage.
-    fun theThoughtsOfTheLayersAreInABoxThatTheUserOpens() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun theThoughtsOfTheLayersAreInTheRightPanelNotOnTheStage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
         val id = session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!
@@ -427,9 +427,9 @@ class ProjectInteractionTest {
         val thought = "Synthesizing minimalist coastal scene"
         onAllNodesWithText(thought, substring = true).assertCountEquals(0)
         onNodeWithText(French.exportPngs).assertExists()
-        onNodeWithText(French.resultThoughts).performClick()
+        onNodeWithText(French.tabThoughts).performClick()
         waitForIdle()
-        onAllNodesWithText(thought, substring = true).onFirst().assertExists()
+        onAllNodesWithText(thought, substring = true).assertCountEquals(1)
         // The result is under its image in the line: a click there shows it again, after the image.
         ui.closeResult()
         waitForIdle()

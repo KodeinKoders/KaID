@@ -30,13 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -91,7 +88,8 @@ internal fun resultNames(result: ToolResult, s: Strings): List<String> = result.
 
 /**
  * A tool's result, on the stage in place of its image: the layers stacked, or the objects over the image they were cut from, and beside them,
- * the thoughts, the list of the images (shown or hidden, checked or not) and what can be done with them. While its call runs, the call.
+ * the list of the images (shown or hidden, checked or not) and what can be done with them. While its call runs, the call. Its thoughts are in
+ * the right panel's tab, as those of an image.
  */
 @Composable
 internal fun ResultStage(project: Project, attached: AttachedResult, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>, modifier: Modifier) {
@@ -148,7 +146,6 @@ internal fun ResultStage(project: Project, attached: AttachedResult, ui: Project
                     }
                     IconButton(Icons.Close, s.close, onClick = { ui.closeResult() }, iconSize = 14.dp, shortcut = s.escapeKey)
                 }
-                ResultThoughts(result, store)
                 if (segmentation) {
                     ObjectList(result, names, chosen, store) { i -> chosen = if (i in chosen) chosen - i else chosen + i }
                 } else {
@@ -313,32 +310,6 @@ private fun ResultThumb(result: ToolResult, selected: Boolean, ui: ProjectUi, st
                 onDismiss = { menuAt = null },
                 offset = offset,
             )
-        }
-    }
-}
-
-/**
- * The thoughts of the call that made [result], in a box that the user opens: closed at first, the results come first. Nothing when the call
- * brought none (the thoughts were not asked, or not kept).
- */
-@Composable
-private fun ResultThoughts(result: ToolResult, store: ProjectStore) {
-    val colors = Kaid.colors
-    val s = strings
-    val thoughts = result.thoughts.filter { it.text.isNotBlank() || it.image != null }
-    if (thoughts.isEmpty()) return
-    var open by remember(result.id) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
-        Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.pointerHoverIcon(PointerIcon.Hand).padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Chevron, colors.muted, 12.dp, Modifier.rotate(if (open) 90f else 0f))
-            Spacer(Modifier.width(8.dp))
-            Text(s.resultThoughts, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.weight(1f))
-        }
-        if (open) {
-            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) { ThoughtList(thoughts, store) }
         }
     }
 }

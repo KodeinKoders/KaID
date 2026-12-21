@@ -88,7 +88,7 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 when (ui.tab) {
                     SideTab.Params -> ParamsTab(ui.params, onChange = { ui.params = it }, store = store)
-                    SideTab.Thoughts -> ThoughtsTab(selection, ui, store, calls)
+                    SideTab.Thoughts -> ThoughtsTab(project, selection, ui, store, calls)
                     SideTab.Info -> InfoTab(project, selection, store)
                 }
             }
@@ -265,9 +265,12 @@ internal fun addReferences(store: ProjectStore, params: Params, files: List<Path
     return params.copy(references = params.references + names)
 }
 
-/** The thoughts of the selected image, or those that come while it is drawn. */
+/**
+ * The thoughts of the selected image, or those that come while it is drawn; those of the tool's result on the stage when one is ([ResultStage]
+ * leaves them here).
+ */
 @Composable
-private fun ThoughtsTab(selection: Resolved?, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>) {
+private fun ThoughtsTab(project: Project, selection: Resolved?, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>) {
     val colors = Kaid.colors
     val s = strings
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,6 +278,20 @@ private fun ThoughtsTab(selection: Resolved?, ui: ProjectUi, store: ProjectStore
         Text(" : " + if (ui.params.includeThoughts) s.thoughtsEnabled else s.thoughtsDisabled, color = colors.muted, fontSize = 12.sp)
     }
     Spacer(Modifier.height(12.dp))
+    val result = ui.shownResult(project)?.result
+    if (result != null) {
+        val live = calls.filter { it.step == result.id }
+        when {
+            live.isNotEmpty() -> {
+                Text(s.liveThoughts, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(6.dp))
+                ThoughtText(live.joinToString("\n\n") { it.thoughts }.trim().ifEmpty { "…" })
+            }
+            result.thoughts.isEmpty() -> Text(if (!result.params.includeThoughts) s.thoughtsHidden else s.noThoughts, color = colors.muted, fontSize = 12.sp)
+            else -> ThoughtList(result.thoughts, store)
+        }
+        return
+    }
     val running = calls.filter { call ->
         val step = selection?.frame?.id
         if (step != null) call.step == step else call.node == selection?.node?.id
