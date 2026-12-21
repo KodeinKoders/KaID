@@ -438,6 +438,30 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the list of the layers is beside the stage.
+    fun aFrameOfLayersIsShownWholeWithAnEyeForEachLayerOrOneLayerAsAVersion() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val target = session.start(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), 1, title = French.layersFrame)!!
+        waitUntil(timeoutMillis = 10_000) { session.calls.value.isEmpty() }
+        ui.selectTarget(target)
+        screen(this)
+        // The frame as a whole, as a click on it in the line shows it: its layers stacked, each with its eye.
+        val background = French.layerBackground
+        onNodeWithContentDescription("${French.showHide} · $background").performClick()
+        waitForIdle()
+        assertEquals(setOf(0), ui.hiddenParts[target.frame])
+        // A layer of the row of versions is shown alone, without the list.
+        onNodeWithContentDescription(background).performClick()
+        waitForIdle()
+        assertEquals(0, ui.version)
+        onNodeWithContentDescription("${French.showHide} · $background").assertDoesNotExist()
+        // The frame again: whole, the layer still hidden.
+        runOnIdle { ui.selectFrame(target.frame) }
+        waitForIdle()
+        onNodeWithContentDescription("${French.showHide} · $background").assertExists()
+        assertEquals(setOf(0), ui.hiddenParts[target.frame])
+    }
+
+    @Test
     fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)
@@ -527,7 +551,8 @@ class ProjectInteractionTest {
         assertEquals(French.objectsFrame, frame.title)
         assertTrue(frame.versions.isNotEmpty())
         assertEquals(frame.id, ui.frame)
-        onNodeWithText(French.objectsOf(frames + 1)).assertExists()
+        // Over the list of the objects, beside the frame shown whole, and on the row of its versions.
+        onAllNodesWithText(French.objectsOf(frames + 1)).assertCountEquals(2)
         assertEquals(before, session.project.value.nodes.size)
         assertTrue(bodies.last().contains("Segment"), "The request asks for a segmentation")
     }

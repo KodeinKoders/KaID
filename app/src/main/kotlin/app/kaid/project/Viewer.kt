@@ -70,6 +70,7 @@ import app.kaid.core.canDeleteVersion
 import app.kaid.core.hasContinuation
 import app.kaid.core.position
 import app.kaid.ui.Icon
+import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
@@ -222,6 +223,10 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
         }
         return
     }
+    if (frame != null && frame.hasParts && ui.version == null) {
+        PartsStage(project, selection, frame, ui, store, modifier)
+        return
+    }
     Stage(frame?.prompt, ui, modifier) {
         if (frame == null || image == null) return@Stage
         val ratio = ratioOf(image)
@@ -280,6 +285,83 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
                         Spacer(Modifier.width(8.dp))
                         Toggle(ui.showSegmentation, { ui.showSegmentation = it })
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A frame of layers or objects as a whole, on the stage: all of them stacked in their order (the background under), on the squares of what is
+ * transparent, or over the image they were cut from ("Show the segmentation"); on the left, the list of them from the top down, each shown or
+ * hidden by its eye ([ProjectUi.hiddenParts]).
+ */
+@Composable
+private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    val hidden = ui.hiddenParts[frame.id].orEmpty()
+    val segmentation = frame.operation == Operation.Segmentation
+    Row(modifier.fillMaxWidth().background(colors.stage)) {
+        VerticallyScrollableContainer(scrollState = rememberScrollState(), modifier = Modifier.width(240.dp).fillMaxHeight().background(colors.panel)) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (segmentation) s.objectsOf(selection.frameIndex + 1) else s.layersOf(selection.frameIndex + 1),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
+                )
+                // The top layer first, as an editor lists them.
+                for (v in frame.versions.indices.reversed()) {
+                    val image = frame.versions[v]
+                    val shown = v !in hidden
+                    val name = versionName(frame, v, s)
+                    Row(
+                        Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))
+                            .padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(if (shown) Icons.Eye else Icons.EyeOff, "${s.showHide} · $name", onClick = { ui.togglePart(frame.id, v) })
+                        Spacer(Modifier.width(6.dp))
+                        ProjectImage(store.image(image.file), Modifier.size(56.dp, 32.dp).alpha(if (shown) 1f else 0.4f), maxSize = 120)
+                        Spacer(Modifier.width(8.dp))
+                        Text(name, color = if (shown) colors.text else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
+        Stage(frame.prompt, ui, Modifier.weight(1f)) {
+            val first = frame.versions.first()
+            val ratio = ratioOf(first)
+            val source = if (segmentation) sourceOf(project, selection) else null
+            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                val width = minOf(maxWidth, maxHeight * ratio, 1200.dp)
+                var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+                Box(
+                    Modifier.width(width).aspectRatio(ratio).border(1.dp, colors.line, RoundedCornerShape(4.dp)).onSecondaryPress { menuAt = it }
+                        .semantics { contentDescription = frame.title },
+                ) {
+                    if (segmentation && ui.showSegmentation && source != null) {
+                        ProjectImage(store.image(source.file), Modifier.fillMaxSize().alpha(0.35f), maxSize = 2048)
+                    } else {
+                        app.kaid.ui.Checkerboard(Modifier.fillMaxSize())
+                    }
+                    frame.versions.forEachIndexed { v, image ->
+                        if (v !in hidden) ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 2048, checkerboard = false)
+                    }
+                    Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text(s.imageOf(selection.frameIndex + 1, selection.node.frames.size), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (segmentation && source != null) {
+                        Row(
+                            Modifier.align(Alignment.TopEnd).padding(8.dp).background(Color(0xB30F1014), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(s.showSegmentation, color = Color.White, fontSize = 11.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Toggle(ui.showSegmentation, { ui.showSegmentation = it })
+                        }
+                    }
+                    menuAt?.let { offset -> selection.image?.let { StageImageMenu(project, selection, it, ui, store, offset) { menuAt = null } } }
                 }
             }
         }
@@ -814,7 +896,8 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
         Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in 0 until maxOf(frame.versions.size, frame.count)) {
                 val image = frame.versions.getOrNull(v)
-                val checked = v == selection.versionIndex && image != null
+                // A frame of layers or objects shown whole has none of them checked.
+                val checked = v == selection.versionIndex && image != null && !(frame.hasParts && ui.version == null)
                 var menuAt by remember { mutableStateOf<IntOffset?>(null) }
                 val name = versionName(frame, v, s)
                 // A layer or an object is named under its thumbnail, as the model called it.

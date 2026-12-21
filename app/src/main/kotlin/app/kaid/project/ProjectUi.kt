@@ -56,7 +56,10 @@ internal class ProjectUi(val session: ProjectSession) {
     var frame by mutableStateOf<StepId?>(null)
         private set
 
-    /** The version of [frame] that is shown; null for the retained one. */
+    /**
+     * The version of [frame] that is shown; null for the retained one, or, for a frame of layers or objects, all of them together (a click on the
+     * frame in the line, rather than on one of its versions).
+     */
     var version by mutableStateOf<Int?>(null)
         private set
 
@@ -136,6 +139,15 @@ internal class ProjectUi(val session: ProjectSession) {
     fun unmark() {
         marked = emptySet()
         anchor = null
+    }
+
+    /** The layers or the objects that the stage hides, by frame: their indexes in its versions. */
+    var hiddenParts by mutableStateOf(mapOf<StepId, Set<Int>>())
+
+    /** Shows the layer or object [index] of [frame] on the stage if it is hidden, hides it otherwise. */
+    fun togglePart(frame: StepId, index: Int) {
+        val hidden = hiddenParts[frame].orEmpty()
+        hiddenParts = hiddenParts + (frame to if (index in hidden) hidden - index else hidden + index)
     }
 
     /** The node whose name is edited in the tree (F2). */
