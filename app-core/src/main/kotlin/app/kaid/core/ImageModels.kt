@@ -39,7 +39,7 @@ public data class ImageModel(
 public object ImageModels {
     /**
      * The formats of `imageConfig.aspectRatio`, from the widest to the tallest: those of Google's guide for Nano Banana 3 and 2.1, more than the
-     * design's six. Flash-Lite, which the guide does not list, took 2:3 and 1:4 (`ECARTS-API.adoc`).
+     * design's six. Flash-Lite, which the guide does not list, took 2:3, 1:4, 1:8, 4:1 and 8:1 (`ECARTS-API.adoc`).
      */
     public val aspectRatios: List<String> = listOf(
         "8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4",

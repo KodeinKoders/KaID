@@ -120,20 +120,22 @@ class LiveApiTest {
     }
 
     /**
-     * The portrait formats of Flash-Lite, whose list Google's guide does not give: a common one (2:3) and one of the newest, very tall (1:4).
-     * Each must be accepted, and the image must have that format.
+     * The formats of Flash-Lite that Google's guide does not list: a common portrait one (2:3) and the newest, very tall or very wide (1:4,
+     * 1:8, 4:1, 8:1). Each must be accepted, and the image must have that format.
      */
     @Test
-    fun thePortraitFormatsOfFlashLite() = runBlocking {
+    fun theFormatsOfFlashLite() = runBlocking {
         assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
-        for ((ratio, expected) in listOf("2:3" to 2.0 / 3, "1:4" to 1.0 / 4)) {
+        val only = System.getenv("KAID_LIVE_RATIOS")?.split(',')
+        val ratios = listOf("2:3" to 2.0 / 3, "1:4" to 1.0 / 4, "1:8" to 1.0 / 8, "4:1" to 4.0, "8:1" to 8.0).filter { only == null || it.first in only }
+        for ((ratio, expected) in ratios) {
             val params = Params(model = ImageModels.nanoBanana2Lite.id, imageSize = "1K", aspectRatio = ratio)
             val call = session.start(Action.Generate("A tall red lighthouse on a rock, flat illustration", params), 1)!!
             settle()
             val image = images(call.node).single()
             val actual = image.width.toDouble() / image.height
             println("Flash-Lite $ratio: ${image.width}×${image.height}")
-            assertTrue(kotlin.math.abs(actual - expected) < 0.05, "Flash-Lite at $ratio made a ${image.width}×${image.height} image")
+            assertTrue(kotlin.math.abs(actual / expected - 1) < 0.05, "Flash-Lite at $ratio made a ${image.width}×${image.height} image")
         }
     }
 

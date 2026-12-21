@@ -49,7 +49,7 @@ scripts/install.sh              # builds the bundle and installs it in ~/Applica
 Write `{"version":1,"settings":{"welcomed":true}}` in `<scratch dir>/settings.json` to skip the welcome window.
 
 **`.nano-banana-test.env` holds a real, paid API key: it is in `.gitignore`, never commit it, never print it.**
-`KAID_LIVE_TESTS=1 ./gradlew :app-core:test --tests app.kaid.core.LiveApiTest` calls the real API once per operation, at 1K (add `KAID_LIVE_KEEP=1` to keep the project in `app-core/build/live`). It costs money: only when asked, or when the Gemini code changed.
+`KAID_LIVE_TESTS=1 ./gradlew :app-core:test --tests app.kaid.core.LiveApiTest` calls the real API once per operation, at 1K (add `KAID_LIVE_KEEP=1` to keep the project in `app-core/build/live`, `KAID_LIVE_RATIOS=1:8,4:1` to try only these formats of Flash-Lite). It costs money: only when asked, or when the Gemini code changed.
 
 ## Tests
 
