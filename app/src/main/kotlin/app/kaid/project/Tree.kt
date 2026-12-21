@@ -2,7 +2,6 @@ package app.kaid.project
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +36,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -50,9 +52,9 @@ import app.kaid.core.Project
 import app.kaid.core.ProjectStore
 import app.kaid.core.counts
 import app.kaid.ui.HoverRow
+import app.kaid.ui.Icon
 import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
-import app.kaid.ui.Icon
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidMenu
 import app.kaid.ui.MenuEntry
@@ -87,7 +89,8 @@ internal fun originNumber(project: Project, node: Node): Int? {
 
 /**
  * The left panel: the project's name and the button of a new discussion, the tree of the nodes, and the counts at the bottom. A right click on a
- * row opens the node's menu ([nodeMenu]); F2 renames the selected node, ⌫ deletes it.
+ * row opens the node's menu ([nodeMenu]); F2 renames the selected node, ⌫ deletes it. ⌘-click and ⇧-click choose several nodes
+ * ([ProjectUi.marked]), whose menu ([nodesMenu]) exports or deletes them all.
  */
 @Composable
 internal fun TreePanel(
@@ -118,8 +121,9 @@ internal fun TreePanel(
             }
             VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    val order = rows.map { it.node.id }
                     for (row in rows) {
-                        TreeRowView(project, row, ui, store, actions)
+                        TreeRowView(project, row, order, ui, store, actions)
                     }
                 }
             }
@@ -136,27 +140,38 @@ internal fun TreePanel(
 }
 
 @Composable
-private fun TreeRowView(project: Project, row: TreeRow, ui: ProjectUi, store: ProjectStore, actions: NodeActions) {
+private fun TreeRowView(project: Project, row: TreeRow, order: List<NodeId>, ui: ProjectUi, store: ProjectStore, actions: NodeActions) {
     val colors = Kaid.colors
     val s = strings
     val node = row.node
-    // The strip shown from an image of a root is the one marked, rather than the root.
-    val selected = ui.shownNode(project) == node.id
+    val marked = ui.markedIn(project)
+    // The strip shown from an image of a root is the one marked, rather than the root; when several are chosen, they are.
+    val selected = if (marked.size > 1) node.id in marked else ui.shownNode(project) == node.id
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
+    var menuOfMarked by remember { mutableStateOf(false) }
+    // A press with ⌘ or ⇧ chooses the node with the others: the click that follows it does not select it alone.
+    var markedByPress by remember { mutableStateOf(false) }
     val model = ImageModels.of(node.model)
     Box {
         HoverRow(
             selected = selected,
-            onClick = { ui.select(node.id, project) },
+            onClick = {
+                if (markedByPress) markedByPress = false else ui.select(node.id, project)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 7.dp, vertical = 0.dp)
                 .height(40.dp)
                 .onPointerEvent(PointerEventType.Press) { event ->
+                    val keys = event.keyboardModifiers
                     if (event.button == PointerButton.Secondary) {
-                        ui.select(node.id, project)
+                        menuOfMarked = marked.size > 1 && node.id in marked
+                        if (!menuOfMarked) ui.select(node.id, project)
                         val position = event.changes.first().position
                         menuAt = IntOffset(position.x.toInt(), position.y.toInt())
+                    } else if (keys.isMetaPressed || keys.isShiftPressed) {
+                        markedByPress = true
+                        ui.mark(node.id, order, range = keys.isShiftPressed && !keys.isMetaPressed, project)
                     }
                 },
         ) {
@@ -215,7 +230,8 @@ private fun TreeRowView(project: Project, row: TreeRow, ui: ProjectUi, store: Pr
             }
         }
         menuAt?.let { offset ->
-            KaidMenu(nodeMenu(project, node, actions, s), onDismiss = { menuAt = null }, offset = offset)
+            val entries = if (menuOfMarked) nodesMenu(project, ui.markedIn(project), actions, s) else nodeMenu(project, node, actions, s)
+            KaidMenu(entries, onDismiss = { menuAt = null }, offset = offset)
         }
     }
 }
@@ -258,6 +274,22 @@ internal interface NodeActions {
     fun export(node: NodeId)
     fun copyPrompt(node: NodeId)
     fun delete(node: NodeId)
+
+    /** Exports the image of each node of [nodes] (its last one) into a folder that the user chooses. */
+    fun exportAll(nodes: List<NodeId>)
+
+    /** Deletes [nodes] and what starts from them, once the user confirmed. */
+    fun deleteAll(nodes: List<NodeId>)
+}
+
+/** The menu of several nodes chosen together in the tree: what applies to them all, export and delete. */
+internal fun nodesMenu(project: Project, nodes: List<NodeId>, actions: NodeActions, s: app.kaid.ui.Strings): List<MenuEntry> {
+    val withImage = nodes.count { project[it]?.thumbnail != null }
+    return app.kaid.ui.menu {
+        action(if (withImage > 1) s.exportImages(withImage) else s.exportImage, "⌘E", enabled = withImage > 0) { actions.exportAll(nodes) }
+        divider()
+        action(s.deleteNodes(nodes.size), "⌫", danger = true) { actions.deleteAll(nodes) }
+    }
 }
 
 /**

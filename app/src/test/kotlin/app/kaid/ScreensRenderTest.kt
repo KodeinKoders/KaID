@@ -115,6 +115,16 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun severalNodesChosenInTheTree() {
+        warm()
+        val ui = ui()
+        val project = session.project.value
+        ui.select(sample.strip)
+        ui.mark(project.nodes.first { it.displayName == "Upscale 4K" }.id, project.nodes.map { it.id }, range = false)
+        render("project-marked-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
     fun theBranchesAtTheEndOfAStrip() {
         warm()
         session.update { it.copy(nodes = it.nodes + sample.branchesOfTheStorm()) }

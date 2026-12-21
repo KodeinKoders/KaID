@@ -179,6 +179,25 @@ class StripsTest {
     }
 
     @Test
+    fun deletingSeveralBranchesAtOnceJoinsEveryStripLeftWithOneChild() {
+        val (project, node) = strip(frame("a"), frame("b"), frame("c"))
+        val c = project.node(node).frames.last().shown!!
+        val (withKids, _) = project.place(node, c.id, listOf(frame("k1"), frame("k2")))
+        val (placed, placement) = withKids.place(node, withKids.node(node).frames.first().shown!!.id, listOf(frame("x")))
+        val x = placement.targets.single().node
+        val rest = placed.children(node).first()
+        val k1 = placed.children(rest.id).first()
+        // x leaves the strip with rest alone, k1 leaves rest with k2 alone: everything joins in the strip, rest and k2 with it.
+        val deleted = placed.deleteNodes(listOf(x, k1.id))
+        assertEquals(listOf("a", "b", "c", "k2"), deleted.node(node).frames.map { it.title })
+        assertTrue(deleted.children(node).isEmpty())
+        deleted.checkRules()
+        // A node and one under it: the one under goes with it.
+        assertNull(placed.deleteNodes(listOf(rest.id, k1.id))[rest.id])
+        assertEquals(listOf("a", "x"), placed.deleteNodes(listOf(rest.id, k1.id)).node(node).frames.map { it.title })
+    }
+
+    @Test
     fun deletingAChildOfARootKeepsTheOtherAsANode() {
         val (project, root) = discussion()
         val image = root.rootImages.first()

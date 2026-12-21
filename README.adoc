@@ -38,6 +38,7 @@ Continuing from a version that is not the retained one starts a sibling strip.
 The line shows a branch where the next image will leave it, whose tooltip says which of these will happen before you click.
 * The tree on the left shows the discussions and their strips, with the image that each strip starts from.
 Rename, duplicate or delete a node from its right-click menu; an image of a strip, in its line or big on the stage, has "Delete this image and what follows".
+⌘-click and ⇧-click choose several nodes in the tree: their right-click menu, ⌫ and ⌘E export or delete them all.
 
 === The tools
 

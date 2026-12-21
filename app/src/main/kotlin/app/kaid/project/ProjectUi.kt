@@ -92,6 +92,51 @@ internal class ProjectUi(val session: ProjectSession) {
 
     var showSegmentation by mutableStateOf(false)
 
+    /**
+     * The nodes chosen together in the tree, two or more (⌘-click, ⇧-click): the menu of their rows, ⌫ and ⌘E act on them all. Empty when only
+     * [node] is chosen. The window keeps showing [node].
+     */
+    var marked by mutableStateOf(setOf<NodeId>())
+        private set
+
+    /** Where a ⇧-click's range starts: the node ⌘-clicked last, or the one shown. */
+    private var anchor: NodeId? = null
+
+    /** The nodes of [marked] that [project] still has, in its order. */
+    fun markedIn(project: Project): List<NodeId> = if (marked.isEmpty()) emptyList() else project.nodes.map { it.id }.filter { it in marked }
+
+    /**
+     * A click with ⌘ or ⇧ ([range]) on [id] in the tree, whose rows are [order]: ⌘ adds the node to the chosen ones or takes it away, ⇧ chooses
+     * the rows from the anchor to it. When one node is left chosen, it is the selection again.
+     */
+    fun mark(id: NodeId, order: List<NodeId>, range: Boolean, project: Project = session.project.value) {
+        val shown = shownNode(project)
+        val chosen = if (range) {
+            val from = order.indexOf(anchor ?: shown)
+            val to = order.indexOf(id)
+            if (from < 0 || to < 0) setOf(id) else order.subList(minOf(from, to), maxOf(from, to) + 1).toSet()
+        } else {
+            anchor = id
+            val current = marked.ifEmpty { setOfNotNull(shown) }
+            if (id in current) current - id else current + id
+        }
+        when (chosen.size) {
+            0 -> marked = emptySet()
+            1 -> {
+                val only = chosen.single()
+                if (only != shown) select(only, project)
+                marked = emptySet()
+            }
+            else -> marked = chosen
+        }
+    }
+
+    /** Forgets the nodes chosen together: only [node] is chosen. */
+    fun unmark() {
+        marked = emptySet()
+        anchor = null
+    }
+
     /** The node whose name is edited in the tree (F2). */
     var renaming by mutableStateOf<NodeId?>(null)
 
@@ -120,6 +165,7 @@ internal class ProjectUi(val session: ProjectSession) {
     fun select(node: NodeId?, project: Project = session.project.value) {
         this.node = node
         drafting = false
+        unmark()
         frame = null
         version = null
         rootImage = null
@@ -231,6 +277,7 @@ internal class ProjectUi(val session: ProjectSession) {
      */
     fun startNewDiscussion() {
         drafting = true
+        unmark()
         node = null
         frame = null
         version = null

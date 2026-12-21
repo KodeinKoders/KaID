@@ -250,6 +250,16 @@ public fun Project.deleteNode(id: NodeId): Project {
     return project.mergeSingleChild(parent.id)
 }
 
+/**
+ * Deletes the nodes [ids] and everything under them, all at once: the strips left with one child are joined as [deleteNode] does, the deepest
+ * first, so that a strip joined to its parent brings what was joined to it. Deleted one by one, a joined strip's id would be gone before its turn.
+ */
+public fun Project.deleteNodes(ids: Collection<NodeId>): Project {
+    val gone = ids.flatMap { subtree(it) }.map { it.id }.toSet()
+    val parents = ids.mapNotNull { get(it)?.parent }.filter { it !in gone }.distinct().sortedByDescending { ancestors(it).size }
+    return parents.fold(copy(nodes = nodes.filter { it.id !in gone })) { project, parent -> project.mergeSingleChild(parent) }
+}
+
 /** Joins the only child of the strip [id] to its end, when it has only one. */
 internal fun Project.mergeSingleChild(id: NodeId): Project {
     val parent = get(id) ?: return this

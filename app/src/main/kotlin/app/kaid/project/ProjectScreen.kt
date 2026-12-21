@@ -49,6 +49,7 @@ import app.kaid.core.Project
 import app.kaid.core.Tool
 import app.kaid.core.deleteFrom
 import app.kaid.core.deleteNode
+import app.kaid.core.deleteNodes
 import app.kaid.core.deleteRootImage
 import app.kaid.core.deleteVersion
 import app.kaid.core.duplicate
@@ -121,15 +122,20 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
 
 /**
  * What a key does in a project's window when nothing else took it (a field takes its letters and ⌫): ↩ makes a variation of the selected image,
- * M opens the mask editor, F2 renames the node, ⌫ deletes it, ⌘E exports the image, Escape closes what is open.
+ * M opens the mask editor, F2 renames the node, ⌫ deletes it, ⌘E exports the image, Escape closes what is open. With several nodes chosen in the
+ * tree, ⌫ and ⌘E act on them all, and Escape keeps only the one shown.
  */
 internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown) return false
     val project = ui.session.project.value
     val node = ui.node ?: return false
     val actions = WindowNodeActions(ui)
+    val marked = ui.markedIn(project).takeIf { it.size > 1 }
     return when {
         event.key == Key.Escape && ui.zoomed != null -> { ui.zoomed = null; true }
+        event.key == Key.Escape && marked != null -> { ui.unmark(); true }
+        marked != null && event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
+        marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isMetaPressed -> { actions.deleteAll(marked); true }
         event.key == Key.Escape && ui.toolPanel != null -> { ui.toolPanel = null; true }
         event.key == Key.Escape && ui.rootImage != null -> { ui.selectRootImage(null); true }
         event.key == Key.F2 -> { actions.startRename(node); true }
@@ -200,6 +206,39 @@ private class WindowNodeActions(private val ui: ProjectUi) : NodeActions {
             val parent = n.parent
             session.update { it.deleteNode(node) }
             ui.select(parent ?: session.project.value.roots.firstOrNull()?.id)
+        }
+    }
+
+    override fun exportAll(nodes: List<NodeId>) {
+        val images = nodes.mapNotNull { id -> project[id]?.let { n -> n.thumbnail?.let { n to it } } }
+        if (images.isEmpty()) return
+        val folder = chooseFolder(s.exportImages(images.size)) ?: return
+        val used = HashSet<String>()
+        try {
+            for ((node, image) in images) {
+                // Each file is named after its node, the first free name of the folder.
+                val base = node.displayName.replace(Regex("[/\\\\:*?\"<>|]"), "-").trim().ifEmpty { image.file.substringBeforeLast('.') }
+                val extension = image.file.substringAfterLast('.', "png")
+                val name = generateSequence(1) { it + 1 }
+                    .map { if (it == 1) "$base.$extension" else "$base $it.$extension" }
+                    .first { it !in used && !Files.exists(folder.resolve(it)) }
+                used += name
+                Files.copy(session.store.image(image.file), folder.resolve(name))
+            }
+            ui.toast = "✓ ${s.imagesExported(images.size)}"
+        } catch (e: Exception) {
+            ui.toast = e.message
+        }
+    }
+
+    override fun deleteAll(nodes: List<NodeId>) {
+        if (nodes.isEmpty()) return
+        ui.confirm = Confirmation(s.deleteNodes(nodes.size), s.confirmDeleteNodes(nodes.size), s.delete) {
+            val before = project
+            val parents = nodes.mapNotNull { before[it]?.parent }
+            session.update { it.deleteNodes(nodes) }
+            val after = session.project.value
+            ui.select(parents.firstOrNull { after[it] != null } ?: after.roots.firstOrNull()?.id)
         }
     }
 }

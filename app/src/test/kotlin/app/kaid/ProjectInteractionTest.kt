@@ -18,6 +18,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.geometry.Offset
@@ -374,6 +375,57 @@ class ProjectInteractionTest {
         waitForIdle()
         onNodeWithText(French.duplicateBranch).performClick()
         waitUntil(timeoutMillis = 5_000) { session.project.value.nodes.size == before + 1 }
+    }
+
+    @Test
+    fun severalNodesChosenWithCommandAndShiftAreDeletedTogether() = runComposeUiTest {
+        val project = session.project.value
+        fun id(name: String) = project.nodes.first { it.displayName == name }.id
+        val night = id("Version de nuit")
+        val upscale = id("Upscale 4K")
+        ui.select(sample.strip)
+        screen(this)
+        fun clickWith(key: Key, name: String) {
+            onRoot().performKeyInput { keyDown(key) }
+            onAllNodesWithText(name).onFirst().performMouseInput { click() }
+            onRoot().performKeyInput { keyUp(key) }
+            waitForIdle()
+        }
+        // ⌘ adds a node to the one shown; ⇧ takes the rows from the last one ⌘-clicked.
+        clickWith(Key.MetaLeft, "Version de nuit")
+        assertEquals(setOf(sample.strip, night), ui.marked)
+        assertEquals(sample.strip, ui.node)
+        clickWith(Key.ShiftLeft, "Upscale 4K")
+        assertEquals(setOf(night, upscale), ui.marked)
+        // The menu of a chosen row is the one of them all.
+        onAllNodesWithText("Upscale 4K").onFirst().performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.exportImages(2)).assertExists()
+        onNodeWithText(French.deleteNodes(2)).performClick()
+        waitForIdle()
+        assertEquals(French.confirmDeleteNodes(2), ui.confirm?.text)
+        runOnIdle { ui.confirm!!.onConfirm() }
+        waitForIdle()
+        val after = session.project.value
+        assertEquals(null, after[night])
+        assertEquals(null, after[upscale])
+        assertNotNull(after[sample.strip])
+        assertTrue(ui.marked.isEmpty())
+    }
+
+    @Test
+    fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
+        ui.select(sample.strip)
+        screen(this)
+        onRoot().performKeyInput { keyDown(Key.MetaLeft) }
+        onAllNodesWithText("Version de nuit").onFirst().performMouseInput { click() }
+        onRoot().performKeyInput { keyUp(Key.MetaLeft) }
+        waitForIdle()
+        assertEquals(2, ui.marked.size)
+        onAllNodesWithText("Upscale 4K").onFirst().performClick()
+        waitForIdle()
+        assertTrue(ui.marked.isEmpty())
+        assertEquals("Upscale 4K", session.project.value[ui.node!!]!!.displayName)
     }
 
     @Test

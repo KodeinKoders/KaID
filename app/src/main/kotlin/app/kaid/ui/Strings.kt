@@ -161,6 +161,12 @@ internal interface Strings {
     val copyName: String
     fun confirmDelete(name: String): String
     val delete: String
+
+    /** The menu of several nodes chosen together in the tree (⌘-click, ⇧-click), [count] being 2 or more. */
+    fun exportImages(count: Int): String
+    fun deleteNodes(count: Int): String
+    fun confirmDeleteNodes(count: Int): String
+    fun imagesExported(count: Int): String
     fun copyOf(name: String): String
 
     // The generation.
@@ -492,6 +498,10 @@ internal object French : Strings {
     override val copyName = "Nom du nœud"
     override fun confirmDelete(name: String) = "Supprimer « $name » et tout ce qui en part ? Ses images seront effacées du projet."
     override val delete = "Supprimer"
+    override fun exportImages(count: Int) = "Exporter les $count images…"
+    override fun deleteNodes(count: Int) = "Supprimer les $count nœuds"
+    override fun confirmDeleteNodes(count: Int) = "Supprimer ces $count nœuds et tout ce qui en part ? Leurs images seront effacées du projet."
+    override fun imagesExported(count: Int) = if (count == 1) "1 image exportée" else "$count images exportées"
     override fun copyOf(name: String) = "$name (copie)"
 
     override fun thinkingAndDrawing(model: String) = "$model réfléchit et dessine…"
@@ -823,6 +833,10 @@ internal object English : Strings {
     override val copyName = "Node name"
     override fun confirmDelete(name: String) = "Delete “$name” and everything that starts from it? Its images will be removed from the project."
     override val delete = "Delete"
+    override fun exportImages(count: Int) = "Export the $count images…"
+    override fun deleteNodes(count: Int) = "Delete the $count nodes"
+    override fun confirmDeleteNodes(count: Int) = "Delete these $count nodes and everything that starts from them? Their images will be removed from the project."
+    override fun imagesExported(count: Int) = if (count == 1) "1 image exported" else "$count images exported"
     override fun copyOf(name: String) = "$name (copy)"
 
     override fun thinkingAndDrawing(model: String) = "$model is thinking and drawing…"
