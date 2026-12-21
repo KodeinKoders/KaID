@@ -215,7 +215,8 @@ class StatesRenderTest {
     @Test
     fun theResultsOfLayers() {
         val background = BufferedImage(640, 360, BufferedImage.TYPE_INT_RGB).also { it.createGraphics().apply { drawImage(scene, 0, 0, null); dispose() } }
-        val sse = caption("Arrière-plan\n") + image(background) + caption("Soleil et reflets\n") + image(cut(scene, ::sun)) +
+        val sse = thought("**Séparer les plans.** Le ciel et la mer forment le fond, le soleil, le rocher et le phare viennent devant.") +
+            caption("Arrière-plan\n") + image(background) + caption("Soleil et reflets\n") + image(cut(scene, ::sun)) +
             caption("Rocher\n") + image(cut(scene, ::rock)) + caption("Phare\n") + image(cut(scene, ::lighthouse)) + done
         results("layers", Operation.Layers, sse, Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
     }

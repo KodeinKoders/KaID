@@ -46,6 +46,22 @@ internal fun chooseFolder(title: String, start: Path? = null): Path? {
     }
 }
 
+/** [name] made a file name: without the characters that a file system refuses, or [fallback] when nothing is left. */
+internal fun safeFileName(name: String, fallback: String): String =
+    name.replace(Regex("[/\\\\:*?\"<>|]"), "-").trim().ifEmpty { fallback }
+
+/**
+ * The first name of [base] and [extension] that is neither in [folder] nor in [used] ("Phare.png", then "Phare 2.png"…), added to [used]: the
+ * names of an export of several files, none of which overwrites another.
+ */
+internal fun freeFileName(folder: Path, base: String, extension: String, used: MutableSet<String>): String {
+    val name = generateSequence(1) { it + 1 }
+        .map { if (it == 1) "$base.$extension" else "$base $it.$extension" }
+        .first { it !in used && !java.nio.file.Files.exists(folder.resolve(it)) }
+    used += name
+    return name
+}
+
 /** Puts [text] in the system's clipboard. */
 internal fun copyToClipboard(text: String) {
     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)

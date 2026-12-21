@@ -32,8 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +54,7 @@ import app.kaid.core.ToolResult
 import app.kaid.core.position
 import app.kaid.ui.ChoiceRow
 import app.kaid.ui.FieldLabel
+import app.kaid.ui.Icon
 import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
@@ -283,6 +287,7 @@ private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, s
     val names = result.images.mapIndexed { i, image ->
         image.caption?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 } ?: if (i == 0) s.layerBackground else s.layerNumber(i + 1)
     }
+    ResultThoughts(result, store)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         result.images.forEachIndexed { i, image ->
             Row(
@@ -314,6 +319,61 @@ private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, s
             enabled = chosen.isNotEmpty(),
         )
         KaidButton(s.exportLayeredSvg, onClick = { exportLayeredSvg(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
+        KaidButton(s.exportLayersPng, onClick = { exportLayersPng(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
+    }
+}
+
+/**
+ * The thoughts of the call that made [result], in a box that the user opens: closed at first, the results come first. Nothing when the call
+ * brought none (the thoughts were not asked, or not kept).
+ */
+@Composable
+private fun ResultThoughts(result: ToolResult, store: ProjectStore) {
+    val colors = Kaid.colors
+    val s = strings
+    // The images of one call share its thoughts.
+    val thoughts = result.images.firstOrNull()?.thoughts.orEmpty().filter { it.text.isNotBlank() || it.image != null }
+    if (thoughts.isEmpty()) return
+    var open by remember(result) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
+        Row(
+            Modifier.fillMaxWidth().clickable { open = !open }.pointerHoverIcon(PointerIcon.Hand).padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Chevron, colors.muted, 12.dp, Modifier.rotate(if (open) 90f else 0f))
+            Spacer(Modifier.width(8.dp))
+            Text(s.tabThoughts, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.weight(1f))
+        }
+        if (open) {
+            Box(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) { ThoughtList(thoughts, store) }
+        }
+    }
+}
+
+/**
+ * Writes each of [layers] as a PNG file of a folder that the user chooses, named after [names] in their order ("01 Arrière-plan.png"…), the
+ * background first, as an image editor stacks them.
+ */
+internal fun exportLayersPng(layers: List<Image>, names: List<String>, store: ProjectStore, ui: ProjectUi) {
+    val folder = chooseFolder(ui.strings.exportLayersPng) ?: return
+    val used = HashSet<String>()
+    val digits = layers.size.toString().length.coerceAtLeast(2)
+    try {
+        layers.forEachIndexed { i, layer ->
+            val number = (i + 1).toString().padStart(digits, '0')
+            val name = freeFileName(folder, "$number ${safeFileName(names.getOrElse(i) { "" }, ui.strings.layerNumber(i + 1))}", "png", used)
+            val source = store.image(layer.file)
+            if (layer.file.endsWith(".png", ignoreCase = true)) {
+                java.nio.file.Files.copy(source, folder.resolve(name))
+            } else {
+                // A layer the model gave in another format is written as a PNG all the same.
+                val picture = javax.imageio.ImageIO.read(source.toFile()) ?: error(layer.file)
+                javax.imageio.ImageIO.write(picture, "png", folder.resolve(name).toFile())
+            }
+        }
+        ui.toast = "✓ ${ui.strings.imagesExported(layers.size)}"
+    } catch (e: Exception) {
+        ui.toast = e.message
     }
 }
 

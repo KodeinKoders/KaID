@@ -19,6 +19,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.geometry.Offset
@@ -411,6 +412,23 @@ class ProjectInteractionTest {
         assertEquals(null, after[upscale])
         assertNotNull(after[sample.strip])
         assertTrue(ui.marked.isEmpty())
+    }
+
+    @Test
+    // The panel of the layers is narrow and long: the thoughts' box is at its top, the buttons at its bottom.
+    fun theThoughtsOfTheLayersAreInABoxThatTheUserOpens() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.root)
+        ui.selectRootImage(sample.dusk.id)
+        ui.toolPanel = app.kaid.project.ToolPanel(app.kaid.core.Operation.Layers, app.kaid.project.ImageRef(sample.root, sample.dusk.id))
+        session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
+        waitUntil(timeoutMillis = 10_000) { session.results.value != null }
+        screen(this)
+        val thought = "Synthesizing minimalist coastal scene"
+        onAllNodesWithText(thought, substring = true).assertCountEquals(0)
+        onNodeWithText(French.exportLayersPng).assertExists()
+        onNodeWithText(French.tabThoughts).performClick()
+        waitForIdle()
+        onAllNodesWithText(thought, substring = true).onFirst().assertExists()
     }
 
     @Test

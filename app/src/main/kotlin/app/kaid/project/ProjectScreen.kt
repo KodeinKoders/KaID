@@ -217,12 +217,8 @@ private class WindowNodeActions(private val ui: ProjectUi) : NodeActions {
         try {
             for ((node, image) in images) {
                 // Each file is named after its node, the first free name of the folder.
-                val base = node.displayName.replace(Regex("[/\\\\:*?\"<>|]"), "-").trim().ifEmpty { image.file.substringBeforeLast('.') }
-                val extension = image.file.substringAfterLast('.', "png")
-                val name = generateSequence(1) { it + 1 }
-                    .map { if (it == 1) "$base.$extension" else "$base $it.$extension" }
-                    .first { it !in used && !Files.exists(folder.resolve(it)) }
-                used += name
+                val base = safeFileName(node.displayName, image.file.substringBeforeLast('.'))
+                val name = freeFileName(folder, base, image.file.substringAfterLast('.', "png"), used)
                 Files.copy(session.store.image(image.file), folder.resolve(name))
             }
             ui.toast = "✓ ${s.imagesExported(images.size)}"

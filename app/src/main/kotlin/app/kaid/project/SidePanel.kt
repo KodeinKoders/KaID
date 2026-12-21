@@ -291,8 +291,16 @@ private fun ThoughtsTab(selection: Resolved?, ui: ProjectUi, store: ProjectStore
         Text(if (!ui.params.includeThoughts) s.thoughtsHidden else s.noThoughts, color = colors.muted, fontSize = 12.sp)
         return
     }
+    ThoughtList(image.thoughts, store)
+}
+
+/** The thoughts that came with an image, in their order: their text, and the interim images that the model drew while it thought. */
+@Composable
+internal fun ThoughtList(thoughts: List<app.kaid.core.Thought>, store: ProjectStore) {
+    val colors = Kaid.colors
+    val s = strings
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        for (thought in image.thoughts) {
+        for (thought in thoughts) {
             if (thought.text.isNotBlank()) ThoughtText(thought.text.trim())
             thought.image?.let { file ->
                 Column {
