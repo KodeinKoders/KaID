@@ -2,7 +2,6 @@ package app.kaid
 
 import app.kaid.core.Action
 import app.kaid.core.Generator
-import app.kaid.core.Operation
 import app.kaid.core.Params
 import app.kaid.core.ProjectSession
 import app.kaid.core.StepId

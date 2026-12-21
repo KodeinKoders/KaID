@@ -441,6 +441,42 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the stage has room for the call.
+    fun aToolThatIsStoppedLeavesNoResultAndEscapeStillWorks() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val held = java.util.concurrent.CountDownLatch(1)
+        server.removeContext("/")
+        server.createContext("/") { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            runCatching { held.await(20, java.util.concurrent.TimeUnit.SECONDS) }
+            runCatching { exchange.close() }
+        }
+        ui.select(sample.root)
+        ui.selectRootImage(sample.dusk.id)
+        val id = session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!
+        ui.selectResult(id)
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French) {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.onKeyEvent { app.kaid.project.handleProjectKey(ui, it) }) {
+                        ProjectScreen(ui, "Phares de Bretagne", {})
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithText(French.cancel).performClick()
+        waitUntil(timeoutMillis = 5_000) { session.project.value.resultOf(id) == null }
+        held.countDown()
+        waitForIdle()
+        assertEquals(null, ui.shownResult(session.project.value))
+        // The first Escape is the image's again: it goes back to the discussion.
+        @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+        val escape = androidx.compose.ui.input.key.KeyEvent(Key.Escape, androidx.compose.ui.input.key.KeyEventType.KeyDown)
+        runOnIdle { app.kaid.project.handleProjectKey(ui, escape) }
+        assertEquals(null, ui.rootImage)
+    }
+
+    @Test
     fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)

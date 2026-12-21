@@ -215,6 +215,15 @@ internal class ProjectUi(val session: ProjectSession) {
         result = id
     }
 
+    /**
+     * The tool's result that the stage shows: [result] while it is still on the selected image. A result that went (its call failed or was
+     * stopped, the user deleted it) is not, and the image is shown again.
+     */
+    fun shownResult(project: Project): app.kaid.core.AttachedResult? {
+        val attached = result?.let { project.resultOf(it) } ?: return null
+        return attached.takeIf { resolve(project)?.image?.id == it.image.id }
+    }
+
     /** Shows the image again in place of its tool's result. */
     fun closeResult() {
         result = null

@@ -68,7 +68,6 @@ import app.kaid.core.Turn
 import app.kaid.core.canDeleteVersion
 import app.kaid.core.hasContinuation
 import app.kaid.core.position
-import app.kaid.core.resultOf
 import app.kaid.ui.Icon
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
@@ -77,7 +76,6 @@ import app.kaid.ui.KaidColors
 import app.kaid.ui.KaidMenu
 import app.kaid.ui.NumberBadge
 import app.kaid.ui.ProjectImage
-import app.kaid.ui.ShortcutTooltip
 import app.kaid.ui.Spinner
 import app.kaid.ui.Toggle
 import app.kaid.ui.letter
@@ -138,7 +136,7 @@ internal fun Viewer(
         val rootImage = selection.image.takeIf { selection.node.isRoot }
         val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
         // A tool's result of the selected image is on the stage in its place.
-        val result = ui.result?.let { project.resultOf(it) }?.takeIf { selection.image != null && it.image.id == selection.image.id }
+        val result = ui.shownResult(project)
         when {
             rootImage != null -> {
                 // An image of a root, first of the strip that starts from it, or of one to come.
@@ -467,6 +465,8 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
     val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
     // What the branch says: what the next call does to the strip, as the composer plans it.
     val note = composerPlan(project, selection, ui, s).note
+    // A tool's result on the stage is marked under its step, rather than the step.
+    val shownResult = ui.shownResult(project)
     val children = strip?.let { project.children(it.id) }.orEmpty()
     val frames = strip?.frames.orEmpty()
     val branchAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
@@ -486,7 +486,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     if (strip != null) ui.showOriginInParent(strip, project) else ui.selectRootImage(null)
                 }
                 Link()
-                OriginFrame(project, origin.first, origin.second, strip, selected = onOrigin && ui.result == null, ui, store) {
+                OriginFrame(project, origin.first, origin.second, strip, selected = onOrigin && shownResult == null, ui, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
                 // From the first image, a new branch goes beside the strip: what a branch before its first image would make.
@@ -497,7 +497,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
             }
             frames.forEachIndexed { index, frame ->
                 if (index == branchBefore) BranchMarker(note)
-                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex && ui.result == null, store, ui, actions, project) {
+                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex && shownResult == null, store, ui, actions, project) {
                     if (onOrigin) ui.select(strip.id, project)
                     ui.selectFrame(frame.id)
                 }
@@ -649,7 +649,7 @@ private fun OriginFrame(
             StepTitle(title, selected)
         }
         // The results of tools on the image hang under it; the user stays on this strip to see them.
-        ResultThumbs(image.results, ui.result, ui, store) { id -> if (strip != null) ui.selectResult(id, strip, project) else ui.selectResult(id, project = project) }
+        ResultThumbs(image.results, ui.shownResult(project)?.result?.id, ui, store) { id -> if (strip != null) ui.selectResult(id, strip, project) else ui.selectResult(id, project = project) }
     }
 }
 
@@ -724,51 +724,51 @@ private fun FilmFrame(
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     val pending = frame.count - frame.versions.size
     Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Box {
-        Column(
-            Modifier
-                .width(104.dp)
-                .clickable(onClick = onClick)
-                .onPointerEvent(PointerEventType.Press) { event ->
-                    if (event.button == PointerButton.Secondary) {
-                        val p = event.changes.first().position
-                        menuAt = IntOffset(p.x.toInt(), p.y.toInt())
-                    }
-                },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Step(selected) {
-                if (shown != null) {
-                    ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
-                } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
-                }
-                if (frame.versions.size > 1 || pending > 0) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
-                        Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-                NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
-            }
-            StepTitle(frame.title, selected)
-        }
-        menuAt?.let { offset ->
-            KaidMenu(
-                menu {
+        Box {
+            Column(
+                Modifier
+                    .width(104.dp)
+                    .clickable(onClick = onClick)
+                    .onPointerEvent(PointerEventType.Press) { event ->
+                        if (event.button == PointerButton.Secondary) {
+                            val p = event.changes.first().position
+                            menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                        }
+                    },
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Step(selected) {
                     if (shown != null) {
-                        action(s.exportImage) { actions.export(shown) }
-                        action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
-                        divider()
+                        ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
                     }
-                    action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
-                },
-                onDismiss = { menuAt = null },
-                offset = offset,
-            )
+                    if (frame.versions.size > 1 || pending > 0) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
+                            Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
+                }
+                StepTitle(frame.title, selected)
+            }
+            menuAt?.let { offset ->
+                KaidMenu(
+                    menu {
+                        if (shown != null) {
+                            action(s.exportImage) { actions.export(shown) }
+                            action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
+                            divider()
+                        }
+                        action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
+                    },
+                    onDismiss = { menuAt = null },
+                    offset = offset,
+                )
+            }
         }
-    }
         // The results of tools on its versions hang under it.
-        ResultThumbs(frame.versions.flatMap { it.results }, ui.result, ui, store) { id -> ui.selectResult(id, node, project) }
+        ResultThumbs(frame.versions.flatMap { it.results }, ui.shownResult(project)?.result?.id, ui, store) { id -> ui.selectResult(id, node, project) }
     }
 }
 
