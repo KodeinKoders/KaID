@@ -140,7 +140,8 @@ Des appels réels à 1K l'ont essayé (`LiveApiTest.theFormatsOfFlashLite`) : il
 |8:1 |2928 × 352
 |===
 
-KaID propose les quatorze formats aux trois modèles, sur deux lignes du plus large au plus haut : le paysage, puis le carré et le portrait.
+KaID propose les quatorze formats aux trois modèles : chaque forme une fois, du carré à la plus allongée, en paysage ou en portrait selon un interrupteur (16:9 ou 9:16).
+21:9 n'a pas de portrait dans l'API : 9:21 est grisé.
 Un modèle qui ne propose pas le format choisi passe à 16:9.
 
 === Les pensées n'arrivent qu'au niveau `high`

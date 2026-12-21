@@ -119,6 +119,9 @@ internal interface Strings {
     val tabInfo: String
     val model: String
     val format: String
+    val landscape: String
+    val portrait: String
+    val noSuchFormat: String
     val resolution: String
     val thinkingLevel: String
     val showThoughts: String
@@ -440,6 +443,9 @@ internal object French : Strings {
     override val tabInfo = "Infos"
     override val model = "Modèle"
     override val format = "Format"
+    override val landscape = "Paysage"
+    override val portrait = "Portrait"
+    override val noSuchFormat = "L'API n'a pas ce format"
     override val resolution = "Résolution (image_size)"
     override val thinkingLevel = "Niveau de réflexion (thinking_level)"
     override val showThoughts = "Afficher les pensées"
@@ -768,6 +774,9 @@ internal object English : Strings {
     override val tabInfo = "Info"
     override val model = "Model"
     override val format = "Format"
+    override val landscape = "Landscape"
+    override val portrait = "Portrait"
+    override val noSuchFormat = "The API has no such format"
     override val resolution = "Resolution (image_size)"
     override val thinkingLevel = "Thinking level (thinking_level)"
     override val showThoughts = "Show the thoughts"

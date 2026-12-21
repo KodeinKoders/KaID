@@ -49,6 +49,18 @@ public object ImageModels {
     /** The format of a call when nothing else chose one, or when its model does not offer the one chosen. */
     public const val DEFAULT_ASPECT_RATIO: String = "16:9"
 
+    /**
+     * The shapes of the formats, from the square to the most elongated, each written wide (`16:9`): a toggle shows them wide or high (`9:16`,
+     * [flipped]). 21:9 has no high one in the API.
+     */
+    public val shapes: List<String> = listOf("1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1")
+
+    /** [ratio] the other way round: `9:16` for `16:9`. */
+    public fun flipped(ratio: String): String = ratio.split(':').let { (w, h) -> "$h:$w" }
+
+    /** Whether [ratio] (`9:16`) is higher than wide. */
+    public fun isPortrait(ratio: String): Boolean = !isLandscape(ratio) && ratio.split(':').let { (w, h) -> w != h }
+
     /** Whether [ratio] (`16:9`) is wider than high. */
     public fun isLandscape(ratio: String): Boolean {
         val (w, h) = ratio.split(':').map { it.toDouble() }

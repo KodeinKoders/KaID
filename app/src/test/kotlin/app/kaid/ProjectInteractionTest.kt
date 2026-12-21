@@ -410,6 +410,27 @@ class ProjectInteractionTest {
     }
 
     @Test
+    fun aFormatIsShownWideOrHighAsTheToggleSays() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        assertEquals("16:9", ui.params.aspectRatio)
+        screen(this)
+        onNodeWithText("9:16").assertDoesNotExist()
+        // Portrait: the same shapes, high, the format with them.
+        onNodeWithText(French.portrait).performClick()
+        waitForIdle()
+        assertEquals("9:16", ui.params.aspectRatio)
+        onNodeWithText("16:9").assertDoesNotExist()
+        onNodeWithText("2:3").performClick()
+        waitForIdle()
+        assertEquals("2:3", ui.params.aspectRatio)
+        // And back.
+        onNodeWithText(French.landscape).performClick()
+        waitForIdle()
+        assertEquals("3:2", ui.params.aspectRatio)
+        onNodeWithText("2:3").assertDoesNotExist()
+    }
+
+    @Test
     fun aSegmentationIsRunAndAcceptedIntoTheTree() = runComposeUiTest {
         ui.select(sample.strip)
         ui.selectFrame(sample.frame3, 0)

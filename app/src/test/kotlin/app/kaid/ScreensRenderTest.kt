@@ -106,6 +106,15 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun aPortraitFormat() {
+        warm()
+        val ui = ui()
+        ui.select(sample.strip)
+        ui.params = ui.params.copy(aspectRatio = "9:16")
+        render("project-portrait-light", 1440, 920, false) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
     fun theBranchesAtTheEndOfAStrip() {
         warm()
         session.update { it.copy(nodes = it.nodes + sample.branchesOfTheStorm()) }

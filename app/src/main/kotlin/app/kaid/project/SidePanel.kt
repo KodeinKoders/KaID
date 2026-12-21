@@ -23,6 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -43,6 +48,7 @@ import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidColors
+import app.kaid.ui.Pills
 import app.kaid.ui.ProjectImage
 import app.kaid.ui.ToggleRow
 import app.kaid.ui.hovered
@@ -145,17 +151,34 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
         }
     }
     Spacer(Modifier.height(16.dp))
-    FieldLabel(s.format)
-    // The landscape formats on a line, the square and the portrait ones on the next, from the widest to the tallest.
-    val (landscape, portrait) = model.aspectRatios.partition(ImageModels::isLandscape)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (ratios in listOf(landscape, portrait).filter { it.isNotEmpty() }) {
-            ChoiceRow(
-                ratios, params.aspectRatio, { onChange(params.copy(aspectRatio = it)) }, Modifier.fillMaxWidth(),
-                fill = true, minWidth = 0.dp, padding = 0.dp,
-            )
-        }
+    // Each shape once, wide or high as the toggle says: 16:9 or 9:16. The toggle follows the format, but for the square, which is both.
+    var portrait by remember { mutableStateOf(ImageModels.isPortrait(params.aspectRatio)) }
+    LaunchedEffect(params.aspectRatio) {
+        if (ImageModels.isPortrait(params.aspectRatio)) portrait = true else if (ImageModels.isLandscape(params.aspectRatio)) portrait = false
     }
+    val shown = ImageModels.shapes.map { if (portrait) ImageModels.flipped(it) else it }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FieldLabel(s.format, Modifier.weight(1f))
+        Pills(
+            listOf(false, true), portrait,
+            onSelect = { high ->
+                if (high != portrait) {
+                    portrait = high
+                    // The same shape the other way round; 21:9, which has no high one, becomes the nearest, 9:16.
+                    val other = ImageModels.flipped(params.aspectRatio).takeIf { it in model.aspectRatios }
+                        ?: if (high) "9:16" else ImageModels.DEFAULT_ASPECT_RATIO
+                    onChange(params.copy(aspectRatio = other))
+                }
+            },
+            label = { if (it) s.portrait else s.landscape },
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+    }
+    ChoiceRow(
+        shown, params.aspectRatio, { onChange(params.copy(aspectRatio = it)) }, Modifier.fillMaxWidth(),
+        fill = true, minWidth = 0.dp, padding = 0.dp,
+        disabled = shown.filter { it !in model.aspectRatios }.toSet(), disabledHint = s.noSuchFormat,
+    )
     Spacer(Modifier.height(14.dp))
     FieldLabel(s.resolution)
     val sizes = listOf("1K", "2K", "4K", "8K")
