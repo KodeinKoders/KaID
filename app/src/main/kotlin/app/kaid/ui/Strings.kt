@@ -104,6 +104,7 @@ internal interface Strings {
     fun cutNote(next: Int, last: Int, title: String): String
     fun originBranchNote(strip: String): String
     fun backToParentStrip(strip: String): String
+    fun backToDiscussion(discussion: String): String
     fun siblingNote(number: Int, retained: Char, chosen: Char, under: Int?): String
     val promptPlaceholderRoot: String
     val promptPlaceholderChild: String
@@ -416,6 +417,7 @@ internal object French : Strings {
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Contexte : historique de la branche, ${plural(count, "échange", "échanges", true)}"
     override fun backToParentStrip(strip: String) = "Revenir à « $strip », à l'image d'où part cette bande"
+    override fun backToDiscussion(discussion: String) = "Revenir à la discussion « $discussion »"
     override fun originBranchNote(strip: String) =
         "La bande n'est pas modifiée : ta nouvelle branche part de la même image, à côté de « $strip »."
     override fun cutNote(next: Int, last: Int, title: String) =
@@ -742,6 +744,7 @@ internal object English : Strings {
     override fun withVersions(label: String, versions: Int) = if (versions > 1) "$label · $versions versions" else label
     override fun contextExchanges(count: Int) = "Context: the branch's history, ${plural(count, "exchange", "exchanges", false)}"
     override fun backToParentStrip(strip: String) = "Back to “$strip”, at the image this strip starts from"
+    override fun backToDiscussion(discussion: String) = "Back to the discussion “$discussion”"
     override fun originBranchNote(strip: String) =
         "The strip does not change: your new branch starts from the same image, beside “$strip”."
     override fun cutNote(next: Int, last: Int, title: String) =

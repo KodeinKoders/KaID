@@ -213,7 +213,13 @@ class ProjectInteractionTest {
         val strip = session.project.value.childrenOf(sample.root, sample.snow.id).single()
         assertEquals(strip.id, ui.node)
         waitUntil(timeoutMillis = 10_000) { session.project.value.node(strip.id).frames.single().versions.size == 1 }
-        // From the strip's first image, Escape goes back to the conversation.
+        // Before the strip's first image, the way back to the discussion.
+        onNodeWithContentDescription(French.backToDiscussion(session.project.value.node(sample.root).displayName)).performClick()
+        waitForIdle()
+        assertEquals(sample.root, ui.node)
+        assertEquals(null, ui.rootImage)
+        assertEquals(sample.root, ui.shownNode(session.project.value))
+        // From the strip's first image, Escape goes back to the conversation too.
         ui.selectOrigin(session.project.value.node(strip.id))
         waitForIdle()
         assertEquals(sample.snow.id, ui.rootImage)

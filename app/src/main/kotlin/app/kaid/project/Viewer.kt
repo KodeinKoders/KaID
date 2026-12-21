@@ -326,11 +326,12 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
             verticalAlignment = Alignment.Top,
         ) {
             if (origin != null) {
-                // From a strip that starts from a strip, the way back to that one, at the image this one starts from.
-                if (strip != null && !origin.second.isRoot) {
-                    ParentButton(origin.second.displayName) { ui.showOriginInParent(strip, project) }
-                    Link()
+                // The way back to where the strip comes from: its discussion, or the strip before at the image this one starts from.
+                val from = origin.second
+                ParentButton(if (from.isRoot) s.backToDiscussion(from.displayName) else s.backToParentStrip(from.displayName)) {
+                    if (strip != null) ui.showOriginInParent(strip, project) else ui.selectRootImage(null)
                 }
+                Link()
                 OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
@@ -365,11 +366,10 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
     }
 }
 
-/** Before the first step of a strip that starts from a strip: back to [parent], where the line comes from. */
+/** Before the first step of a strip: back to the node that it starts from, where the line comes from, as [text] says. */
 @Composable
-private fun ParentButton(parent: String, onClick: () -> Unit) {
+private fun ParentButton(text: String, onClick: () -> Unit) {
     val colors = Kaid.colors
-    val text = strings.backToParentStrip(parent)
     val shape = RoundedCornerShape(6.dp)
     Tooltip(tooltip = { Text(text) }) {
         Box(
