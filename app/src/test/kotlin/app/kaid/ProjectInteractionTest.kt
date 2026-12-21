@@ -301,6 +301,32 @@ class ProjectInteractionTest {
     }
 
     @Test
+    fun theFirstImageOfAStripFromAStripIsShownInThatStrip() = runComposeUiTest {
+        // A strip that starts from the retained version of the second image of "Ciel orageux".
+        val parent = session.project.value.node(sample.strip)
+        val origin = parent.frames[1].shown!!
+        val branch = app.kaid.core.Node(
+            app.kaid.core.NodeId("clearing"), app.kaid.core.NodeKind.Strip, parent = sample.strip, origin = origin.id, name = "Éclaircie",
+            model = parent.model,
+            frames = listOf(app.kaid.core.Frame(app.kaid.core.StepId("c1"), app.kaid.core.Operation.Variation, "Éclaircie", "Une éclaircie", Params(), listOf(sample.dawn))),
+        )
+        session.update { it.copy(nodes = it.nodes + branch) }
+        ui.select(branch.id)
+        screen(this)
+        onNodeWithText(parent.frames[1].title).performClick()
+        waitForIdle()
+        // The selection is the image where it is, in "Ciel orageux"; the window stays on "Éclaircie", the image first of its film.
+        assertEquals(sample.strip, ui.node)
+        assertEquals(origin.id, ui.resolve(session.project.value)?.image?.id)
+        assertEquals(branch.id, ui.shownNode(session.project.value))
+        onNodeWithText(French.versionsOf(2)).assertDoesNotExist()
+        onAllNodesWithText("Éclaircie").onLast().performClick()
+        waitForIdle()
+        assertEquals(branch.id, ui.node)
+        assertEquals(branch.frames.single().id, ui.frame)
+    }
+
+    @Test
     fun theMenuOfANodeDuplicatesItsBranch() = runComposeUiTest {
         ui.select(sample.root)
         screen(this)

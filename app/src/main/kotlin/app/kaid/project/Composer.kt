@@ -88,7 +88,11 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
     val versions = ui.versions
     val several = (frame?.versions?.size ?: 0) > 1
     return when (continuation) {
-        Continuation.Branch -> ComposerPlan(continuation, s.newBranchFrom, title, sub, s.withVersions(s.createBranch, versions), null, versions)
+        // From the first image of a strip shown from a strip before it, a branch goes beside the strip shown, which does not change.
+        Continuation.Branch -> ComposerPlan(
+            continuation, s.newBranchFrom, title, sub, s.withVersions(s.createBranch, versions),
+            ui.stripShownFrom(project)?.let { s.originBranchNote(it.displayName) }, versions,
+        )
         Continuation.Cut -> {
             val next = selection.frameIndex + 2
             val nextTitle = node.frames.getOrNull(selection.frameIndex + 1)?.title ?: ""

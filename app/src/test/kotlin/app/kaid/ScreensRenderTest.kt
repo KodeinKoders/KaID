@@ -106,6 +106,22 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun theFirstImageOfAStripFromAStrip() {
+        warm()
+        val parent = session.project.value.node(sample.strip)
+        val branch = app.kaid.core.Node(
+            app.kaid.core.NodeId("clearing"), app.kaid.core.NodeKind.Strip, parent = sample.strip, origin = parent.frames[1].shown!!.id, name = "Éclaircie",
+            model = parent.model,
+            frames = listOf(app.kaid.core.Frame(app.kaid.core.StepId("c1"), app.kaid.core.Operation.Variation, "Éclaircie", "Une éclaircie", Params(), listOf(sample.dawn))),
+        )
+        session.update { it.copy(nodes = it.nodes + branch) }
+        val ui = ui()
+        ui.expanded = ui.expanded + sample.strip
+        ui.selectOrigin(branch)
+        render("project-strip-origin-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
     fun theThoughtsAndTheInformation() {
         warm()
         val ui = ui()

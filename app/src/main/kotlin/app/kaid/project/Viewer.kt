@@ -128,12 +128,19 @@ internal fun Viewer(
         }
         ActionBar(project, selection, ui, actions)
         val rootImage = selection.image.takeIf { selection.node.isRoot }
+        val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
         when {
             rootImage != null -> {
                 // An image of a root, first of the strip that starts from it, or of one to come.
                 val strip = ui.stripOfRootImage(project)
-                OriginStage(selection.node, rootImage, ui, store, Modifier.weight(1f))
+                OriginStage(rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1), ui, store, Modifier.weight(1f))
                 FilmSection(project, selection, strip, ui, store, actions)
+            }
+            shownFrom != null && selection.image != null -> {
+                // A frame of a strip, first of the strip that starts from it, where the user stays.
+                val title = selection.frame?.title ?: selection.node.displayName
+                OriginStage(selection.image, "${selection.node.displayName} · $title", ui, store, Modifier.weight(1f))
+                FilmSection(project, selection, shownFrom, ui, store, actions)
             }
             selection.node.isRoot -> RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
             else -> {
@@ -245,8 +252,7 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
 
 /** An image of [root], big on the stage, as the first image of a strip: the one that starts from it, or one to come. */
 @Composable
-private fun OriginStage(root: Node, image: Image, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
-    val number = root.rootImages.indexOfFirst { it.id == image.id } + 1
+private fun OriginStage(image: Image, label: String, ui: ProjectUi, store: ProjectStore, modifier: Modifier) {
     Box(modifier.fillMaxWidth().background(Kaid.colors.stage).padding(horizontal = 24.dp, vertical = 20.dp), contentAlignment = Alignment.Center) {
         val ratio = ratioOf(image)
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -255,10 +261,10 @@ private fun OriginStage(root: Node, image: Image, ui: ProjectUi, store: ProjectS
                 store.image(image.file),
                 Modifier.width(width).aspectRatio(ratio).border(1.dp, Kaid.colors.line, RoundedCornerShape(4.dp)).clickable { ui.zoomed = image },
                 maxSize = 2048,
-                description = strings.discussionImage(number),
+                description = label,
             ) {
                 Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                    Text(strings.discussionImage(number), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -303,7 +309,7 @@ private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui:
         }
         Film(project, selection, strip, ui, store, actions)
         val frame = selection.frame
-        if (strip != null && frame != null && (frame.versions.size > 1 || frame.count > 1)) {
+        if (strip != null && strip.id == selection.node.id && frame != null && (frame.versions.size > 1 || frame.count > 1)) {
             Versions(project, selection, ui, store, actions)
         }
     }
@@ -313,7 +319,7 @@ private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui:
 private fun Film(project: Project, selection: Resolved, strip: Node?, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
     val s = strings
     // The selection is the strip's first image when it is an image of a root (the strip shown from it).
-    val onOrigin = selection.node.isRoot
+    val onOrigin = strip == null || selection.node.id != strip.id
     val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
     // What the scissors say: what the next call does to the strip, as the composer plans it.
     val note = composerPlan(project, selection, ui, s).note

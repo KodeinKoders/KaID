@@ -67,7 +67,10 @@ internal class ProjectUi(val session: ProjectSession) {
     var rootImage by mutableStateOf<ImageId?>(null)
         private set
 
-    /** The strip shown from [rootImage], when several start from it: the one that the user came from. */
+    /**
+     * The strip shown from the selected image, first of its film, when the user came from it: from [rootImage] when several start from it, or from
+     * a frame of a strip, whose strip the window would show otherwise ([stripShownFrom]).
+     */
     var originStrip by mutableStateOf<NodeId?>(null)
         private set
     var prompt by mutableStateOf("")
@@ -132,6 +135,7 @@ internal class ProjectUi(val session: ProjectSession) {
     fun selectFrame(step: StepId, version: Int? = null) {
         frame = step
         this.version = version
+        originStrip = null
     }
 
     /**
@@ -154,11 +158,24 @@ internal class ProjectUi(val session: ProjectSession) {
     }
 
     /**
-     * The node that the window shows: the strip of a selected image of a root ([stripOfRootImage]) rather than the root, which the tree marks.
+     * The strip that the window shows from the selected image, which is its first: for an image of a root, [stripOfRootImage]; for a frame of a
+     * strip, [originStrip] when the user came from it, which starts from that image. Null when the selection is shown where it is.
      */
-    fun shownNode(project: Project): NodeId? = stripOfRootImage(project)?.id ?: node
+    fun stripShownFrom(project: Project): Node? {
+        val n = node?.let { project[it] } ?: return null
+        if (n.isRoot) return stripOfRootImage(project)
+        val id = originStrip ?: return null
+        val image = resolve(project)?.image ?: return null
+        return project[id]?.takeIf { it.parent == n.id && it.origin == image.id }
+    }
 
-    /** Shows the image that [strip] starts from, first of its film: an image of a root (in this strip), or a frame of the strip before it. */
+    /** The node that the window shows: the strip shown from the selected image ([stripShownFrom]) rather than its node, which the tree marks. */
+    fun shownNode(project: Project): NodeId? = stripShownFrom(project)?.id ?: node
+
+    /**
+     * Selects the image that [strip] starts from, shown first of its film in [strip] itself: an image of a root, or a frame's version of the strip
+     * before it. The calls from it start from that image, where it is.
+     */
     fun selectOrigin(strip: Node, project: Project = session.project.value) {
         val parent = strip.parent?.let { project[it] } ?: return
         val origin = strip.origin ?: return
@@ -167,6 +184,7 @@ internal class ProjectUi(val session: ProjectSession) {
             selectRootImage(origin, strip.id)
         } else {
             project.position(parent.id, origin)?.let { selectFrame(parent.frames[it.frameIndex].id, it.versionIndex) }
+            originStrip = strip.id
         }
     }
 
