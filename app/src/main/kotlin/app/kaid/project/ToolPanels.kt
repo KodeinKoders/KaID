@@ -202,6 +202,7 @@ private fun SegmentationResults(project: Project, result: ToolResult, ui: Projec
     val s = strings
     var checked by remember(result) { mutableStateOf(result.images.indices.toSet()) }
     val names = result.images.mapIndexed { i, image -> image.caption?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 } ?: s.objectNumber(i + 1) }
+    ResultThoughts(result, store)
     // The image, with the checked objects over it in their colors.
     Box(Modifier.fillMaxWidth().aspectRatio(source.width.toFloat() / source.height.coerceAtLeast(1))) {
         ProjectImage(store.image(source.file), Modifier.fillMaxSize(), maxSize = 800)
@@ -324,7 +325,7 @@ private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, s
 }
 
 /**
- * The thoughts of the call that made [result], in a box that the user opens: closed at first, the results come first. Nothing when the call
+ * The thoughts of the call that made [result] (layers, objects), in a box that the user opens: closed at first, the results come first. Nothing when the call
  * brought none (the thoughts were not asked, or not kept).
  */
 @Composable
@@ -384,6 +385,7 @@ private fun UpscaleResults(project: Project, result: ToolResult, ui: ProjectUi, 
     val s = strings
     val after = result.images.firstOrNull() ?: return
     var split by remember(result) { mutableFloatStateOf(0.5f) }
+    // No thoughts here: an upscale is a task of the API, which refuses any thinkingConfig (ECARTS-API.adoc).
     BeforeAfter(store, source, after, split)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(s.compare, color = colors.text, fontSize = 13.sp)

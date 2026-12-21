@@ -199,7 +199,7 @@ class StatesRenderTest {
 
     @Test
     fun theResultsOfASegmentation() {
-        val sse = caption("Phare\n") + image(cut(scene, ::lighthouse)) + caption("Rocher\n") + image(cut(scene, ::rock)) +
+        val sse = thought("**Repérer les objets.** Un phare, le rocher qui le porte, le soleil bas.") + caption("Phare\n") + image(cut(scene, ::lighthouse)) + caption("Rocher\n") + image(cut(scene, ::rock)) +
             caption("Soleil\n") + image(cut(scene, ::sun)) + done
         val ui = results("segmentation", Operation.Segmentation, sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
         // One object accepted: a child of the root's image, shown over the image it was cut from.
