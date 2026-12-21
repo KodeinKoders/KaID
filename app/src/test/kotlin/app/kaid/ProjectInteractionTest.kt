@@ -398,6 +398,18 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // In the default window, the end of the line is beyond its width.
+    fun aBranchAtTheEndOfAStripIsShownByAClickOnItsThumbnail() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val branches = sample.branchesOfTheStorm()
+        session.update { it.copy(nodes = it.nodes + branches) }
+        ui.select(sample.strip)
+        screen(this)
+        onNodeWithContentDescription(branches[1].displayName).performClick()
+        waitForIdle()
+        assertEquals(branches[1].id, ui.node)
+    }
+
+    @Test
     fun aSegmentationIsRunAndAcceptedIntoTheTree() = runComposeUiTest {
         ui.select(sample.strip)
         ui.selectFrame(sample.frame3, 0)

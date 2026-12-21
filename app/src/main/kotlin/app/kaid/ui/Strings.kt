@@ -61,7 +61,6 @@ internal interface Strings {
     val showSegmentation: String
     val generating: String
     val discussion: String
-    fun branches(count: Int): String
     fun nextImage(number: Int): String
     val branchPoint: String
     fun versionsOf(number: Int): String
@@ -376,7 +375,6 @@ internal object French : Strings {
     override val showSegmentation = "Afficher la segmentation"
     override val generating = "Génération en cours…"
     override val discussion = "Discussion"
-    override fun branches(count: Int) = plural(count, "branche", "branches", true)
     override fun nextImage(number: Int) = "+ image $number"
     override val branchPoint = "La prochaine image part d'ici, en branche"
     override fun versionsOf(number: Int) = "Versions de l'image $number"
@@ -705,7 +703,6 @@ internal object English : Strings {
     override val showSegmentation = "Show the segmentation"
     override val generating = "Generating…"
     override val discussion = "Discussion"
-    override fun branches(count: Int) = plural(count, "branch", "branches", false)
     override fun nextImage(number: Int) = "+ image $number"
     override val branchPoint = "The next image starts from here, as a branch"
     override fun versionsOf(number: Int) = "Versions of image $number"

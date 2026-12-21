@@ -471,6 +471,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     index == branchAfter -> BranchMarker(note)
                     index < frames.lastIndex -> Link()
                     children.isEmpty() -> Link(dashed = true)
+                    else -> ForkLink(rows = minOf(children.size, 2))
                 }
             }
             if (children.isEmpty()) {
@@ -478,9 +479,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     Text(s.nextImage(frames.size + 1), color = colors.muted, fontSize = 11.sp)
                 }
             } else {
-                Box(Modifier.height(StepHeight).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                    Text("↳ ${s.branches(children.size)}", color = colors.muted, fontSize = 11.sp)
-                }
+                BranchesGrid(project, children, ui, store)
             }
         }
     }
@@ -504,6 +503,75 @@ private fun ParentButton(text: String, onClick: () -> Unit) {
         ) {
             Icon(Icons.Chevron, colors.muted, 16.dp, Modifier.rotate(180f))
         }
+    }
+}
+
+/** The size of a branch's thumbnail at the end of a strip's line: half a step, so that two, one above the other, are as high as a step. */
+private val BranchThumbWidth = 50.dp
+private val BranchThumbHeight = 27.dp
+private val BranchThumbGap = StepHeight - BranchThumbHeight * 2
+
+/**
+ * The strips that go on from the end of a strip's line, each as the thumbnail of its last image, half a step: in a grid of two rows, filled
+ * down then across. A click shows the strip; its tooltip names it.
+ */
+@Composable
+private fun BranchesGrid(project: Project, children: List<Node>, ui: ProjectUi, store: ProjectStore) {
+    Row(horizontalArrangement = Arrangement.spacedBy(BranchThumbGap)) {
+        for (column in children.chunked(2)) {
+            Column(verticalArrangement = Arrangement.spacedBy(BranchThumbGap)) {
+                for (child in column) BranchThumb(child, store) { ui.select(child.id, project) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BranchThumb(strip: Node, store: ProjectStore, onClick: () -> Unit) {
+    val colors = Kaid.colors
+    val shape = RoundedCornerShape(4.dp)
+    val last = strip.frames.lastOrNull()?.shown
+    Tooltip(tooltip = { Text(strip.displayName) }) {
+        Box(
+            Modifier
+                .size(BranchThumbWidth, BranchThumbHeight)
+                .clip(shape)
+                .background(colors.stage, shape)
+                .border(1.dp, colors.line, shape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = strip.displayName },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (last != null) {
+                ProjectImage(store.image(last.file), Modifier.fillMaxSize(), maxSize = 120, contentScale = ContentScale.Crop)
+            } else {
+                Spinner(10.dp)
+            }
+        }
+    }
+}
+
+/** The line from the last step of a strip to the grid of its branches ([BranchesGrid]): it forks to each of its [rows]. */
+@Composable
+private fun ForkLink(rows: Int) {
+    val color = Kaid.colors.control
+    Canvas(Modifier.width(20.dp).height(StepHeight)) {
+        val stroke = 2.dp.toPx()
+        val y = size.height / 2
+        val middle = size.width / 2
+        val top = BranchThumbHeight.toPx() / 2
+        val bottom = (BranchThumbHeight * 1.5f + BranchThumbGap).toPx()
+        if (rows < 2) {
+            // One branch, in the top row: the line goes up to it.
+            drawLine(color, Offset(0f, y), Offset(middle, y), strokeWidth = stroke)
+            drawLine(color, Offset(middle, y + stroke / 2), Offset(middle, top - stroke / 2), strokeWidth = stroke)
+            drawLine(color, Offset(middle - stroke / 2, top), Offset(size.width, top), strokeWidth = stroke)
+            return@Canvas
+        }
+        drawLine(color, Offset(0f, y), Offset(middle, y), strokeWidth = stroke)
+        drawLine(color, Offset(middle, top - stroke / 2), Offset(middle, bottom + stroke / 2), strokeWidth = stroke)
+        drawLine(color, Offset(middle, top), Offset(size.width, top), strokeWidth = stroke)
+        drawLine(color, Offset(middle, bottom), Offset(size.width, bottom), strokeWidth = stroke)
     }
 }
 

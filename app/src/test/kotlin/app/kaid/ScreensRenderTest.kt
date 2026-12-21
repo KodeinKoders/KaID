@@ -106,6 +106,15 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun theBranchesAtTheEndOfAStrip() {
+        warm()
+        session.update { it.copy(nodes = it.nodes + sample.branchesOfTheStorm()) }
+        val ui = ui()
+        ui.select(sample.strip)
+        render("project-strip-branches-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+    }
+
+    @Test
     fun theFirstImageOfAStripFromAStrip() {
         warm()
         val parent = session.project.value.node(sample.strip)

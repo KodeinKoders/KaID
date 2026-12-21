@@ -131,6 +131,17 @@ internal class SampleProject(folder: Path) {
 
     val frame3 = StepId("f3")
 
+    /**
+     * Three strips that go on from the last image of "Ciel orageux", each of one image, to add to the project: the end of its line is then their
+     * grid of thumbnails.
+     */
+    fun branchesOfTheStorm(): List<Node> = listOf("Éclaircie" to dawn, "Nuit d'orage" to night, "Pastel" to pastel).mapIndexed { i, (name, last) ->
+        Node(
+            NodeId("storm-branch-$i"), NodeKind.Strip, parent = strip, origin = gullA.id, name = name,
+            frames = listOf(Frame(StepId("storm-branch-$i-1"), Operation.Variation, name, name, nb3, listOf(last))),
+        )
+    }
+
     val project = Project(
         nodes = listOf(
             Node(
