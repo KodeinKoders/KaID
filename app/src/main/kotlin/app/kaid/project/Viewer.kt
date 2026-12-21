@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -325,6 +326,11 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
             verticalAlignment = Alignment.Top,
         ) {
             if (origin != null) {
+                // From a strip that starts from a strip, the way back to that one, at the image this one starts from.
+                if (strip != null && !origin.second.isRoot) {
+                    ParentButton(origin.second.displayName) { ui.showOriginInParent(strip, project) }
+                    Link()
+                }
                 OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
@@ -355,6 +361,28 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     Text("↳ ${s.branches(children.size)}", color = colors.muted, fontSize = 11.sp)
                 }
             }
+        }
+    }
+}
+
+/** Before the first step of a strip that starts from a strip: back to [parent], where the line comes from. */
+@Composable
+private fun ParentButton(parent: String, onClick: () -> Unit) {
+    val colors = Kaid.colors
+    val text = strings.backToParentStrip(parent)
+    val shape = RoundedCornerShape(6.dp)
+    Tooltip(tooltip = { Text(text) }) {
+        Box(
+            Modifier
+                .size(32.dp, StepHeight)
+                .clip(shape)
+                .background(colors.stage, shape)
+                .border(1.dp, colors.line, shape)
+                .clickable(onClick = onClick)
+                .semantics { contentDescription = text },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Chevron, colors.muted, 16.dp, Modifier.rotate(180f))
         }
     }
 }

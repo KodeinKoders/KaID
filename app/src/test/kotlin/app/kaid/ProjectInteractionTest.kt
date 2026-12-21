@@ -326,6 +326,12 @@ class ProjectInteractionTest {
         waitForIdle()
         assertEquals(branch.id, ui.node)
         assertEquals(branch.frames.single().id, ui.frame)
+        // Before its first image, the way back to "Ciel orageux", at the image that "Éclaircie" starts from.
+        onNodeWithContentDescription(French.backToParentStrip(parent.displayName)).performClick()
+        waitForIdle()
+        assertEquals(sample.strip, ui.node)
+        assertEquals(parent.frames[1].id, ui.frame)
+        assertEquals(sample.strip, ui.shownNode(session.project.value))
     }
 
     @Test
