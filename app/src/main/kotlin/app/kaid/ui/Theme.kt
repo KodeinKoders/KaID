@@ -55,11 +55,6 @@ internal data class KaidColors(
         val Accent = Color(0xFF3574F0)
 
         /** The film strip is dark in both themes, as film is. */
-        val Film = Color(0xFF17181B)
-        val FilmPerforation = Color(0xFF3C3E45)
-        val FilmBorder = Color(0xFF2A2C31)
-        val FilmText = Color(0xFFC8CAD0)
-        val FilmMuted = Color(0xFF9DA0A8)
 
         /** The badge of an image's number, on the image. */
         val Badge = Color(0xBF0F1014)

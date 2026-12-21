@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -281,8 +282,8 @@ private fun sourceOf(project: Project, selection: Resolved): Image? {
 }
 
 /**
- * The film of [strip] (its first image, the one it starts from, then its frames, their numbers, their versions, where it would be cut) and the
- * versions of the selected frame, under the stage. [strip] is null for the strip to come from a selected image of a root: its film has that
+ * The line of [strip] (its first image, the one it starts from, then its frames, their numbers, their versions, where the next call would branch)
+ * and the versions of the selected frame, under the stage. [strip] is null for the strip to come from a selected image of a root: its film has that
  * image only.
  */
 @Composable
@@ -315,56 +316,75 @@ private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui:
     }
 }
 
+/** The height of an image on the strip's line, and where the line runs through it. */
+private val StepHeight = 58.dp
+
 @Composable
 private fun Film(project: Project, selection: Resolved, strip: Node?, ui: ProjectUi, store: ProjectStore, actions: ImageActions) {
+    val colors = Kaid.colors
     val s = strings
-    // The selection is the strip's first image when it is an image of a root (the strip shown from it).
+    // The selection is the strip's first image when it is not in the strip (an image of a root, or of the strip before).
     val onOrigin = strip == null || selection.node.id != strip.id
     val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
-    // What the scissors say: what the next call does to the strip, as the composer plans it.
+    // What the branch says: what the next call does to the strip, as the composer plans it.
     val note = composerPlan(project, selection, ui, s).note
     val children = strip?.let { project.children(it.id) }.orEmpty()
     val frames = strip?.frames.orEmpty()
-    val cutAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
-    val cutBefore = selection.frameIndex.takeIf {
+    val branchAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
+    val branchBefore = selection.frameIndex.takeIf {
         !onOrigin && strip != null && selection.frame != null && selection.versionIndex != selection.frame.retained && project.hasContinuation(strip, it)
     }
-    Column(Modifier.fillMaxWidth().background(KaidColors.Film, RoundedCornerShape(6.dp)).padding(top = 4.dp, bottom = 4.dp)) {
-        Perforations()
+    // A line of progression: the images are its steps, joined by the line; a branch leaves it where the next call would.
+    Box(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (origin != null) {
                 OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
-                // From the first image, a new branch goes beside the strip: what a cut before its first image would make.
-                if (onOrigin && frames.isNotEmpty()) CutMarker(note)
+                // From the first image, a new branch goes beside the strip: what a branch before its first image would make.
+                when {
+                    onOrigin && frames.isNotEmpty() -> BranchMarker(note)
+                    frames.isNotEmpty() || children.isEmpty() -> Link(dashed = frames.isEmpty())
+                }
             }
             frames.forEachIndexed { index, frame ->
-                if (index == cutBefore) CutMarker(note)
+                if (index == branchBefore) BranchMarker(note)
                 FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex, store, ui, actions, project) {
                     if (onOrigin) ui.select(strip.id, project)
                     ui.selectFrame(frame.id)
                 }
-                if (index == cutAfter) CutMarker(note)
+                when {
+                    index == branchAfter -> BranchMarker(note)
+                    index < frames.lastIndex -> Link()
+                    children.isEmpty() -> Link(dashed = true)
+                }
             }
             if (children.isEmpty()) {
-                Box(
-                    Modifier.size(104.dp, 58.dp).dashedBorder(Color(0xFF4E5157), 2.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(s.nextImage(frames.size + 1), color = KaidColors.FilmMuted, fontSize = 11.sp)
+                Box(Modifier.size(104.dp, StepHeight).dashedBorder(colors.control, 1.5.dp), contentAlignment = Alignment.Center) {
+                    Text(s.nextImage(frames.size + 1), color = colors.muted, fontSize = 11.sp)
                 }
             } else {
-                Box(Modifier.height(58.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                    Text("↳ ${s.branches(children.size)}", color = KaidColors.FilmMuted, fontSize = 11.sp)
+                Box(Modifier.height(StepHeight).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Text("↳ ${s.branches(children.size)}", color = colors.muted, fontSize = 11.sp)
                 }
             }
         }
-        Perforations()
+    }
+}
+
+/** The line between two steps of a strip; dashed towards the step to come. */
+@Composable
+private fun Link(dashed: Boolean = false) {
+    val color = Kaid.colors.control
+    Canvas(Modifier.width(20.dp).height(StepHeight)) {
+        val y = size.height / 2
+        drawLine(
+            color, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(),
+            pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null,
+        )
     }
 }
 
@@ -375,7 +395,7 @@ private fun originOf(project: Project, strip: Node): Pair<Image, Node>? {
     return image to parent
 }
 
-/** The first image of a film: the one that the strip starts from, in its parent, marked ↳ rather than numbered. */
+/** The first step of a strip: the image that it starts from, in its parent, marked ↳ rather than numbered. */
 @Composable
 private fun OriginFrame(project: Project, image: Image, parent: Node, selected: Boolean, store: ProjectStore, onClick: () -> Unit) {
     val s = strings
@@ -385,57 +405,72 @@ private fun OriginFrame(project: Project, image: Image, parent: Node, selected: 
         parent.frames.firstOrNull { frame -> frame.versions.any { it.id == image.id } }?.title ?: parent.displayName
     }
     Column(Modifier.width(104.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(
-            Modifier
-                .size(104.dp, 58.dp)
-                .background(Color(0xFF24262B), RoundedCornerShape(2.dp))
-                .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(2.dp))
-                .padding(2.dp),
-        ) {
+        Step(selected) {
             ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
-            NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+            NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
         }
-        Text(
-            title,
-            color = if (selected) Color.White else KaidColors.FilmText,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        StepTitle(title, selected)
     }
 }
 
-/** The holes along the film's edges: the design's dashes of 7 points every 15. */
+/** The thumbnail of a step of a strip: rounded, its border in the accent when it is the selection. */
 @Composable
-private fun Perforations() {
-    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
-        var x = 0f
-        val step = 15.dp.toPx()
-        val hole = 7.dp.toPx()
-        while (x < size.width) {
-            drawRect(KaidColors.FilmPerforation, Offset(x, 0f), androidx.compose.ui.geometry.Size(hole, size.height))
-            x += step
-        }
-    }
+private fun Step(selected: Boolean, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    val colors = Kaid.colors
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        Modifier
+            .size(104.dp, StepHeight)
+            .background(colors.stage, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) KaidColors.Accent else colors.line, shape)
+            .padding(if (selected) 2.dp else 1.dp)
+            .clip(RoundedCornerShape(5.dp)),
+        content = content,
+    )
 }
 
-/** Where the strip would be cut: scissors over a dashed amber line, whose tooltip says what the next call does to the strip ([note]). */
 @Composable
-private fun CutMarker(note: String?) {
-    val text = note ?: strings.cutPoint
+private fun StepTitle(title: String, selected: Boolean) {
+    val colors = Kaid.colors
+    Text(
+        title,
+        color = if (selected) colors.text else colors.muted,
+        fontSize = 11.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * Where the next call leaves the strip's line: a branch, the line forking down from it, under the icon of a branch. Its tooltip says what the call
+ * does to the strip ([note]): a new strip beside it, or the strip cut there.
+ */
+@Composable
+private fun BranchMarker(note: String?) {
+    val colors = Kaid.colors
+    val text = note ?: strings.branchPoint
     Tooltip(tooltip = { Text(text, modifier = Modifier.widthIn(max = 360.dp)) }) {
-        Column(
-            Modifier.width(22.dp).height(58.dp).semantics { contentDescription = text },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(Icons.Scissors, Color(0xFFE5B64A), 14.dp)
-            Canvas(Modifier.weight(1f).width(2.dp).padding(top = 2.dp)) {
-                drawLine(
-                    Color(0xFFE5B64A), Offset(size.width / 2, 0f), Offset(size.width / 2, size.height), strokeWidth = size.width,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)),
+        Box(Modifier.width(40.dp).height(StepHeight + 18.dp).semantics { contentDescription = text }) {
+            val line = colors.control
+            val branch = colors.warning
+            Canvas(Modifier.fillMaxSize()) {
+                val y = StepHeight.toPx() / 2
+                val stroke = 2.dp.toPx()
+                // The strip's line goes on; the branch leaves it at the fork, and curves down.
+                drawLine(line, Offset(0f, y), Offset(size.width, y), strokeWidth = stroke)
+                val fork = Offset(size.width * 0.3f, y)
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(fork.x, fork.y)
+                    cubicTo(size.width * 0.6f, y, size.width * 0.75f, y + 8.dp.toPx(), size.width * 0.78f, size.height - 2.dp.toPx())
+                }
+                drawPath(
+                    path, branch,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
                 )
+                drawCircle(branch, radius = 3.5.dp.toPx(), center = fork)
             }
+            Icon(Icons.Fork, branch, 14.dp, Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
         }
     }
 }
@@ -461,33 +496,20 @@ private fun FilmFrame(
                 },
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(
-                Modifier
-                    .size(104.dp, 58.dp)
-                    .background(Color(0xFF24262B), RoundedCornerShape(2.dp))
-                    .border(2.dp, if (selected) KaidColors.Accent else Color.Transparent, RoundedCornerShape(2.dp))
-                    .padding(2.dp),
-            ) {
+            Step(selected) {
                 if (shown != null) {
                     ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
                 }
                 if (frame.versions.size > 1 || pending > 0) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(1.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
                         Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-                NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+                NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
             }
-            Text(
-                frame.title,
-                color = if (selected) Color.White else KaidColors.FilmText,
-                fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            StepTitle(frame.title, selected)
         }
         menuAt?.let { offset ->
             KaidMenu(

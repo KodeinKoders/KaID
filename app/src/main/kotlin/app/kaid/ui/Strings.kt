@@ -67,7 +67,7 @@ internal interface Strings {
     fun branches(count: Int): String
     val noBranch: String
     fun nextImage(number: Int): String
-    val cutPoint: String
+    val branchPoint: String
     fun versionsOf(number: Int): String
     val continuation: String
     fun retainedHint(letter: Char): String
@@ -382,7 +382,7 @@ internal object French : Strings {
     override fun branches(count: Int) = plural(count, "branche", "branches", true)
     override val noBranch = "Aucune branche"
     override fun nextImage(number: Int) = "+ image $number"
-    override val cutPoint = "Point de coupe"
+    override val branchPoint = "La prochaine image part d'ici, en branche"
     override fun versionsOf(number: Int) = "Versions de l'image $number"
     override val continuation = "suite"
     override fun retainedHint(letter: Char) =
@@ -711,7 +711,7 @@ internal object English : Strings {
     override fun branches(count: Int) = plural(count, "branch", "branches", false)
     override val noBranch = "No branch"
     override fun nextImage(number: Int) = "+ image $number"
-    override val cutPoint = "Cut point"
+    override val branchPoint = "The next image starts from here, as a branch"
     override fun versionsOf(number: Int) = "Versions of image $number"
     override val continuation = "next"
     override fun retainedHint(letter: Char) =

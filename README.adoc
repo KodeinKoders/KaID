@@ -8,7 +8,7 @@
 image::logo.png[KaID logo, 160, align=center]
 
 [.lead]
-*Kodein Agentic Image Development: make and edit images with Google's Nano Banana models, as a tree of discussions and film strips.*
+*Kodein Agentic Image Development: make and edit images with Google's Nano Banana models, as a tree of discussions and strips.*
 
 KaID calls the Gemini API with *your own key*, which stays in the keychain of your system.
 It *collects nothing about you*: no telemetry, no account, no server of its own.
@@ -29,15 +29,15 @@ It holds *discussions*: a prompt, then the images that answer it, from one to fo
 A new prompt of a discussion goes with the prompts before it, but not their images: "the same in winter" knows what scene it is about.
 * The *+* of the tree starts a discussion in the window itself: write its first prompt in the composer.
 The right panel holds the parameters of every call, the reference images included: drop images anywhere on the window, or browse.
-* From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a film of images, each made from the one before, with the history of the strip as the model's context.
-A click on an image of a discussion shows it as the first image of its strip, or of a strip to come, which the first call from it makes; the film of every strip starts with the image it comes from.
+* From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a progression of images, each made from the one before, drawn as a line, with the history of the strip as the model's context.
+A click on an image of a discussion shows it as the first image of its strip, or of a strip to come, which the first call from it makes; the line of every strip starts with the image it comes from.
 * Each image of a strip can have up to four *versions*, made in parallel.
 The one that you continue from is the image of the strip; the others stay there to be looked at, until you delete them.
 * Continuing from an image that is not the last of its strip *cuts* it: the images after it become a strip of their own, beside your new branch.
 Continuing from a version that is not the retained one starts a sibling strip.
-The composer says which of these will happen before you click.
+The line shows a branch where the next image will leave it, whose tooltip says which of these will happen before you click.
 * The tree on the left shows the discussions and their strips, with the image that each strip starts from.
-Rename, duplicate or delete a node from its right-click menu; a film image has "Delete this image and what follows".
+Rename, duplicate or delete a node from its right-click menu; an image of a strip has "Delete this image and what follows".
 
 === The tools
 
