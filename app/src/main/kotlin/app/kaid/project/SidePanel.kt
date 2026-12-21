@@ -146,7 +146,16 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
     }
     Spacer(Modifier.height(16.dp))
     FieldLabel(s.format)
-    ChoiceRow(model.aspectRatios, params.aspectRatio, { onChange(params.copy(aspectRatio = it)) })
+    // The landscape formats on a line, the square and the portrait ones on the next, from the widest to the tallest.
+    val (landscape, portrait) = model.aspectRatios.partition(ImageModels::isLandscape)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (ratios in listOf(landscape, portrait).filter { it.isNotEmpty() }) {
+            ChoiceRow(
+                ratios, params.aspectRatio, { onChange(params.copy(aspectRatio = it)) }, Modifier.fillMaxWidth(),
+                fill = true, minWidth = 0.dp, padding = 0.dp,
+            )
+        }
+    }
     Spacer(Modifier.height(14.dp))
     FieldLabel(s.resolution)
     val sizes = listOf("1K", "2K", "4K", "8K")

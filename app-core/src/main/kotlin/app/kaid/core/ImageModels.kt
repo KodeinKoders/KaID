@@ -37,8 +37,23 @@ public data class ImageModel(
 
 /** The models that KaID offers: the Nano Banana models of the Gemini API that make images. */
 public object ImageModels {
-    /** The formats that the design offers, which every model accepts. */
-    public val aspectRatios: List<String> = listOf("1:1", "3:2", "4:3", "16:9", "9:16", "21:9")
+    /**
+     * The formats of `imageConfig.aspectRatio`, from the widest to the tallest: those of Google's guide for Nano Banana 3 and 2.1, more than the
+     * design's six. Flash-Lite, which the guide does not list, took 2:3 and 1:4 (`ECARTS-API.adoc`).
+     */
+    public val aspectRatios: List<String> = listOf(
+        "8:1", "4:1", "21:9", "16:9", "3:2", "4:3", "5:4",
+        "1:1", "4:5", "3:4", "2:3", "9:16", "1:4", "1:8",
+    )
+
+    /** The format of a call when nothing else chose one, or when its model does not offer the one chosen. */
+    public const val DEFAULT_ASPECT_RATIO: String = "16:9"
+
+    /** Whether [ratio] (`16:9`) is wider than high. */
+    public fun isLandscape(ratio: String): Boolean {
+        val (w, h) = ratio.split(':').map { it.toDouble() }
+        return w > h
+    }
 
     public val nanoBanana3: ImageModel = ImageModel(
         id = "gemini-nano-banana-3",

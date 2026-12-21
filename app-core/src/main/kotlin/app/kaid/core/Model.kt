@@ -114,18 +114,22 @@ public data class Image(
 @Serializable
 public data class Params(
     val model: String = ImageModels.default.id,
-    val aspectRatio: String = "16:9",
+    val aspectRatio: String = ImageModels.DEFAULT_ASPECT_RATIO,
     val imageSize: String = "2K",
     val thinkingLevel: String? = null,
     val includeThoughts: Boolean = true,
     val transparent: Boolean = false,
     val references: List<String> = emptyList(),
 ) {
-    /** These parameters for [model]: a value that it does not offer is its first one ([ImageModel]). */
+    /** These parameters for [model]: a value that it does not offer is its first one ([ImageModel]), the default format for a format. */
     public fun forModel(model: ImageModel): Params = copy(
         model = model.id,
         imageSize = if (imageSize in model.sizes) imageSize else model.sizes.first(),
-        aspectRatio = if (aspectRatio in model.aspectRatios) aspectRatio else model.aspectRatios.first(),
+        aspectRatio = when {
+            aspectRatio in model.aspectRatios -> aspectRatio
+            ImageModels.DEFAULT_ASPECT_RATIO in model.aspectRatios -> ImageModels.DEFAULT_ASPECT_RATIO
+            else -> model.aspectRatios.first()
+        },
         thinkingLevel = when {
             model.thinkingLevels.isEmpty() -> null
             thinkingLevel in model.thinkingLevels -> thinkingLevel

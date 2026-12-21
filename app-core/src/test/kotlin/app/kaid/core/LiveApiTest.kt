@@ -120,6 +120,24 @@ class LiveApiTest {
     }
 
     /**
+     * The portrait formats of Flash-Lite, whose list Google's guide does not give: a common one (2:3) and one of the newest, very tall (1:4).
+     * Each must be accepted, and the image must have that format.
+     */
+    @Test
+    fun thePortraitFormatsOfFlashLite() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        for ((ratio, expected) in listOf("2:3" to 2.0 / 3, "1:4" to 1.0 / 4)) {
+            val params = Params(model = ImageModels.nanoBanana2Lite.id, imageSize = "1K", aspectRatio = ratio)
+            val call = session.start(Action.Generate("A tall red lighthouse on a rock, flat illustration", params), 1)!!
+            settle()
+            val image = images(call.node).single()
+            val actual = image.width.toDouble() / image.height
+            println("Flash-Lite $ratio: ${image.width}×${image.height}")
+            assertTrue(kotlin.math.abs(actual - expected) < 0.05, "Flash-Lite at $ratio made a ${image.width}×${image.height} image")
+        }
+    }
+
+    /**
      * The context at the default size, 2K, and from a 4K upscale: a branch of variations, with the size of each request before it is sent. The
      * API takes 20 MB at most.
      */

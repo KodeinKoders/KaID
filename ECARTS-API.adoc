@@ -122,6 +122,17 @@ Le prompt seul (« la même scène, mais en hiver, sous la neige ») a donné un
 Le texte ne pèse rien : tout l'historique part, sans rognage.
 Le tour garde le nombre de prompts envoyés avec lui (`Turn.history`), que l'onglet Infos affiche.
 
+=== Les formats sont plus nombreux que ceux de la spécification
+
+La spécification propose six formats : 1:1, 3:2, 4:3, 16:9, 9:16 et 21:9, dont un seul en portrait.
+Le guide de Google en donne quatorze pour NB3 et NB2.1 : 1:1, 1:4, 1:8, 2:3, 3:2, 3:4, 4:1, 4:3, 4:5, 5:4, 8:1, 9:16, 16:9 et 21:9.
+Il ne donne pas la liste de NB2 Lite.
+Deux appels réels à 1K l'ont essayé (`LiveApiTest.thePortraitFormatsOfFlashLite`) : 2:3 a donné 848 × 1264, et 1:4 a donné 512 × 2064.
+
+KaID propose les quatorze formats aux trois modèles, sur deux lignes du plus large au plus haut : le paysage, puis le carré et le portrait.
+Les autres formats nouveaux de NB2 Lite (1:8, 4:1, 8:1) n'ont pas été essayés.
+Un modèle qui ne propose pas le format choisi passe à 16:9.
+
 === Les pensées n'arrivent qu'au niveau `high`
 
 Un appel réel le montre : avec `includeThoughts: true`, NB3 ne renvoie aucune pensée aux niveaux `minimal` et `medium`, alors que ses jetons de réflexion sont facturés.
@@ -157,6 +168,7 @@ Le palier 1 de NB3 permet 100 requêtes par minute et 1 000 par jour.
 
 == Points non vérifiés
 
+* Les formats 1:8, 4:1 et 8:1 de NB2 Lite, que le guide ne liste pas et qu'aucun appel n'a essayés.
 * `store: false`, qui désactiverait le stockage des requêtes par Google pour les nouveaux projets payants, n'a pas été essayé.
 * Le format exact de la réponse des couches et de la segmentation (le texte avant chaque image) n'a pas été vu sur un appel réel.
 Si le modèle ne nomme pas ses images, KaID les numérote.

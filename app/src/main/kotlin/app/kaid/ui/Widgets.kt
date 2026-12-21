@@ -291,6 +291,7 @@ internal fun <T> ChoiceRow(
     disabledHint: String? = null,
     height: Dp = 26.dp,
     minWidth: Dp = 40.dp,
+    padding: Dp = 8.dp,
 ) {
     val colors = Kaid.colors
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -310,7 +311,7 @@ internal fun <T> ChoiceRow(
                         .border(1.dp, if (chosen) KaidColors.Accent else colors.control, shape)
                         .hoverable(source)
                         .clickable(source, null, enabled = enabled, role = Role.RadioButton) { onSelect(option) }
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = padding),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label(option), fontSize = 12.sp, color = colors.text, maxLines = 1)
