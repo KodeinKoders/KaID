@@ -137,7 +137,6 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
         marked != null && event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
         marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isMetaPressed -> { actions.deleteAll(marked); true }
         event.key == Key.Escape && ui.toolPanel != null -> { ui.toolPanel = null; true }
-        event.key == Key.Escape && ui.shownResult(project) != null -> { ui.closeResult(); true }
         event.key == Key.Escape && ui.rootImage != null -> { ui.selectRootImage(null); true }
         event.key == Key.F2 -> { actions.startRename(node); true }
         event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.export(node); true }

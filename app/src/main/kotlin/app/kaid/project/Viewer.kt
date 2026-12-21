@@ -59,6 +59,7 @@ import app.kaid.core.Frame
 import app.kaid.core.Image
 import app.kaid.core.ImageModels
 import app.kaid.core.Node
+import app.kaid.core.NodeId
 import app.kaid.core.Operation
 import app.kaid.core.Project
 import app.kaid.core.ProjectStore
@@ -135,35 +136,25 @@ internal fun Viewer(
         ActionBar(project, selection, ui, actions)
         val rootImage = selection.image.takeIf { selection.node.isRoot }
         val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
-        // A tool's result of the selected image is on the stage in its place.
-        val result = ui.shownResult(project)
         when {
             rootImage != null -> {
                 // An image of a root, first of the strip that starts from it, or of one to come.
                 val strip = ui.stripOfRootImage(project)
-                if (result != null) {
-                    ResultStage(project, result, ui, store, calls, Modifier.weight(1f))
-                } else {
-                    OriginStage(
-                        rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1),
-                        selection.turnOf(rootImage)?.prompt, ui, store, Modifier.weight(1f),
-                    )
-                }
+                OriginStage(
+                    rootImage, strings.discussionImage(selection.node.rootImages.indexOfFirst { it.id == rootImage.id } + 1),
+                    selection.turnOf(rootImage)?.prompt, ui, store, Modifier.weight(1f),
+                )
                 FilmSection(project, selection, strip, ui, store, actions)
             }
             shownFrom != null && selection.image != null -> {
                 // A frame of a strip, first of the strip that starts from it, where the user stays.
                 val title = selection.frame?.title ?: selection.node.displayName
-                if (result != null) {
-                    ResultStage(project, result, ui, store, calls, Modifier.weight(1f))
-                } else {
-                    OriginStage(selection.image, "${selection.node.displayName} · $title", selection.frame?.prompt, ui, store, Modifier.weight(1f))
-                }
+                OriginStage(selection.image, "${selection.node.displayName} · $title", selection.frame?.prompt, ui, store, Modifier.weight(1f))
                 FilmSection(project, selection, shownFrom, ui, store, actions)
             }
             selection.node.isRoot -> RootConversation(project, selection, ui, store, calls, Modifier.weight(1f))
             else -> {
-                if (result != null) ResultStage(project, result, ui, store, calls, Modifier.weight(1f)) else StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
+                StripStage(project, selection, ui, store, calls, Modifier.weight(1f))
                 FilmSection(project, selection, selection.node, ui, store, actions)
             }
         }
@@ -247,7 +238,7 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.width(compared).border(1.dp, colors.line, RoundedCornerShape(4.dp)).onSecondaryPress { menuAt = it }.semantics { contentDescription = frame.title }) {
                         BeforeAfter(store, upscaled, image, split)
-                        menuAt?.let { offset -> StageImageMenu(project, selection, image, offset) { menuAt = null } }
+                        menuAt?.let { offset -> StageImageMenu(project, selection, image, ui, store, offset) { menuAt = null } }
                     }
                     Row(Modifier.width(compared).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s.compare, color = colors.text, fontSize = 13.sp)
@@ -272,10 +263,10 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
                 description = frame.title,
                 checkerboard = segmentation && !ui.showSegmentation,
             ) {
-                menuAt?.let { offset -> StageImageMenu(project, selection, image, offset) { menuAt = null } }
+                menuAt?.let { offset -> StageImageMenu(project, selection, image, ui, store, offset) { menuAt = null } }
                 val position = buildString {
                     append(s.imageOf(selection.frameIndex + 1, selection.node.frames.size))
-                    if (frame.versions.size > 1) append(" · ").append(s.version(letter(selection.versionIndex)))
+                    if (frame.versions.size > 1 || frame.hasParts) append(" · ").append(versionName(frame, selection.versionIndex, s))
                 }
                 Box(Modifier.align(Alignment.TopStart).padding(10.dp).background(Color(0xB30F1014), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
                     Text(position, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -344,7 +335,7 @@ private fun Modifier.onSecondaryPress(onPress: (IntOffset) -> Unit): Modifier = 
  * when the frame has several.
  */
 @Composable
-private fun StageImageMenu(project: Project, selection: Resolved, image: Image, offset: IntOffset, onDismiss: () -> Unit) {
+private fun StageImageMenu(project: Project, selection: Resolved, image: Image, ui: ProjectUi, store: ProjectStore, offset: IntOffset, onDismiss: () -> Unit) {
     val s = strings
     val actions = LocalImageActions.current ?: return
     val node = selection.node
@@ -355,6 +346,7 @@ private fun StageImageMenu(project: Project, selection: Resolved, image: Image, 
     KaidMenu(
         menu {
             action(s.exportImage) { actions.export(image) }
+            partsEntries(project, node, frame, index, image, ui, store, s)
             action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
             if (several && !project.hasContinuation(node, index) && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, index, v) }
             divider()
@@ -434,6 +426,48 @@ private fun sourceOf(project: Project, selection: Resolved): Image? {
     return project.position(parent, origin)?.image
 }
 
+/** Whether the versions of [this] frame are the parts of one image, its layers or its objects, rather than versions of one image. */
+internal val Frame.hasParts: Boolean get() = operation == Operation.Layers || operation == Operation.Segmentation
+
+/** The name of the version [v] of [frame]: for a layer or an object, what the model called it, or its number; its letter otherwise. */
+internal fun versionName(frame: Frame, v: Int, s: app.kaid.ui.Strings): String {
+    if (!frame.hasParts) return s.version(letter(v))
+    return frame.versions.getOrNull(v)?.caption?.trim()?.takeIf { it.isNotEmpty() && it.length < 40 }
+        ?: when {
+            frame.operation == Operation.Segmentation -> s.objectNumber(v + 1)
+            v == 0 -> s.layerBackground
+            else -> s.layerNumber(v + 1)
+        }
+}
+
+/** The image that the frame [frameIndex] of [node] was made from, with its node: the frame before it, or the image of the parent it starts from. */
+private fun sourceRefOf(project: Project, node: Node, frameIndex: Int): Pair<NodeId, Image>? {
+    if (frameIndex > 0) return node.frames[frameIndex - 1].shown?.let { node.id to it }
+    val parent = node.parent ?: return null
+    val image = node.origin?.let { project.position(parent, it)?.image } ?: return null
+    return parent to image
+}
+
+/**
+ * What the menus of a frame of layers or objects add: the layers exported together (a layered SVG, PNGs in a folder), the objects as PNGs, and
+ * the object [image] as a mask of the image they were cut from.
+ */
+private fun app.kaid.ui.MenuBuilder.partsEntries(
+    project: Project, node: Node, frame: Frame, frameIndex: Int, image: Image?, ui: ProjectUi, store: ProjectStore, s: app.kaid.ui.Strings,
+) {
+    if (!frame.hasParts || frame.versions.isEmpty()) return
+    val names = frame.versions.indices.map { versionName(frame, it, s) }
+    if (frame.operation == Operation.Layers) action(s.exportLayeredSvg) { exportLayeredSvg(frame.versions, names, store, ui) }
+    action(s.exportPngs) { exportPngs(frame.versions, names, store, ui) }
+    val source = sourceRefOf(project, node, frameIndex)
+    if (frame.operation == Operation.Segmentation && image != null && source != null) {
+        action(s.useAsMask) {
+            ui.initialMask = maskOf(listOf(image), store, source.second)
+            ui.maskEditor = ImageRef(source.first, source.second.id)
+        }
+    }
+}
+
 /**
  * The line of [strip] (its first image, the one it starts from, then its frames, their numbers, their versions, where the next call would branch)
  * and the versions of the selected frame, under the stage. [strip] is null for the strip to come from a selected image of a root: its film has that
@@ -447,7 +481,7 @@ private fun FilmSection(project: Project, selection: Resolved, strip: Node?, ui:
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Film(project, selection, strip, ui, store, actions)
         val frame = selection.frame
-        if (strip != null && strip.id == selection.node.id && frame != null && (frame.versions.size > 1 || frame.count > 1)) {
+        if (strip != null && strip.id == selection.node.id && frame != null && (frame.versions.size > 1 || frame.count > 1 || frame.hasParts)) {
             Versions(project, selection, ui, store, actions)
         }
     }
@@ -465,8 +499,6 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
     val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
     // What the branch says: what the next call does to the strip, as the composer plans it.
     val note = composerPlan(project, selection, ui, s).note
-    // A tool's result on the stage is marked under its step, rather than the step.
-    val shownResult = ui.shownResult(project)
     val children = strip?.let { project.children(it.id) }.orEmpty()
     val frames = strip?.frames.orEmpty()
     val branchAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
@@ -486,7 +518,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     if (strip != null) ui.showOriginInParent(strip, project) else ui.selectRootImage(null)
                 }
                 Link()
-                OriginFrame(project, origin.first, origin.second, strip, selected = onOrigin && shownResult == null, ui, store) {
+                OriginFrame(project, origin.first, origin.second, selected = onOrigin, store) {
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
                 // From the first image, a new branch goes beside the strip: what a branch before its first image would make.
@@ -497,7 +529,7 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
             }
             frames.forEachIndexed { index, frame ->
                 if (index == branchBefore) BranchMarker(note)
-                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex && shownResult == null, store, ui, actions, project) {
+                FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex, store, ui, actions, project) {
                     if (onOrigin) ui.select(strip.id, project)
                     ui.selectFrame(frame.id)
                 }
@@ -631,25 +663,19 @@ private fun originOf(project: Project, strip: Node): Pair<Image, Node>? {
 
 /** The first step of a strip: the image that it starts from, in its parent, marked ↳ rather than numbered. */
 @Composable
-private fun OriginFrame(
-    project: Project, image: Image, parent: Node, strip: Node?, selected: Boolean, ui: ProjectUi, store: ProjectStore, onClick: () -> Unit,
-) {
+private fun OriginFrame(project: Project, image: Image, parent: Node, selected: Boolean, store: ProjectStore, onClick: () -> Unit) {
     val s = strings
     val title = if (parent.isRoot) {
         s.discussionImage(parent.rootImages.indexOfFirst { it.id == image.id } + 1)
     } else {
         parent.frames.firstOrNull { frame -> frame.versions.any { it.id == image.id } }?.title ?: parent.displayName
     }
-    Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Step(selected) {
-                ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
-                NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
-            }
-            StepTitle(title, selected)
+    Column(Modifier.width(104.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Step(selected) {
+            ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+            NumberBadge("↳", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
         }
-        // The results of tools on the image hang under it; the user stays on this strip to see them.
-        ResultThumbs(image.results, ui.shownResult(project)?.result?.id, ui, store) { id -> if (strip != null) ui.selectResult(id, strip, project) else ui.selectResult(id, project = project) }
+        StepTitle(title, selected)
     }
 }
 
@@ -723,52 +749,49 @@ private fun FilmFrame(
     val shown = frame.shown
     var menuAt by remember { mutableStateOf<IntOffset?>(null) }
     val pending = frame.count - frame.versions.size
-    Column(Modifier.width(104.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box {
-            Column(
-                Modifier
-                    .width(104.dp)
-                    .clickable(onClick = onClick)
-                    .onPointerEvent(PointerEventType.Press) { event ->
-                        if (event.button == PointerButton.Secondary) {
-                            val p = event.changes.first().position
-                            menuAt = IntOffset(p.x.toInt(), p.y.toInt())
-                        }
-                    },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Step(selected) {
-                    if (shown != null) {
-                        ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
-                    } else {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
+    Box {
+        Column(
+            Modifier
+                .width(104.dp)
+                .clickable(onClick = onClick)
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    if (event.button == PointerButton.Secondary) {
+                        val p = event.changes.first().position
+                        menuAt = IntOffset(p.x.toInt(), p.y.toInt())
                     }
-                    if (frame.versions.size > 1 || pending > 0) {
-                        Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
-                            Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                    NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Step(selected) {
+                if (shown != null) {
+                    ProjectImage(store.image(shown.file), Modifier.fillMaxSize(), maxSize = 220, contentScale = ContentScale.Crop)
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp) }
                 }
-                StepTitle(frame.title, selected)
+                if (frame.versions.size > 1 || pending > 0) {
+                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(KaidColors.Accent, RoundedCornerShape(8.dp)).padding(horizontal = 5.dp)) {
+                        Text("×${maxOf(frame.versions.size, frame.count)}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                NumberBadge("${index + 1}", Modifier.align(Alignment.BottomStart).padding(3.dp), small = true)
             }
-            menuAt?.let { offset ->
-                KaidMenu(
-                    menu {
-                        if (shown != null) {
-                            action(s.exportImage) { actions.export(shown) }
-                            action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
-                            divider()
-                        }
-                        action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
-                    },
-                    onDismiss = { menuAt = null },
-                    offset = offset,
-                )
-            }
+            StepTitle(frame.title, selected)
         }
-        // The results of tools on its versions hang under it.
-        ResultThumbs(frame.versions.flatMap { it.results }, ui.shownResult(project)?.result?.id, ui, store) { id -> ui.selectResult(id, node, project) }
+        menuAt?.let { offset ->
+            KaidMenu(
+                menu {
+                    if (shown != null) {
+                        action(s.exportImage) { actions.export(shown) }
+                        partsEntries(project, node, frame, index, shown, ui, store, s)
+                        action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
+                        divider()
+                    }
+                    action(s.deleteImageAndAfter, danger = true) { actions.deleteFrom(node, index) }
+                },
+                onDismiss = { menuAt = null },
+                offset = offset,
+            )
+        }
     }
 }
 
@@ -781,54 +804,69 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
     val frame = selection.frame ?: return
     val continued = project.hasContinuation(node, selection.frameIndex)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(s.versionsOf(selection.frameIndex + 1), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val title = when (frame.operation) {
+            Operation.Layers -> s.layersOf(selection.frameIndex + 1)
+            Operation.Segmentation -> s.objectsOf(selection.frameIndex + 1)
+            else -> s.versionsOf(selection.frameIndex + 1)
+        }
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
+        // The layers and the objects may be more than a row holds: it scrolls.
+        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (v in 0 until maxOf(frame.versions.size, frame.count)) {
                 val image = frame.versions.getOrNull(v)
                 val checked = v == selection.versionIndex && image != null
                 var menuAt by remember { mutableStateOf<IntOffset?>(null) }
-                Box {
-                    Box(
-                        Modifier
-                            .size(72.dp, 42.dp)
-                            .background(colors.panel, RoundedCornerShape(4.dp))
-                            .border(2.dp, if (checked) KaidColors.Accent else colors.control, RoundedCornerShape(4.dp))
-                            .padding(2.dp)
-                            .clickable(enabled = image != null) { ui.selectFrame(frame.id, v) }
-                            .onPointerEvent(PointerEventType.Press) { event ->
-                                if (event.button == PointerButton.Secondary && image != null) {
-                                    val p = event.changes.first().position
-                                    menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                val name = versionName(frame, v, s)
+                // A layer or an object is named under its thumbnail, as the model called it.
+                Column(Modifier.width(72.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box {
+                        Box(
+                            Modifier
+                                .size(72.dp, 42.dp)
+                                .background(colors.panel, RoundedCornerShape(4.dp))
+                                .border(2.dp, if (checked) KaidColors.Accent else colors.control, RoundedCornerShape(4.dp))
+                                .padding(2.dp)
+                                .clickable(enabled = image != null) { ui.selectFrame(frame.id, v) }
+                                .onPointerEvent(PointerEventType.Press) { event ->
+                                    if (event.button == PointerButton.Secondary && image != null) {
+                                        val p = event.changes.first().position
+                                        menuAt = IntOffset(p.x.toInt(), p.y.toInt())
+                                    }
                                 }
-                            },
-                    ) {
-                        if (image != null) {
-                            ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 160, contentScale = ContentScale.Crop)
-                        } else {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp, strokeWidth = 2.4f) }
+                                .semantics { contentDescription = name },
+                        ) {
+                            if (image != null) {
+                                ProjectImage(store.image(image.file), Modifier.fillMaxSize(), maxSize = 160, contentScale = ContentScale.Crop)
+                            } else {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(16.dp, strokeWidth = 2.4f) }
+                            }
+                            NumberBadge("${letter(v)}", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
+                            if (continued && v == frame.retained && image != null) {
+                                Box(Modifier.align(Alignment.TopEnd).padding(1.dp).background(KaidColors.Accent, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp)) {
+                                    Text(s.continuation, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
-                        NumberBadge("${letter(v)}", Modifier.align(Alignment.BottomStart).padding(1.dp), small = true)
-                        if (continued && v == frame.retained && image != null) {
-                            Box(Modifier.align(Alignment.TopEnd).padding(1.dp).background(KaidColors.Accent, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp)) {
-                                Text(s.continuation, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        if (image != null) {
+                            menuAt?.let { offset ->
+                                KaidMenu(
+                                    menu {
+                                        if (!continued && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, selection.frameIndex, v) }
+                                        action(s.exportImage) { actions.export(image) }
+                                        partsEntries(project, node, frame, selection.frameIndex, image, ui, store, s)
+                                        divider()
+                                        action(s.deleteVersion, danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
+                                            actions.deleteVersion(node, selection.frameIndex, v)
+                                        }
+                                    },
+                                    onDismiss = { menuAt = null },
+                                    offset = offset,
+                                )
                             }
                         }
                     }
-                    if (image != null) {
-                        menuAt?.let { offset ->
-                            KaidMenu(
-                                menu {
-                                    if (!continued && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, selection.frameIndex, v) }
-                                    action(s.exportImage) { actions.export(image) }
-                                    divider()
-                                    action(s.deleteVersion, danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
-                                        actions.deleteVersion(node, selection.frameIndex, v)
-                                    }
-                                },
-                                onDismiss = { menuAt = null },
-                                offset = offset,
-                            )
-                        }
+                    if (frame.hasParts) {
+                        Text(name, fontSize = 11.sp, color = if (checked) colors.text else colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -837,7 +875,7 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
             if (continued) s.retainedHint(letter(frame.retained)) else s.waitingVersionsHint,
             color = colors.muted,
             fontSize = 12.sp,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.widthIn(max = 360.dp),
         )
     }
 }

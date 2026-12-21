@@ -19,7 +19,6 @@ import app.kaid.core.StepId
 import app.kaid.core.Turn
 import app.kaid.core.continuation
 import app.kaid.core.position
-import app.kaid.core.resultOf
 
 /** The tabs of the right panel. */
 internal enum class SideTab { Params, Thoughts, Info }
@@ -75,12 +74,6 @@ internal class ProjectUi(val session: ProjectSession) {
     var originStrip by mutableStateOf<NodeId?>(null)
         private set
 
-    /**
-     * The tool's result ([app.kaid.core.ToolResult]) shown on the stage in place of the selected image, which it was made from; null for the
-     * image itself. Any other selection forgets it.
-     */
-    var result by mutableStateOf<StepId?>(null)
-        private set
     var prompt by mutableStateOf("")
     var params by mutableStateOf(Params())
 
@@ -174,7 +167,6 @@ internal class ProjectUi(val session: ProjectSession) {
         this.node = node
         drafting = false
         unmark()
-        result = null
         frame = null
         version = null
         rootImage = null
@@ -191,42 +183,6 @@ internal class ProjectUi(val session: ProjectSession) {
         frame = step
         this.version = version
         originStrip = null
-        result = null
-    }
-
-    /**
-     * Shows the tool's result [id] on the stage, its image selected: in the line of [line] when the image is the one that it starts from (the
-     * user stays on that strip), in its own strip's line otherwise.
-     */
-    fun selectResult(id: StepId, line: Node? = null, project: Project = session.project.value) {
-        val (node, image, _) = project.resultOf(id) ?: return
-        when {
-            resolve(project)?.image?.id == image.id && (line == null || line.id == shownNode(project)) -> {}
-            line != null && line.id != node.id && line.origin == image.id -> selectOrigin(line, project)
-            node.isRoot -> {
-                select(node.id, project)
-                selectRootImage(image.id)
-            }
-            else -> {
-                select(node.id, project)
-                project.position(node.id, image.id)?.let { selectFrame(node.frames[it.frameIndex].id, it.versionIndex) }
-            }
-        }
-        result = id
-    }
-
-    /**
-     * The tool's result that the stage shows: [result] while it is still on the selected image. A result that went (its call failed or was
-     * stopped, the user deleted it) is not, and the image is shown again.
-     */
-    fun shownResult(project: Project): app.kaid.core.AttachedResult? {
-        val attached = result?.let { project.resultOf(it) } ?: return null
-        return attached.takeIf { resolve(project)?.image?.id == it.image.id }
-    }
-
-    /** Shows the image again in place of its tool's result. */
-    fun closeResult() {
-        result = null
     }
 
     /**
@@ -238,7 +194,6 @@ internal class ProjectUi(val session: ProjectSession) {
         originStrip = strip?.takeIf { image != null }
         frame = null
         version = null
-        result = null
     }
 
     /** The strip that the selected image of a root is shown in: [originStrip], or the first that starts from it; null for one to come. */
@@ -300,7 +255,6 @@ internal class ProjectUi(val session: ProjectSession) {
         version = null
         rootImage = null
         originStrip = null
-        result = null
         if (n != null) expanded = expanded + project.ancestors(n.id).map { it.id }
     }
 
@@ -325,7 +279,6 @@ internal class ProjectUi(val session: ProjectSession) {
     fun startNewDiscussion() {
         drafting = true
         unmark()
-        result = null
         node = null
         frame = null
         version = null

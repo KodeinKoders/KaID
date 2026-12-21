@@ -87,8 +87,6 @@ public data class Thought(
  *   A file, not a string of `project.json`: a signature is about as big as its image (a megabyte).
  * @property caption What the model wrote right before the image, when it named it (an object of a segmentation, a layer).
  * @property text What the model wrote with the image, when it wrote something (not its thoughts).
- * @property results The layers and the objects that tools made from this image ([ToolResult]): kept on it, they go wherever a cut or a join
- *   moves it.
  */
 @Serializable
 public data class Image(
@@ -101,26 +99,6 @@ public data class Image(
     val signature: String? = null,
     val text: String? = null,
     val caption: String? = null,
-    val results: List<ToolResult> = emptyList(),
-)
-
-/**
- * What a tool that does not go on with a strip made from an image: its layers, or its objects. It is kept on that image ([Image.results]),
- * hangs under it in its strip's line, and the user comes back to it there: shows or hides its layers, exports them, makes nodes of them. Its
- * images are in no call's context.
- *
- * @property images The layers, the background first, or the objects, each on a transparent background; empty while the call runs.
- * @property thoughts What the model thought while it made them: once for all of them.
- */
-@Serializable
-public data class ToolResult(
-    val id: StepId,
-    val operation: Operation,
-    val prompt: String,
-    val params: Params,
-    val images: List<Image> = emptyList(),
-    val thoughts: List<Thought> = emptyList(),
-    val createdAt: Long = 0,
 )
 
 /**
@@ -311,10 +289,6 @@ public data class Project(
             add(image.file)
             image.signature?.let(::add)
             image.thoughts.forEach { thought -> thought.image?.let(::add) }
-            image.results.forEach { result ->
-                result.images.forEach { image(it) }
-                result.thoughts.forEach { thought -> thought.image?.let(::add) }
-            }
         }
         nodes.forEach { node ->
             node.turns.forEach { turn ->

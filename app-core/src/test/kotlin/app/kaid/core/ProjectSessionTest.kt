@@ -170,41 +170,30 @@ class ProjectSessionTest {
     }
 
     @Test
-    fun theResultOfAToolIsKeptOnItsImageWithItsFiles() {
+    fun theLayersOfAnImageAreAFrameOfItsStripWithALayerForEachVersion() {
         val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
         waitForCalls()
         val image = session.project.value.node(root).rootImages.single()
-        val id = session.runTool(Action.Layers(root, image.id, "", Params(transparent = true)))!!
-        // Placed before the call returns: the line shows where it will come.
-        assertTrue(session.project.value.resultOf(id) != null)
+        val target = session.start(Action.Layers(root, image.id, "", Params(transparent = true)), 1, title = "Couches")!!
+        // Placed before the call returns, as a variation: the line shows where it will come.
+        assertTrue(session.project.value.node(target.node).frames.single().versions.isEmpty())
         waitForCalls()
-        val result = session.project.value.resultOf(id)!!.result
-        assertTrue(result.images.isNotEmpty())
-        assertTrue(result.thoughts.isNotEmpty(), "The thoughts are kept once, on the result")
-        assertTrue(result.images.all { it.thoughts.isEmpty() })
-        // Written, read back, and its files not collected, however old.
-        session.flush()
-        store.collect(session.project.value, graceMillis = 0, now = System.currentTimeMillis() + 60_000)
-        val read = ProjectStore(folder).load()
-        assertEquals(result, read.resultOf(id)!!.result)
-        assertTrue(result.images.all { Files.exists(store.image(it.file)) })
-        // Nodes made of its images leave it where it is.
-        val target = session.createNodes(id, result.images.take(1), listOf("Fond"))!!
-        assertEquals(root, session.project.value.node(target.node).parent)
-        assertEquals(result, session.project.value.resultOf(id)!!.result)
-        session.deleteResult(id)
-        assertNull(session.project.value.resultOf(id))
+        val frame = session.project.value.node(target.node).frames.single()
+        assertEquals(Operation.Layers, frame.operation)
+        assertEquals("Couches", frame.title)
+        assertTrue(frame.versions.isNotEmpty())
+        assertEquals(frame.versions.size, frame.count)
     }
 
     @Test
-    fun aToolThatFailsLeavesNoResult() {
+    fun aToolThatFailsLeavesNoFrame() {
         val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
         waitForCalls()
         val image = session.project.value.node(root).rootImages.single()
         answers = { 400 to """{"error":{"code":400,"message":"Bad","status":"INVALID_ARGUMENT"}}""" }
-        val id = session.runTool(Action.Segmentation(root, image.id, "", Params()))!!
+        session.start(Action.Segmentation(root, image.id, "", Params()), 1, title = "Objets")
         waitForCalls()
-        assertNull(session.project.value.resultOf(id))
+        assertTrue(session.project.value.children(root).isEmpty())
     }
 
     @Test

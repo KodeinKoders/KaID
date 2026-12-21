@@ -4,10 +4,9 @@ import app.kaid.core.Action
 import app.kaid.core.Generator
 import app.kaid.core.Params
 import app.kaid.core.ProjectSession
-import app.kaid.core.StepId
 import app.kaid.core.gemini.GeminiClient
-import app.kaid.core.resultOf
 import app.kaid.project.ProjectScreen
+import app.kaid.ui.French
 import app.kaid.project.ProjectUi
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -136,7 +135,7 @@ class StatesRenderTest {
         }
     }
 
-    /** A tool that runs: its result, kept under its image in the line, is on the stage, with the call. */
+    /** A tool that runs: a frame of the strip, on the stage, with the call. */
     @Test
     fun aToolThatRuns() {
         handler = { exchange ->
@@ -147,7 +146,7 @@ class StatesRenderTest {
         val ui = ui()
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
-        ui.selectResult(session.runTool(Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!)
+        ui.selectTarget(session.start(Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), 1, title = French.layersFrame)!!)
         waitFor { session.calls.value.isNotEmpty() }
         render("state-tool-running-light", 1440, 920, false) { ProjectScreen(ui, "Phares de Bretagne", {}) }
     }
@@ -173,20 +172,18 @@ class StatesRenderTest {
         }
     }
 
-    /** The result of [action] on the first image of the discussion, on the stage, kept under the image in the line. Returns its id. */
-    private fun results(name: String, sse: String, action: Action): Pair<ProjectUi, StepId> {
+    /** The frame of [action] on the first image of the discussion, its layers or objects as versions, on the stage. */
+    private fun results(name: String, sse: String, action: Action, title: String): ProjectUi {
         handler = { answer(it, 200, sse) }
         val ui = ui()
-        ui.select(sample.root)
-        ui.selectRootImage(sample.dusk.id)
-        val id = session.runTool(action)!!
+        val target = session.start(action, 1, title = title)!!
         waitFor { session.calls.value.isEmpty() }
-        assertTrue(session.project.value.resultOf(id)!!.result.images.isNotEmpty())
-        ui.selectResult(id)
+        assertTrue(session.project.value[target.node]!!.frames.single().versions.size > 1)
+        ui.selectTarget(target)
         for (dark in listOf(true, false)) {
             render("results-$name-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
-        return ui to id
+        return ui
     }
 
     private val scene = picture(Scene.Dusk, 640, 360)
@@ -200,10 +197,8 @@ class StatesRenderTest {
     fun theResultsOfASegmentation() {
         val sse = thought("**Repérer les objets.** Un phare, le rocher qui le porte, le soleil bas.") + caption("Phare\n") + image(cut(scene, ::lighthouse)) + caption("Rocher\n") + image(cut(scene, ::rock)) +
             caption("Soleil\n") + image(cut(scene, ::sun)) + done
-        val (ui, id) = results("segmentation", sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()))
-        // One object made a node: a child of the root's image, shown over the image it was cut from.
-        val target = session.createNodes(id, session.project.value.resultOf(id)!!.result.images.take(1), listOf("Phare"))!!
-        ui.selectTarget(target)
+        val ui = results("segmentation", sse, Action.Segmentation(sample.root, sample.dusk.id, "", Params()), French.objectsFrame)
+        // An object, shown over the image it was cut from.
         for (shown in listOf(false, true)) {
             ui.showSegmentation = shown
             render("segmentation-node-${if (shown) "shown" else "cutout"}-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
@@ -216,7 +211,7 @@ class StatesRenderTest {
         val sse = thought("**Séparer les plans.** Le ciel et la mer forment le fond, le soleil, le rocher et le phare viennent devant.") +
             caption("Arrière-plan\n") + image(background) + caption("Soleil et reflets\n") + image(cut(scene, ::sun)) +
             caption("Rocher\n") + image(cut(scene, ::rock)) + caption("Phare\n") + image(cut(scene, ::lighthouse)) + done
-        results("layers", sse, Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))
+        results("layers", sse, Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), French.layersFrame)
     }
 
     @Test

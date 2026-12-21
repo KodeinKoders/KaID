@@ -104,16 +104,16 @@ class LiveApiTest {
         settle()
         println("Mask edit: ${images(masked.node).last()}")
 
-        // The tools: their results are kept on the image; an upscale is a frame.
+        // The tools: each a frame, the layers or the objects its versions.
         for (action in listOf(
             Action.Segmentation(root.node, first.id, "", nb3),
             Action.Layers(root.node, first.id, "", nb3.copy(transparent = true)),
         )) {
-            val id = session.runTool(action) ?: fail("No call for ${action.operation}")
+            val target = session.start(action, 1) ?: fail("No call for ${action.operation}")
             settle()
-            val result = session.project.value.resultOf(id)?.result ?: fail("No result for ${action.operation}")
-            println("${action.operation}: ${result.images.size} image(s): ${result.images.map { "${it.width}×${it.height} ${it.caption}" }}")
-            assertTrue(result.images.isNotEmpty(), "${action.operation} gave images")
+            val versions = session.project.value[target.node]?.frames?.firstOrNull { it.id == target.frame }?.versions.orEmpty()
+            println("${action.operation}: ${versions.size} image(s): ${versions.map { "${it.width}×${it.height} ${it.caption}" }}")
+            assertTrue(versions.isNotEmpty(), "${action.operation} gave images")
         }
         val upscale = session.start(Action.Upscale(root.node, first.id, nb3.copy(imageSize = "2K")), 1)!!
         settle()

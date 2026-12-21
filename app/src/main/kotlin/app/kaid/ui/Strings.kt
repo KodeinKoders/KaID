@@ -251,7 +251,10 @@ internal interface Strings {
     val layerRgba: String
     val exportLayeredSvg: String
     val exportPngs: String
-    val deleteResult: String
+    val layersFrame: String
+    val objectsFrame: String
+    fun layersOf(number: Int): String
+    fun objectsOf(number: Int): String
     val upscaleTitle: String
     val upscaleText: String
     val before: String
@@ -586,7 +589,10 @@ internal object French : Strings {
     override val layerRgba = "RGBA, pleine taille"
     override val exportLayeredSvg = "Exporter en SVG en couches…"
     override val exportPngs = "Exporter en PNG dans un dossier…"
-    override val deleteResult = "Supprimer le résultat"
+    override val layersFrame = "Couches"
+    override val objectsFrame = "Objets"
+    override fun layersOf(number: Int) = "Couches de l'image $number"
+    override fun objectsOf(number: Int) = "Objets de l'image $number"
     override val upscaleTitle = "Upscaling"
     override val upscaleText = "Agrandit l'image sans prompt, jusqu'en 8K."
     override val before = "Avant"
@@ -921,7 +927,10 @@ internal object English : Strings {
     override val layerRgba = "RGBA, full size"
     override val exportLayeredSvg = "Export as a layered SVG…"
     override val exportPngs = "Export as PNGs in a folder…"
-    override val deleteResult = "Delete the result"
+    override val layersFrame = "Layers"
+    override val objectsFrame = "Objects"
+    override fun layersOf(number: Int) = "Layers of image $number"
+    override fun objectsOf(number: Int) = "Objects of image $number"
     override val upscaleTitle = "Upscaling"
     override val upscaleText = "Enlarges the image without a prompt, up to 8K."
     override val before = "Before"

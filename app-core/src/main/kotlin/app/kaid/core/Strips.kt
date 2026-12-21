@@ -338,11 +338,7 @@ public fun Project.duplicate(id: NodeId, copyName: (String) -> String = { it }, 
     val imageIds = HashMap<ImageId, ImageId>()
     val tree = subtree(id)
     tree.forEach { nodeIds[it.id] = NodeId.random() }
-    // The results of a tool go with their image, under ids of their own, so that the copy's are not the original's.
-    fun image(image: Image) = image.copy(
-        id = ImageId.random().also { imageIds[image.id] = it },
-        results = image.results.map { it.copy(id = StepId.random()) },
-    )
+    fun image(image: Image) = image.copy(id = ImageId.random().also { imageIds[image.id] = it })
     val copies = tree.map { node ->
         node.copy(
             id = nodeIds.getValue(node.id),
@@ -358,60 +354,6 @@ public fun Project.duplicate(id: NodeId, copyName: (String) -> String = { it }, 
         }
     }
     return copy(nodes = nodes.insertAfterSubtree(this, id, copies)) to nodeIds.getValue(id)
-}
-
-/** A tool's result ([ToolResult]) where it is now: the node, and the image of its turn or frame that it was made from. */
-public data class AttachedResult(val node: Node, val image: Image, val result: ToolResult)
-
-/** Where the tool's result [id] is now: a cut or a join moves its image, and the result with it. */
-public fun Project.resultOf(id: StepId): AttachedResult? {
-    for (node in nodes) {
-        val images = node.turns.flatMap { it.images } + node.frames.flatMap { it.versions }
-        for (image in images) image.results.firstOrNull { it.id == id }?.let { return AttachedResult(node, image, it) }
-    }
-    return null
-}
-
-/** The images of the turns and frames of the nodes that [which] picks, changed by [change]. */
-private fun Project.mapImages(which: (Node) -> Boolean = { true }, change: (Image) -> Image): Project = copy(
-    nodes = nodes.map { node ->
-        if (!which(node)) return@map node
-        node.copy(
-            turns = node.turns.map { turn -> turn.copy(images = turn.images.map(change)) },
-            frames = node.frames.map { frame -> frame.copy(versions = frame.versions.map(change)) },
-        )
-    },
-)
-
-/** Keeps [result] on the image [image] of [node], where its line shows it; nothing when the image is not there any more. */
-public fun Project.attachResult(node: NodeId, image: ImageId, result: ToolResult): Project {
-    if (position(node, image) == null) return this
-    return mapImages({ it.id == node }) { if (it.id == image) it.copy(results = it.results + result) else it }
-}
-
-/** Puts the [images] and [thoughts] that the call of the result [id] made into it, wherever it is now. */
-public fun Project.fillResult(id: StepId, images: List<Image>, thoughts: List<Thought>): Project {
-    val node = resultOf(id)?.node ?: return this
-    return mapImages({ it.id == node.id }) { image ->
-        if (image.results.none { it.id == id }) image
-        else image.copy(results = image.results.map { if (it.id == id) it.copy(images = images, thoughts = thoughts) else it })
-    }
-}
-
-/** Deletes the result [id] of a tool: the user's, or a call that failed or was stopped. */
-public fun Project.deleteResult(id: StepId): Project {
-    val node = resultOf(id)?.node ?: return this
-    return mapImages({ it.id == node.id }) { image ->
-        if (image.results.none { it.id == id }) image else image.copy(results = image.results.filter { it.id != id })
-    }
-}
-
-/** This project without the results whose call did not end (the application quit while it ran): they would wait for images that never come. */
-public fun Project.withoutEmptyResults(): Project {
-    if (nodes.none { node -> (node.turns.flatMap { it.images } + node.frames.flatMap { it.versions }).any { image -> image.results.any { it.images.isEmpty() } } }) {
-        return this
-    }
-    return mapImages { image -> if (image.results.none { it.images.isEmpty() }) image else image.copy(results = image.results.filter { it.images.isNotEmpty() }) }
 }
 
 /** The node that holds the turn or the frame [step] now: a cut or a join moves a frame to another node while its calls run. */
@@ -431,6 +373,15 @@ public fun Project.abandon(step: StepId): Project {
     val frames = n.frames.filter { it.id != step }
     if (frames.isEmpty()) return deleteNode(n.id)
     return with(n.copy(frames = frames))
+}
+
+/**
+ * Adds [images] to the frame [step], wherever it is now, as the versions that one call returns: the layers of an image, or its objects. The frame
+ * waits for no more.
+ */
+public fun Project.addResults(step: StepId, images: List<Image>): Project {
+    val n = nodeOf(step) ?: return this
+    return with(n.copy(frames = n.frames.map { if (it.id == step) it.copy(versions = it.versions + images, count = it.versions.size + images.size) else it }))
 }
 
 /** Adds [image] to the turn or the frame [step], wherever it is now, as one of its calls returns it. */

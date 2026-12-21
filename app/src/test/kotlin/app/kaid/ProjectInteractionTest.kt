@@ -51,7 +51,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import app.kaid.core.abandon
-import app.kaid.core.resultOf
 import kotlin.test.assertTrue
 
 /**
@@ -417,63 +416,23 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the result's panel is beside its image on the stage.
-    fun theThoughtsOfTheLayersAreInTheRightPanelNotOnTheStage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun aFrameOfLayersHasItsThoughtsInTheRightPanelAndItsExportsInItsMenu() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.selectRootImage(sample.dusk.id)
-        val id = session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!
+        val target = session.start(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), 1, title = French.layersFrame)!!
         waitUntil(timeoutMillis = 10_000) { session.calls.value.isEmpty() }
-        ui.selectResult(id)
+        ui.selectTarget(target)
         screen(this)
         val thought = "Synthesizing minimalist coastal scene"
         onAllNodesWithText(thought, substring = true).assertCountEquals(0)
-        onNodeWithText(French.exportPngs).assertExists()
         onNodeWithText(French.tabThoughts).performClick()
         waitForIdle()
         onAllNodesWithText(thought, substring = true).assertCountEquals(1)
-        // The result is under its image in the line: a click there shows it again, after the image.
-        ui.closeResult()
+        // The layers are exported together from the menu of the image on the stage.
+        onNodeWithContentDescription(French.layersFrame).performMouseInput { rightClick() }
         waitForIdle()
-        onNodeWithText(French.exportPngs).assertDoesNotExist()
-        onNodeWithContentDescription(French.layersTitle, substring = true).performClick()
-        waitForIdle()
-        assertEquals(id, ui.result)
+        onNodeWithText(French.exportLayeredSvg).assertExists()
         onNodeWithText(French.exportPngs).assertExists()
-    }
-
-    @Test
-    // A window as big as the renders': the stage has room for the call.
-    fun aToolThatIsStoppedLeavesNoResultAndEscapeStillWorks() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
-        val held = java.util.concurrent.CountDownLatch(1)
-        server.removeContext("/")
-        server.createContext("/") { exchange ->
-            exchange.sendResponseHeaders(200, 0)
-            runCatching { held.await(20, java.util.concurrent.TimeUnit.SECONDS) }
-            runCatching { exchange.close() }
-        }
-        ui.select(sample.root)
-        ui.selectRootImage(sample.dusk.id)
-        val id = session.runTool(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)))!!
-        ui.selectResult(id)
-        setContent {
-            KaidTheme(dark = true) {
-                CompositionLocalProvider(LocalStrings provides French) {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.onKeyEvent { app.kaid.project.handleProjectKey(ui, it) }) {
-                        ProjectScreen(ui, "Phares de Bretagne", {})
-                    }
-                }
-            }
-        }
-        waitForIdle()
-        onNodeWithText(French.cancel).performClick()
-        waitUntil(timeoutMillis = 5_000) { session.project.value.resultOf(id) == null }
-        held.countDown()
-        waitForIdle()
-        assertEquals(null, ui.shownResult(session.project.value))
-        // The first Escape is the image's again: it goes back to the discussion.
-        @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
-        val escape = androidx.compose.ui.input.key.KeyEvent(Key.Escape, androidx.compose.ui.input.key.KeyEventType.KeyDown)
-        runOnIdle { app.kaid.project.handleProjectKey(ui, escape) }
-        assertEquals(null, ui.rootImage)
     }
 
     @Test
@@ -547,7 +506,7 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the result's panel is beside its image on the stage.
-    fun aSegmentationIsRunKeptUnderItsImageAndMadeANode() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun aSegmentationIsAFrameOfTheStripWithItsObjectsAsVersions() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         ui.selectFrame(sample.frame3, 0)
         screen(this)
@@ -557,15 +516,16 @@ class ProjectInteractionTest {
         waitForIdle()
         onNodeWithText(French.run).performClick()
         waitForIdle()
-        // The panel closes: the result is on the stage, and kept under the image in the line.
+        // The panel closes: from the last image of the strip, the objects are its next frame, each a version, shown on the stage.
         assertEquals(null, ui.toolPanel)
-        val id = assertNotNull(ui.result)
-        waitUntil(timeoutMillis = 10_000) { session.project.value.resultOf(id)?.result?.images?.isNotEmpty() == true }
+        waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
         waitForIdle()
-        onNodeWithContentDescription(French.segmentationTitle, substring = true).assertExists()
-        // One object, from the last image of the strip: it goes on the strip.
-        onNodeWithText(French.addToStrip).performClick()
-        waitUntil(timeoutMillis = 5_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 }
+        val frame = session.project.value[sample.strip]!!.frames.last()
+        assertEquals(app.kaid.core.Operation.Segmentation, frame.operation)
+        assertEquals(French.objectsFrame, frame.title)
+        assertTrue(frame.versions.isNotEmpty())
+        assertEquals(frame.id, ui.frame)
+        onNodeWithText(French.objectsOf(frames + 1)).assertExists()
         assertEquals(before, session.project.value.nodes.size)
         assertTrue(bodies.last().contains("Segment"), "The request asks for a segmentation")
     }

@@ -198,29 +198,16 @@ class StripsTest {
     }
 
     @Test
-    fun theResultOfAToolGoesWithItsImage() {
-        val (project, node) = strip(frame("a"), frame("b"), frame("c"))
-        val b = project.node(node).frames[1].shown!!
-        val layers = ToolResult(StepId.random(), Operation.Layers, "", Params(), listOf(image(), image()))
-        val attached = project.attachResult(node, b.id, layers)
-        assertEquals(b.id, attached.resultOf(layers.id)!!.image.id)
-        // A cut after b moves c, not b: the result stays; a cut before b moves b, and the result with it.
-        val (cut, _) = attached.place(node, attached.node(node).frames[0].shown!!.id, listOf(frame("x")))
-        val moved = cut.resultOf(layers.id)!!
-        assertEquals(b.id, moved.image.id)
-        assertTrue(moved.node.id != node)
-        assertTrue(layers.images.all { it.file in cut.files() })
-        // A copy of the branch has a result of its own.
-        val (copied, copy) = cut.duplicate(moved.node.id)
-        val copyResult = copied.node(copy).frames[0].shown!!.results.single()
-        assertTrue(copyResult.id != layers.id)
-        assertEquals(layers.images, copyResult.images)
-        assertNull(cut.deleteResult(layers.id).resultOf(layers.id))
-        // A result whose call did not end is not kept when the project is opened again.
-        val empty = layers.copy(id = StepId.random(), images = emptyList())
-        val opened = attached.attachResult(node, b.id, empty).withoutEmptyResults()
-        assertNull(opened.resultOf(empty.id))
-        assertEquals(layers, opened.resultOf(layers.id)!!.result)
+    fun theLayersOfAnImageAreTheVersionsOfOneFrame() {
+        val (project, node) = strip(frame("a"))
+        val step = StepId.random()
+        val (placed, _) = project.place(node, project.node(node).frames[0].shown!!.id, listOf(frame("layers").copy(id = step, versions = emptyList())))
+        val layers = List(4) { image() }
+        val filled = placed.addResults(step, layers)
+        val f = filled.node(node).frames.last()
+        assertEquals(layers, f.versions)
+        assertEquals(4, f.count)
+        assertEquals(layers[0], f.shown)
     }
 
     @Test

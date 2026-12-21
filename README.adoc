@@ -45,9 +45,9 @@ Rename, duplicate or delete a node from its right-click menu; an image of a stri
 * *Edit with a mask*: paint what has to change with a brush, an eraser, a rectangle, an ellipse or a lasso, in several selections, or click an object to select it (Nano Banana 3).
 Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag).
 The mask is sent as a black and white PNG at the size of the image.
-* *Layers* splits an image into transparent layers, which you can show or hide, export as a layered SVG or as numbered PNGs in a folder, or turn into nodes.
-* *Segmentation* cuts the objects of an image out, each on a transparent background: create a node for each object you check, use them as a mask, or export them as numbered PNGs in a folder.
-* The layers and the objects are kept with the image they come from: they hang under it in the strip's line, and a click shows them in the centre, and their thoughts in the Thoughts tab.
+* *Layers* splits an image into transparent layers: a new image of the strip, each layer one of its versions, named, which the strip can go on from.
+Its menu exports them together, as a layered SVG or as numbered PNGs in a folder.
+* *Segmentation* cuts the objects of an image out, each on a transparent background, the same way: each object a version, exported as numbered PNGs or used as a mask from its menu.
 * *Upscaling* enlarges an image to 2K, 4K or 8K: a new image of the strip, compared in the centre with the one it enlarged by a slider.
 
 === While the model works

@@ -74,7 +74,7 @@ public class ProjectSession(
     private val scope: CoroutineScope,
     private val saveDelayMillis: Long = 300,
 ) {
-    private val _project = MutableStateFlow(store.load().withoutEmptyResults())
+    private val _project = MutableStateFlow(store.load())
     public val project: StateFlow<Project> = _project.asStateFlow()
 
     private val _calls = MutableStateFlow<List<RunningCall>>(emptyList())
@@ -127,12 +127,13 @@ public class ProjectSession(
 
     /**
      * Starts [action] with [count] calls in parallel (the images of a turn, the versions of an image): its turn or frame is placed in the tree at
-     * once, empty, and each image goes into it as its call returns it. Returns where the new turn or frame is, which the window shows; null when
-     * the request cannot be made.
+     * once, empty, and each image goes into it as its call returns it. The layers and the objects of an image are one call, whose images are all
+     * versions of its frame. Returns where the new turn or frame is, which the window shows; null when the request cannot be made.
      *
      * @param mask The file of the mask, which the frame keeps (a mask edit).
+     * @param title The frame's title when the prompt gives none (the layers, the objects), in the window's language.
      */
-    public fun start(action: Action, count: Int, mask: String? = null): Placement.Target? {
+    public fun start(action: Action, count: Int, mask: String? = null, title: String? = null): Placement.Target? {
         val now = System.currentTimeMillis()
         val before = project.value
         // The image may have gone since the action was asked (deleted, or moved by a cut before a retry).
@@ -167,7 +168,10 @@ public class ProjectSession(
                 val frame = Frame(
                     id = step,
                     operation = action.operation,
-                    title = if (action is Action.Upscale) "Upscale ${action.params.imageSize}" else titleOf(action.prompt).ifEmpty { action.params.imageSize },
+                    title = when {
+                        action is Action.Upscale -> "Upscale ${action.params.imageSize}"
+                        else -> titleOf(action.prompt).ifEmpty { title ?: action.params.imageSize }
+                    },
                     prompt = action.prompt,
                     params = action.params,
                     mask = mask,
@@ -206,8 +210,14 @@ public class ProjectSession(
             var failure: Throwable? = null
             try {
                 val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }
-                // A variation or a turn takes one image: a model that answers with several gave versions of one.
-                update { project -> project.addResult(step, images.first()) }
+                update { project ->
+                    when (action.operation) {
+                        // The layers of an image, or its objects: each image of the call is a version of the frame.
+                        Operation.Layers, Operation.Segmentation -> project.addResults(step, images)
+                        // A variation or a turn takes one image: a model that answers with several gave versions of one.
+                        else -> project.addResult(step, images.first())
+                    }
+                }
             } catch (e: CancellationException) {
                 failure = e
             } catch (e: Throwable) {
@@ -232,81 +242,7 @@ public class ProjectSession(
     }
 
     /**
-     * Runs a tool that does not go on with a strip, the layers or the objects of an image: its result ([ToolResult]) is kept on the image at once,
-     * empty, and filled when the call returns; a call that fails or is stopped takes it away. One call. Returns the result's id, which the window
-     * shows; null when the request cannot be made. An upscale is a frame of its strip: [start] makes it.
-     */
-    public fun runTool(action: Action): StepId? {
-        val (node, source) = action.start ?: return null
-        if (project.value.position(node, source) == null) return null
-        val request = try {
-            generator.request(project.value, action)
-        } catch (e: Exception) {
-            notify(Notice.Other(ids.incrementAndGet(), e.message ?: e.toString()))
-            return null
-        }
-        val now = System.currentTimeMillis()
-        val step = StepId.random()
-        update { it.attachResult(node, source, ToolResult(step, action.operation, action.prompt, action.params, createdAt = now)) }
-        val id = ids.incrementAndGet()
-        _calls.update { it + RunningCall(id, step, node, 0, request.model, action.operation, now) }
-        val job = scope.launch {
-            try {
-                val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }
-                // The images of one call share its thoughts: the result keeps them once.
-                update { it.fillResult(step, images.map { image -> image.copy(thoughts = emptyList()) }, images.firstOrNull()?.thoughts.orEmpty()) }
-            } catch (_: CancellationException) {
-                update { it.deleteResult(step) }
-            } catch (e: Throwable) {
-                update { it.deleteResult(step) }
-                notify(noticeOf(e, action.prompt) { runTool(action) })
-            } finally {
-                synchronized(jobs) { jobs.remove(id) }
-                _calls.update { calls -> calls.filter { it.id != id } }
-            }
-        }
-        synchronized(jobs) { jobs[id] = job }
-        return step
-    }
-
-    /**
-     * Makes nodes of the images [chosen] of the tool's result [result], named [titles]: one is added to the strip (or starts a child of a root),
-     * several become children ([place]). The result stays on its image. Returns the node of the first.
-     */
-    public fun createNodes(result: StepId, chosen: List<Image>, titles: List<String>): Placement.Target? {
-        if (chosen.isEmpty()) return null
-        val now = System.currentTimeMillis()
-        var first: Placement.Target? = null
-        update { project ->
-            val (node, source, tool) = project.resultOf(result) ?: return@update project
-            val frames = chosen.mapIndexed { i, image ->
-                Frame(
-                    id = StepId.random(),
-                    operation = tool.operation,
-                    title = titles.getOrNull(i) ?: image.caption ?: tool.operation.name,
-                    prompt = tool.prompt,
-                    params = tool.params,
-                    // An image of its own: the result keeps its own, which the node's deletion leaves.
-                    versions = listOf(image.copy(id = ImageId.random(), thoughts = tool.thoughts)),
-                    count = 1,
-                    createdAt = now,
-                )
-            }
-            val (placed, placement) = project.place(node.id, source.id, frames, now)
-            first = placement.targets.first()
-            placed
-        }
-        return first
-    }
-
-    /** Deletes the tool's result [result], stopping its call if it runs. */
-    public fun deleteResult(result: StepId) {
-        cancelStep(result)
-        update { it.deleteResult(result) }
-    }
-
-    /**
-     * Makes [action] once and returns its images, without the tree nor the panel of results: the mask editor's object tool, which turns the cutout
+     * Makes [action] once and returns its images, without the tree: the mask editor's object tool, which turns the cutout
      * into a selection. Throws a [GeminiException].
      */
     public suspend fun runOnce(action: Action): List<Image> = generator.call(generator.request(project.value, action))

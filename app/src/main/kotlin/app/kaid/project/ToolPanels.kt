@@ -56,7 +56,7 @@ internal val UpscaleSides = mapOf("2K" to 2048, "4K" to 4096, "8K" to 8192)
 
 /**
  * The panel of a tool on an image, in place of the right panel's tabs: what it asks before it runs (details, a target size). Once it runs, the
- * panel closes: the call and its result are on the stage, the result kept under its image in the line ([ResultStage]), an upscale a frame.
+ * panel closes: the call is a frame of the strip, on the stage, whose versions are the layers or the objects (an upscale, the enlarged image).
  */
 @Composable
 internal fun ToolPanelView(project: Project, tool: ToolPanel, ui: ProjectUi, store: ProjectStore) {
@@ -141,9 +141,10 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
                     } else {
                         Action.Segmentation(tool.ref.node, source.id, details.trim(), params)
                     }
-                    ui.session.runTool(action)?.let { id ->
+                    val title = if (tool.operation == Operation.Layers) s.layersFrame else s.objectsFrame
+                    ui.session.start(action, 1, title = title)?.let { placed ->
                         ui.toolPanel = null
-                        ui.selectResult(id)
+                        ui.selectTarget(placed)
                     }
                 },
                 primary = true,
@@ -227,3 +228,23 @@ internal fun exportLayeredSvg(layers: List<Image>, names: List<String>, store: P
     }
 }
 
+/** A binary mask of [source]'s size, white where [objects] (cutouts on a transparent ground) are opaque. */
+internal fun maskOf(objects: List<Image>, store: ProjectStore, source: Image): java.awt.image.BufferedImage {
+    val mask = java.awt.image.BufferedImage(source.width, source.height, java.awt.image.BufferedImage.TYPE_BYTE_GRAY)
+    for (image in objects) {
+        val cut = runCatching { javax.imageio.ImageIO.read(store.image(image.file).toFile()) }.getOrNull() ?: continue
+        val scaled = if (cut.width != source.width || cut.height != source.height) {
+            val s = java.awt.image.BufferedImage(source.width, source.height, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            s.createGraphics().apply { drawImage(cut, 0, 0, source.width, source.height, null); dispose() }
+            s
+        } else {
+            cut
+        }
+        for (y in 0 until source.height) {
+            for (x in 0 until source.width) {
+                if ((scaled.getRGB(x, y) ushr 24) > 127) mask.raster.setSample(x, y, 0, 255)
+            }
+        }
+    }
+    return mask
+}
