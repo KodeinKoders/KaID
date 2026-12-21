@@ -255,6 +255,7 @@ private fun SegmentationResults(project: Project, result: ToolResult, ui: Projec
             },
             enabled = chosen.isNotEmpty(),
         )
+        KaidButton(s.exportPngs, onClick = { exportPngs(chosen, names.filterIndexed { i, _ -> i in checked }, store, ui) }, enabled = chosen.isNotEmpty())
     }
 }
 
@@ -320,7 +321,7 @@ private fun LayersResults(project: Project, result: ToolResult, ui: ProjectUi, s
             enabled = chosen.isNotEmpty(),
         )
         KaidButton(s.exportLayeredSvg, onClick = { exportLayeredSvg(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
-        KaidButton(s.exportLayersPng, onClick = { exportLayersPng(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
+        KaidButton(s.exportPngs, onClick = { exportPngs(chosen, names.filterIndexed { i, _ -> i in shown }, store, ui) }, enabled = chosen.isNotEmpty())
     }
 }
 
@@ -352,27 +353,27 @@ private fun ResultThoughts(result: ToolResult, store: ProjectStore) {
 }
 
 /**
- * Writes each of [layers] as a PNG file of a folder that the user chooses, named after [names] in their order ("01 Arrière-plan.png"…), the
- * background first, as an image editor stacks them.
+ * Writes each of [images] (layers, objects) as a PNG file of a folder that the user chooses, named after [names] and numbered in their order
+ * ("01 Arrière-plan.png"…): layers keep their stacking, the background first, objects the order of their list.
  */
-internal fun exportLayersPng(layers: List<Image>, names: List<String>, store: ProjectStore, ui: ProjectUi) {
-    val folder = chooseFolder(ui.strings.exportLayersPng) ?: return
+internal fun exportPngs(images: List<Image>, names: List<String>, store: ProjectStore, ui: ProjectUi) {
+    val folder = chooseFolder(ui.strings.exportPngs) ?: return
     val used = HashSet<String>()
-    val digits = layers.size.toString().length.coerceAtLeast(2)
+    val digits = images.size.toString().length.coerceAtLeast(2)
     try {
-        layers.forEachIndexed { i, layer ->
+        images.forEachIndexed { i, image ->
             val number = (i + 1).toString().padStart(digits, '0')
-            val name = freeFileName(folder, "$number ${safeFileName(names.getOrElse(i) { "" }, ui.strings.layerNumber(i + 1))}", "png", used)
-            val source = store.image(layer.file)
-            if (layer.file.endsWith(".png", ignoreCase = true)) {
+            val name = freeFileName(folder, "$number ${safeFileName(names.getOrElse(i) { "" }, "${i + 1}")}", "png", used)
+            val source = store.image(image.file)
+            if (image.file.endsWith(".png", ignoreCase = true)) {
                 java.nio.file.Files.copy(source, folder.resolve(name))
             } else {
-                // A layer the model gave in another format is written as a PNG all the same.
-                val picture = javax.imageio.ImageIO.read(source.toFile()) ?: error(layer.file)
+                // An image the model gave in another format is written as a PNG all the same.
+                val picture = javax.imageio.ImageIO.read(source.toFile()) ?: error(image.file)
                 javax.imageio.ImageIO.write(picture, "png", folder.resolve(name).toFile())
             }
         }
-        ui.toast = "✓ ${ui.strings.imagesExported(layers.size)}"
+        ui.toast = "✓ ${ui.strings.imagesExported(images.size)}"
     } catch (e: Exception) {
         ui.toast = e.message
     }

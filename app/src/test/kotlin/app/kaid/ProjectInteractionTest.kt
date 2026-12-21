@@ -425,7 +425,7 @@ class ProjectInteractionTest {
         screen(this)
         val thought = "Synthesizing minimalist coastal scene"
         onAllNodesWithText(thought, substring = true).assertCountEquals(0)
-        onNodeWithText(French.exportLayersPng).assertExists()
+        onNodeWithText(French.exportPngs).assertExists()
         onNodeWithText(French.tabThoughts).performClick()
         waitForIdle()
         onAllNodesWithText(thought, substring = true).onFirst().assertExists()
