@@ -293,7 +293,7 @@ private fun StripStage(project: Project, selection: Resolved, ui: ProjectUi, sto
 
 /**
  * A frame of layers or objects as a whole, on the stage: all of them stacked in their order (the background under), on the squares of what is
- * transparent, or over the image they were cut from ("Show the segmentation"); on the left, the list of them from the top down, each shown or
+ * transparent, or over the image they were cut from ("Show the segmentation"); on the right, the list of them from the top down, each shown or
  * hidden by its eye ([ProjectUi.hiddenParts]).
  */
 @Composable
@@ -303,32 +303,6 @@ private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: 
     val hidden = ui.hiddenParts[frame.id].orEmpty()
     val segmentation = frame.operation == Operation.Segmentation
     Row(modifier.fillMaxWidth().background(colors.stage)) {
-        VerticallyScrollableContainer(scrollState = rememberScrollState(), modifier = Modifier.width(240.dp).fillMaxHeight().background(colors.panel)) {
-            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (segmentation) s.objectsOf(selection.frameIndex + 1) else s.layersOf(selection.frameIndex + 1),
-                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
-                )
-                // The top layer first, as an editor lists them.
-                for (v in frame.versions.indices.reversed()) {
-                    val image = frame.versions[v]
-                    val shown = v !in hidden
-                    val name = versionName(frame, v, s)
-                    Row(
-                        Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))
-                            .padding(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(if (shown) Icons.Eye else Icons.EyeOff, "${s.showHide} · $name", onClick = { ui.togglePart(frame.id, v) })
-                        Spacer(Modifier.width(6.dp))
-                        ProjectImage(store.image(image.file), Modifier.size(56.dp, 32.dp).alpha(if (shown) 1f else 0.4f), maxSize = 120)
-                        Spacer(Modifier.width(8.dp))
-                        Text(name, color = if (shown) colors.text else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
         Stage(frame.prompt, ui, Modifier.weight(1f)) {
             val first = frame.versions.first()
             val ratio = ratioOf(first)
@@ -362,6 +336,32 @@ private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: 
                         }
                     }
                     menuAt?.let { offset -> selection.image?.let { StageImageMenu(project, selection, it, ui, store, offset) { menuAt = null } } }
+                }
+            }
+        }
+        Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
+        VerticallyScrollableContainer(scrollState = rememberScrollState(), modifier = Modifier.width(240.dp).fillMaxHeight().background(colors.panel)) {
+            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (segmentation) s.objectsOf(selection.frameIndex + 1) else s.layersOf(selection.frameIndex + 1),
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.padding(start = 2.dp, bottom = 2.dp),
+                )
+                // The top layer first, as an editor lists them.
+                for (v in frame.versions.indices.reversed()) {
+                    val image = frame.versions[v]
+                    val shown = v !in hidden
+                    val name = versionName(frame, v, s)
+                    Row(
+                        Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))
+                            .padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(if (shown) Icons.Eye else Icons.EyeOff, "${s.showHide} · $name", onClick = { ui.togglePart(frame.id, v) })
+                        Spacer(Modifier.width(6.dp))
+                        ProjectImage(store.image(image.file), Modifier.size(56.dp, 32.dp).alpha(if (shown) 1f else 0.4f), maxSize = 120)
+                        Spacer(Modifier.width(8.dp))
+                        Text(name, color = if (shown) colors.text else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
