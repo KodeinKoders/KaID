@@ -84,9 +84,12 @@ class KaidAppTest {
         assertTrue(app.newProject("Phares"))
         val ui = app.projects.single().ui
         assertEquals(1 to 1, ui.parallel to ui.versions)
-        ui.parallel = 3
-        ui.versions = 2
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        // Both at once, applied as a whole: written one by one in the global snapshot from the test's thread, the flow that saves them may see
+        // the first alone and miss the second's notification.
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
+            ui.parallel = 3
+            ui.versions = 2
+        }
         val deadline = System.currentTimeMillis() + 5_000
         while (app.settings.parallelImages != 3 || app.settings.parallelVersions != 2) {
             assertTrue(System.currentTimeMillis() < deadline, "The settings keep the counts: ${app.settings}")
