@@ -114,7 +114,7 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
 }
 
 /**
- * The composer, under the viewer: what the next call does ([composerPlan]), how many images or versions it makes, the note of a cut, and the
+ * The composer, under the viewer: what the next call does ([composerPlan]), how many images or versions it makes, and the
  * prompt with its button. ⌘↩ runs it.
  */
 @Composable
@@ -154,16 +154,7 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
                 Pills(listOf(1, 2, 3, 4), ui.versions, onSelect = { ui.versions = it })
             }
         }
-        plan.note?.let { note ->
-            Row(
-                Modifier.fillMaxWidth().background(colors.warningBackground, RoundedCornerShape(4.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(Icons.Scissors, colors.warning, 14.dp, Modifier.padding(top = 2.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(note, color = colors.warning, fontSize = 12.sp)
-            }
-        }
+        // The note of a cut (plan.note) is the tooltip of the scissors in the film, not here.
         val canRun = ui.prompt.isNotBlank() && (selection.node.isRoot || selection.image != null)
         val run = { ui.run(project) }
         // The prompt's lines stop before the button, as wide as its label.

@@ -42,6 +42,8 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -313,6 +315,8 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
     // The selection is the strip's first image when it is an image of a root (the strip shown from it).
     val onOrigin = selection.node.isRoot
     val origin = if (strip == null) selection.image?.let { it to selection.node } else originOf(project, strip)
+    // What the scissors say: what the next call does to the strip, as the composer plans it.
+    val note = composerPlan(project, selection, ui, s).note
     val children = strip?.let { project.children(it.id) }.orEmpty()
     val frames = strip?.frames.orEmpty()
     val cutAfter = selection.frameIndex.takeIf { !onOrigin && it < frames.lastIndex && selection.versionIndex == selection.frame?.retained }
@@ -331,15 +335,15 @@ private fun Film(project: Project, selection: Resolved, strip: Node?, ui: Projec
                     if (strip != null) ui.selectOrigin(strip, project)
                 }
                 // From the first image, a new branch goes beside the strip: what a cut before its first image would make.
-                if (onOrigin && frames.isNotEmpty()) CutMarker()
+                if (onOrigin && frames.isNotEmpty()) CutMarker(note)
             }
             frames.forEachIndexed { index, frame ->
-                if (index == cutBefore) CutMarker()
+                if (index == cutBefore) CutMarker(note)
                 FilmFrame(strip!!, frame, index, selected = !onOrigin && index == selection.frameIndex, store, ui, actions, project) {
                     if (onOrigin) ui.select(strip.id, project)
                     ui.selectFrame(frame.id)
                 }
-                if (index == cutAfter) CutMarker()
+                if (index == cutAfter) CutMarker(note)
             }
             if (children.isEmpty()) {
                 Box(
@@ -410,11 +414,15 @@ private fun Perforations() {
     }
 }
 
-/** Where the strip would be cut: scissors over a dashed amber line. */
+/** Where the strip would be cut: scissors over a dashed amber line, whose tooltip says what the next call does to the strip ([note]). */
 @Composable
-private fun CutMarker() {
-    Tooltip(tooltip = { Text(strings.cutPoint) }) {
-        Column(Modifier.width(22.dp).height(58.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun CutMarker(note: String?) {
+    val text = note ?: strings.cutPoint
+    Tooltip(tooltip = { Text(text, modifier = Modifier.widthIn(max = 360.dp)) }) {
+        Column(
+            Modifier.width(22.dp).height(58.dp).semantics { contentDescription = text },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Icon(Icons.Scissors, Color(0xFFE5B64A), 14.dp)
             Canvas(Modifier.weight(1f).width(2.dp).padding(top = 2.dp)) {
                 drawLine(
