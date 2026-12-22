@@ -62,6 +62,27 @@ class ZoomStateTest {
     }
 
     @Test
+    fun anImageSmallerThanTheViewportGoesDownToItsRealSize() {
+        // 500 × 250 in 1000 × 800: fitted at twice its size, it goes down to 100 %, centred, and no further.
+        val zoom = ZoomState(500, 250).also { it.resize(IntSize(1000, 800)) }
+        assertEquals(2f, zoom.scale)
+        zoom.zoomBy(1 / 1.5f)
+        assertEquals(4f / 3f, zoom.scale, 0.001f)
+        zoom.zoomBy(0.1f, Offset(100f, 100f))
+        assertEquals(1f, zoom.scale)
+        assertFalse(zoom.fitted)
+        val (topLeft, size) = zoom.placement()
+        assertEquals(Offset(250f, 275f), topLeft)
+        assertEquals(500f, size.width)
+        // It does not move: it is in the viewport.
+        zoom.pan(Offset(100f, 100f))
+        assertEquals(Offset(250f, 125f), zoom.center)
+        zoom.fitToViewport()
+        assertEquals(2f, zoom.scale)
+        assertTrue(zoom.fitted)
+    }
+
+    @Test
     fun aFittedImageStaysFittedWhenTheViewportChanges() {
         val zoom = zoom()
         zoom.resize(IntSize(2000, 1600))

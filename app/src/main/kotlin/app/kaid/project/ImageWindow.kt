@@ -71,8 +71,9 @@ import kotlin.math.pow
 
 /**
  * How an image is shown in a viewport: its [scale] (pixels of the screen for a pixel of the image) and the point of the image at the centre of
- * the viewport ([center], in pixels of the image). It never goes under [fit], the whole image in the viewport, nor over [MAX_SCALE]; a side of
- * the image bigger than the viewport covers it, without an empty margin; a smaller one is centred.
+ * the viewport ([center], in pixels of the image). It starts at [fit], the whole image in the viewport, and never goes under it nor under its
+ * real size, whichever is the smaller ([minScale]: a small image goes down to 100 %), nor over [MAX_SCALE]; a side of the image bigger than the
+ * viewport covers it, without an empty margin; a smaller one is centred.
  */
 internal class ZoomState(val imageWidth: Int, val imageHeight: Int) {
     var viewport by mutableStateOf(IntSize.Zero)
@@ -87,10 +88,18 @@ internal class ZoomState(val imageWidth: Int, val imageHeight: Int) {
     val fit: Float
         get() = if (viewport.width <= 0 || viewport.height <= 0) 1f else minOf(viewport.width.toFloat() / imageWidth, viewport.height.toFloat() / imageHeight)
 
-    val scale: Float get() = (chosen ?: fit).coerceIn(fit, maxOf(fit, MAX_SCALE))
+    /** The whole image, or its real size when it is smaller than the viewport. */
+    val minScale: Float get() = minOf(fit, 1f)
+
+    val maxScale: Float get() = maxOf(fit, MAX_SCALE)
+
+    val scale: Float get() = (chosen ?: fit).coerceIn(minScale, maxScale)
 
     /** Whether the image is bigger than the viewport: it can be moved then. */
     val zoomed: Boolean get() = scale > fit * 1.001f
+
+    /** Whether it is shown whole in the viewport, at [fit]. */
+    val fitted: Boolean get() = kotlin.math.abs(scale - fit) <= fit * 0.001f
 
     fun resize(size: IntSize) {
         viewport = size
@@ -101,12 +110,12 @@ internal class ZoomState(val imageWidth: Int, val imageHeight: Int) {
     fun zoomBy(factor: Float, at: Offset? = null) = zoomTo(scale * factor, at)
 
     fun zoomTo(target: Float, at: Offset? = null) {
-        val next = target.coerceIn(fit, maxOf(fit, MAX_SCALE))
+        val next = target.coerceIn(minScale, maxScale)
         val middle = Offset(viewport.width / 2f, viewport.height / 2f)
         val pointer = at ?: middle
         // The point of the image under the pointer stays under it.
         val under = center + (pointer - middle) / scale
-        chosen = if (next <= fit * 1.001f) null else next
+        chosen = if (kotlin.math.abs(next - fit) <= fit * 0.001f) null else next
         center = clamped(under - (pointer - middle) / next, next)
     }
 
@@ -285,11 +294,11 @@ private fun ZoomBar(zoom: ZoomState, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconButton(Icons.Minus, s.zoomOut, onClick = { zoom.zoomBy(1 / ZoomState.STEP) }, enabled = zoom.zoomed, tint = Color.White, shortcut = "⌘-")
+        IconButton(Icons.Minus, s.zoomOut, onClick = { zoom.zoomBy(1 / ZoomState.STEP) }, enabled = zoom.scale > zoom.minScale * 1.001f, tint = Color.White, shortcut = "⌘-")
         Text("${(zoom.scale * 100).toInt()} %", color = Color.White, fontSize = 12.sp, modifier = Modifier.widthIn(min = 48.dp).padding(horizontal = 4.dp))
-        IconButton(Icons.Plus, s.zoomIn, onClick = { zoom.zoomBy(ZoomState.STEP) }, enabled = zoom.scale < ZoomState.MAX_SCALE, tint = Color.White, shortcut = "⌘+")
+        IconButton(Icons.Plus, s.zoomIn, onClick = { zoom.zoomBy(ZoomState.STEP) }, enabled = zoom.scale < zoom.maxScale * 0.999f, tint = Color.White, shortcut = "⌘+")
         Spacer(Modifier.width(4.dp))
-        KaidButton(s.zoomFit, onClick = { zoom.fitToViewport() }, enabled = zoom.zoomed, height = 26.dp, fontSize = 12.sp, shortcut = "⌘0")
+        KaidButton(s.zoomFit, onClick = { zoom.fitToViewport() }, enabled = !zoom.fitted, height = 26.dp, fontSize = 12.sp, shortcut = "⌘0")
         KaidButton(s.zoomActual, onClick = { zoom.zoomTo(1f) }, height = 26.dp, fontSize = 12.sp)
     }
 }
