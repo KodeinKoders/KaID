@@ -166,7 +166,7 @@ class ScreensRenderTest {
         for (dark in listOf(true, false)) {
             val t = if (dark) "dark" else "light"
             render("welcome-$t", 760, 560, dark) { WelcomeContent("", client, onStart = {}) }
-            render("about-$t", 360, 400, dark) { AboutContent() }
+            render("about-$t", 360, 412, dark) { AboutContent() }
             render("welcome-valid-$t", 760, 560, dark) {
                 WelcomeContent("AIzaSyFAKE", client, onStart = {}, initialTest = KeyTest.Valid(listOf("Nano Banana 3", "Nano Banana 2.1", "Nano Banana 2 Lite")))
             }

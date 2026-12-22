@@ -19,6 +19,12 @@ buildConfig {
         isIgnoreExitValue = true
     }.standardOutput.asText.map { it.trim().ifEmpty { "unknown" } }.orElse("unknown")
     buildConfigField("GIT_COMMIT", commit)
+    // The branch it is built on, which the About window says when it is not main; empty for a detached HEAD and outside a git checkout.
+    val branch = providers.exec {
+        commandLine("git", "branch", "--show-current")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.map { it.trim() }.orElse("")
+    buildConfigField("GIT_BRANCH", branch)
     // When the commit it is built from was made, which the About window says: the committer's date, with its offset (`2026-11-03T19:43:42+01:00`),
     // the same for every build of the commit; empty outside a git checkout.
     val commitDate = providers.exec {

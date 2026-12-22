@@ -1,5 +1,6 @@
 package app.kaid.ui
 
+import app.kaid.APP_NAME_MEANING
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.kaid.core.Language
@@ -346,6 +347,8 @@ internal interface Strings {
     val about: String
     fun versionText(version: String, commit: String): String
     fun committed(date: String): String
+    fun branch(name: String): String
+    fun logo(name: String): String
     val madeBy: String
 }
 
@@ -710,7 +713,7 @@ internal object French : Strings {
     override val open = "Ouvrir"
 
     override val welcomeTitle = "Bienvenue dans KaID"
-    override val welcomeSubtitle = "Kodein agentic Image Development"
+    override val welcomeSubtitle = APP_NAME_MEANING
     override val welcomeText = "Pour générer et modifier des images, KaID appelle les modèles Nano Banana de Google. Il lui faut une clé d'API Gemini."
     override val pasteKeyHint = "Colle ta clé, puis teste-la avant de continuer."
     override val keyPlaceholder = "Colle ta clé ici"
@@ -724,6 +727,8 @@ internal object French : Strings {
     override val about = "À propos de KaID"
     override fun versionText(version: String, commit: String) = "Version $version ($commit)"
     override fun committed(date: String) = "Commit du $date"
+    override fun branch(name: String) = "Branche $name"
+    override fun logo(name: String) = "Logo de $name"
     override val madeBy = "Fait avec amour par "
 }
 
@@ -1077,7 +1082,7 @@ internal object English : Strings {
     override val open = "Open"
 
     override val welcomeTitle = "Welcome to KaID"
-    override val welcomeSubtitle = "Kodein agentic Image Development"
+    override val welcomeSubtitle = APP_NAME_MEANING
     override val welcomeText = "To make and edit images, KaID calls Google's Nano Banana models. It needs a Gemini API key."
     override val pasteKeyHint = "Paste your key, then test it before going on."
     override val keyPlaceholder = "Paste your key here"
@@ -1091,6 +1096,8 @@ internal object English : Strings {
     override val about = "About KaID"
     override fun versionText(version: String, commit: String) = "Version $version ($commit)"
     override fun committed(date: String) = "Committed: $date"
+    override fun branch(name: String) = "Branch $name"
+    override fun logo(name: String) = "$name logo"
     override val madeBy = "Made with love by "
 }
 
