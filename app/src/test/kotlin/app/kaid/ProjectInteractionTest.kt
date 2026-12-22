@@ -437,11 +437,11 @@ class ProjectInteractionTest {
         val layers = session.project.value[target.node]!!.frames.single().versions.size
         onNodeWithText(French.exportLayersSvg(layers)).assertExists()
         onNodeWithText(French.exportPngsCount(layers)).assertExists()
+        // The image of the layers stacked has no menu.
         onNodeWithContentDescription(French.layersFrame).performMouseInput { rightClick() }
         waitForIdle()
-        onNodeWithText(French.exportImage).assertExists()
+        onNodeWithText(French.exportImage).assertDoesNotExist()
         onNodeWithText(French.exportLayeredSvg).assertDoesNotExist()
-        onNodeWithText(French.exportPngs).assertDoesNotExist()
     }
 
     @Test
@@ -688,23 +688,19 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': in the default one, the line, the versions and the composer leave the stage no height.
-    fun theImageOnTheStageHasTheMenuOfItsFrame() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun theImageOnTheStageHasNoMenuButIsShownBigByAClick() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         val frame = session.project.value.node(sample.strip).frames[1]
         ui.select(sample.strip)
         ui.selectFrame(frame.id, 0)
         screen(this)
+        // Export is in the bar of the actions, a click on the prompt copies it, the rest is in the menus of the line and of the versions.
         onNodeWithContentDescription(frame.title).performMouseInput { rightClick() }
         waitForIdle()
-        onNodeWithText(French.exportImage).assertExists()
-        onNodeWithText(French.copyPrompt).assertExists()
-        onNodeWithText(French.deleteImageAndAfter).assertExists()
-        // Version A of an image that has two: the menu deletes it alone too.
-        onNodeWithText(French.deleteVersion).performClick()
+        onNodeWithText(French.exportImage).assertDoesNotExist()
+        onNodeWithText(French.deleteImageAndAfter).assertDoesNotExist()
+        onNodeWithContentDescription(frame.title).performClick()
         waitForIdle()
-        assertTrue(
-            ui.confirm != null || session.project.value.node(sample.strip).frames[1].versions.size == 1,
-            "Deleting the version is asked, or done",
-        )
+        assertEquals(frame.versions[0], ui.zoomed)
     }
 
     @Test
