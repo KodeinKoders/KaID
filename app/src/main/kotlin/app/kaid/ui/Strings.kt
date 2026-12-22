@@ -710,7 +710,7 @@ internal object French : Strings {
     override val open = "Ouvrir"
 
     override val welcomeTitle = "Bienvenue dans KaID"
-    override val welcomeSubtitle = "Kodein Agentic Image Development"
+    override val welcomeSubtitle = "Kodein agentic Image Development"
     override val welcomeText = "Pour générer et modifier des images, KaID appelle les modèles Nano Banana de Google. Il lui faut une clé d'API Gemini."
     override val pasteKeyHint = "Colle ta clé, puis teste-la avant de continuer."
     override val keyPlaceholder = "Colle ta clé ici"
@@ -1077,7 +1077,7 @@ internal object English : Strings {
     override val open = "Open"
 
     override val welcomeTitle = "Welcome to KaID"
-    override val welcomeSubtitle = "Kodein Agentic Image Development"
+    override val welcomeSubtitle = "Kodein agentic Image Development"
     override val welcomeText = "To make and edit images, KaID calls Google's Nano Banana models. It needs a Gemini API key."
     override val pasteKeyHint = "Paste your key, then test it before going on."
     override val keyPlaceholder = "Paste your key here"

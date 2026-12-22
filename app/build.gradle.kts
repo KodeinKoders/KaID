@@ -148,7 +148,7 @@ compose {
             packageName = "KaID"
             // The project's: macOS does not accept a version whose first number is 0.
             packageVersion = project.version.toString()
-            description = "Kodein Agentic Image Development: images made and edited with Google's Nano Banana models"
+            description = "Kodein agentic Image Development: images made and edited with Google's Nano Banana models"
             vendor = "Kodein Koders"
             jvmArgs += "--enable-native-access=ALL-UNNAMED"
             jvmArgs += heapJvmArgs

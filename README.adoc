@@ -8,7 +8,7 @@
 image::logo.png[KaID logo, 160, align=center]
 
 [.lead]
-*Kodein Agentic Image Development: make and edit images with Google's Nano Banana models, as a tree of discussions and strips.*
+*Kodein agentic Image Development: make and edit images with Google's Nano Banana models, as a tree of discussions and strips.*
 
 KaID calls the Gemini API with *your own key*, which stays in the keychain of your system.
 It *collects nothing about you*: no telemetry, no account, no server of its own.

@@ -95,7 +95,8 @@ internal fun AboutContent() {
         Spacer(Modifier.height(12.dp))
         Text(APP_NAME, color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
         Text(s.welcomeSubtitle, color = colors.muted, fontSize = 12.sp)
-        Spacer(Modifier.height(6.dp))
+        // An empty line between what KaID is and its version.
+        Spacer(Modifier.height(22.dp))
         Text(s.versionText(BuildConfig.VERSION, BuildConfig.GIT_COMMIT), color = colors.muted, fontSize = 13.sp)
         commitDateText(s)?.let { committed ->
             Spacer(Modifier.height(2.dp))
