@@ -118,6 +118,9 @@ Des appels réels, au format 1K, ont départagé deux façons de le faire.
 L'API accepte cette réponse sans signature de pensée : la signature n'est exigée que sur une image du modèle.
 
 KaID fait la seconde.
+
+Le bouton « Générer N nouvelles images » refait le dernier prompt de la discussion dans un nouveau tour, avec les paramètres du moment, et lui envoie l'historique qu'il avait, sans lui-même (`Action.Generate.again`).
+Un prompt refait à la suite de lui-même n'est dit qu'une fois dans l'historique des prompts suivants (`historyOf`) : de nouvelles images ne changent pas ce que le modèle lit.
 Le prompt seul (« la même scène, mais en hiver, sous la neige ») a donné une place enneigée sans phare ; avec l'historique, le phare du premier prompt, sous la neige.
 Le texte ne pèse rien : tout l'historique part, sans rognage.
 Le tour garde le nombre de prompts envoyés avec lui (`Turn.history`), que l'onglet Infos affiche.

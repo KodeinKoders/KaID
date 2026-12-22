@@ -69,7 +69,7 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
             )
         }
         // The prompts of the root go with the new one, not their images (Generator.promptHistory).
-        val history = node.turns.count { it.prompt.isNotBlank() }
+        val history = app.kaid.core.historyOf(node).size
         val sub = when {
             history == 0 -> if (ui.parallel > 1) s.independentCalls(ui.parallel) else s.singleCallNoContext
             ui.parallel > 1 -> s.previousPrompts(history) + " · " + s.parallelCalls(ui.parallel)
@@ -138,6 +138,12 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(s.parallelImages, color = colors.muted, fontSize = 12.sp)
                 Pills(listOf(1, 2, 3, 4), ui.parallel, onSelect = { ui.parallel = it })
+                Spacer(Modifier.weight(1f))
+                // The last prompt again, as many times as chosen, with the parameters as they are now.
+                KaidButton(
+                    s.generateAgain(ui.parallel), onClick = { ui.generateAgain(project) }, icon = app.kaid.ui.Icons.Redo,
+                    enabled = selection.node.turns.any { it.prompt.isNotBlank() },
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(plan.header, color = colors.muted, fontSize = 12.sp)

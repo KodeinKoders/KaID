@@ -84,6 +84,7 @@ internal interface Strings {
     // The composer.
     val generationType: String
     val parallelImages: String
+    fun generateAgain(count: Int): String
     val parallelVersions: String
     val newPromptFromScratch: String
     fun independentCalls(count: Int): String
@@ -418,6 +419,7 @@ internal object French : Strings {
 
     override val generationType = "Type de génération"
     override val parallelImages = "Images en parallèle"
+    override fun generateAgain(count: Int) = if (count == 1) "Générer 1 nouvelle image" else "Générer $count nouvelles images"
     override val parallelVersions = "Versions en parallèle"
     override val newPromptFromScratch = "Nouveau prompt, à partir de zéro"
     override fun independentCalls(count: Int) = "$count appels indépendants, lancés en parallèle, même prompt et mêmes paramètres"
@@ -764,6 +766,7 @@ internal object English : Strings {
 
     override val generationType = "Kind of generation"
     override val parallelImages = "Images in parallel"
+    override fun generateAgain(count: Int) = if (count == 1) "Generate 1 new image" else "Generate $count new images"
     override val parallelVersions = "Versions in parallel"
     override val newPromptFromScratch = "New prompt, from scratch"
     override fun independentCalls(count: Int) = "$count independent calls, in parallel, same prompt and same parameters"

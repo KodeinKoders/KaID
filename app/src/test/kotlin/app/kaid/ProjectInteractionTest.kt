@@ -530,6 +530,34 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the button is beside the choice of how many images.
+    fun theLastPromptOfADiscussionIsMadeAgainWithTheParametersOfThePanel() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.root)
+        screen(this)
+        val before = session.project.value.node(sample.root).turns
+        val last = before.last()
+        // The pill "3" (the badge of the third image says it too).
+        onNode(hasText("3") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton)).performClick()
+        onNodeWithText("4K").performClick()
+        ui.prompt = "Un brouillon"
+        waitForIdle()
+        bodies.clear()
+        onNodeWithText(French.generateAgain(3)).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.project.value.node(sample.root).turns.size == before.size + 1 && session.calls.value.isEmpty() }
+        val turn = session.project.value.node(sample.root).turns.last()
+        assertEquals(last.prompt, turn.prompt)
+        assertEquals(3, turn.images.size)
+        assertEquals("4K", turn.params.imageSize)
+        // The prompts before it (the sample's turns, as of an older KaID, do not say theirs).
+        assertEquals(before.size - 1, turn.history)
+        // The prompt is said once in each request: the history it had, then itself.
+        assertEquals(3, bodies.size)
+        bodies.forEach { assertEquals(1, Regex(Regex.escape(last.prompt)).findAll(it).count(), it.take(400)) }
+        // The prompt being written stays.
+        assertEquals("Un brouillon", ui.prompt)
+    }
+
+    @Test
     fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)

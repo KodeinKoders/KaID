@@ -63,6 +63,22 @@ class GeneratorTest {
     }
 
     @Test
+    fun theLastPromptMadeAgainHasTheHistoryItHadAndIsSaidOnceAfter() {
+        val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse at dusk", Params(), 1, listOf(image())))
+        val two = one.addTurn(root, Turn(StepId.random(), "with a storm", Params(), 1, listOf(image())))
+        fun prompts(project: Project, action: Action) = generator.request(project, action).contents.filter { it.role == "user" }.map { (it.parts.single() as Part.Text).text }
+        // Made again: the prompts before it, not itself.
+        val again = Action.Generate("with a storm", Params(imageSize = "4K"), root, again = true)
+        assertEquals(listOf("a lighthouse at dusk", "with a storm"), prompts(two, again))
+        assertEquals("4K", generator.request(two, again).imageSize)
+        // Once its new images came, a new prompt goes with the same history as before: the prompt made again is said once.
+        val three = two.addTurn(root, Turn(StepId.random(), "with a storm", Params(), 1, listOf(image())))
+        assertEquals(listOf("a lighthouse at dusk", "with a storm", "in winter"), prompts(three, Action.Generate("in winter", Params(), root)))
+        assertEquals(listOf("a lighthouse at dusk", "with a storm"), prompts(three, again))
+        assertEquals(2, historyOf(three.node(root)).size)
+    }
+
+    @Test
     fun aNewDiscussionGoesAlone() {
         val (project, _) = branch(image())
         val contents = generator.request(project, Action.Generate("a lighthouse", Params())).contents

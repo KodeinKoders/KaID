@@ -24,8 +24,10 @@ public sealed interface Action {
     /**
      * A new prompt of [root], or of a new discussion when it is null: an image of a root's turn. The prompts of the root before it go with it, not
      * their images ([Generator.promptHistory]).
+     *
+     * @property again The last prompt of [root] made again, into new images: the history is the one it had, without itself ([historyOf]).
      */
-    public data class Generate(override val prompt: String, override val params: Params, val root: NodeId? = null) : Action {
+    public data class Generate(override val prompt: String, override val params: Params, val root: NodeId? = null, val again: Boolean = false) : Action {
         override val operation: Operation get() = Operation.Generation
     }
 
@@ -77,6 +79,15 @@ public sealed interface Action {
         override val prompt: String get() = ""
         override val operation: Operation get() = Operation.Upscaling
     }
+}
+
+/**
+ * The turns of [root] whose prompts go with a new one ([Generator.promptHistory]): a prompt made again just after itself is said once, so that new
+ * images of a prompt do not change the history. With [again], the prompt of the last turns made again: the history is the one they had.
+ */
+public fun historyOf(root: Node, again: String? = null): List<Turn> {
+    val turns = root.turns.filter { it.prompt.isNotBlank() }.let { all -> if (again == null) all else all.dropLastWhile { it.prompt == again } }
+    return turns.filterIndexed { i, turn -> i == 0 || turn.prompt != turns[i - 1].prompt }
 }
 
 /** The node and the image that [this] starts from, null for a new prompt. */
@@ -158,7 +169,9 @@ public class Generator(
             transparent = params.transparent && model.transparent,
         )
         return when (action) {
-            is Action.Generate -> base.copy(contents = promptHistory(project, action.root) + Content("user", references + Part.Text(action.prompt)))
+            is Action.Generate -> base.copy(
+                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }) + Content("user", references + Part.Text(action.prompt)),
+            )
             is Action.Variation -> base.copy(
                 // The output keeps the format of the image, unless the user chose another one than its own.
                 contents = contextContents(project, action.node, action.source, references, action.prompt, references.size),
@@ -215,9 +228,9 @@ public class Generator(
      * The answer tells the model that a prompt was answered: without it, Nano Banana 2 Lite answers every prompt of the history in one image (see
      * `ECARTS-API.adoc`). A model's text needs no thought signature.
      */
-    internal fun promptHistory(project: Project, root: NodeId?): List<Content> {
+    internal fun promptHistory(project: Project, root: NodeId?, again: String? = null): List<Content> {
         val node = root?.let { project[it] }?.takeIf { it.isRoot } ?: return emptyList()
-        return node.turns.filter { it.prompt.isNotBlank() }.flatMap { turn ->
+        return historyOf(node, again).flatMap { turn ->
             listOf(Content("user", listOf(Part.Text(turn.prompt))), Content("model", listOf(Part.Text(PREVIOUS_IMAGE))))
         }
     }

@@ -357,6 +357,18 @@ internal class ProjectUi(val session: ProjectSession) {
         return true
     }
 
+    /**
+     * Makes the last prompt of the selected root again, into [parallel] new images, with the parameters of the panel: a new turn, with the history
+     * that prompt had ([app.kaid.core.historyOf]). The prompt being written stays.
+     */
+    fun generateAgain(project: Project): Boolean {
+        val root = resolve(project)?.node?.takeIf { it.isRoot } ?: return false
+        val last = root.turns.lastOrNull { it.prompt.isNotBlank() } ?: return false
+        val target = session.start(Action.Generate(last.prompt, params, root.id, again = true), parallel) ?: return false
+        selectTarget(target)
+        return true
+    }
+
     /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went. */
     fun start(action: Action, count: Int = 1, mask: String? = null) {
         val target = session.start(action, count, mask = mask) ?: return

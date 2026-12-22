@@ -149,7 +149,7 @@ public class ProjectSession(
         val step = StepId.random()
         when (action) {
             is Action.Generate -> {
-                val history = action.root?.let { before[it] }?.turns?.count { it.prompt.isNotBlank() } ?: 0
+                val history = action.root?.let { before[it] }?.let { historyOf(it, action.prompt.takeIf { action.again }).size } ?: 0
                 val turn = Turn(step, action.prompt, action.params, count, createdAt = now, history = history)
                 update { project ->
                     val root = action.root
