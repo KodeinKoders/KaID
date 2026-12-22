@@ -202,7 +202,7 @@ private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, acti
         KaidButton(s.export, onClick = { if (image != null) actions.export(image) }, icon = Icons.Export, enabled = image != null, height = 30.dp, shortcut = "⌘E")
         Spacer(Modifier.weight(1f))
         val shown = image ?: node.rootImages.lastOrNull()
-        val params = selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params
+        val params = shown?.params ?: selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params
         Text(
             listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.of(params.model).label).joinToString(" · "),
             color = colors.muted,
@@ -571,7 +571,7 @@ internal fun versionName(frame: Frame, v: Int, s: app.kaid.ui.Strings): String {
 }
 
 /** The image that the frame [frameIndex] of [node] was made from, with its node: the frame before it, or the image of the parent it starts from. */
-private fun sourceRefOf(project: Project, node: Node, frameIndex: Int): Pair<NodeId, Image>? {
+internal fun sourceRefOf(project: Project, node: Node, frameIndex: Int): Pair<NodeId, Image>? {
     if (frameIndex > 0) return node.frames[frameIndex - 1].shown?.let { node.id to it }
     val parent = node.parent ?: return null
     val image = node.origin?.let { project.position(parent, it)?.image } ?: return null

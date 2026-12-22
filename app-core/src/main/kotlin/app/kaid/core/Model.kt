@@ -87,6 +87,7 @@ public data class Thought(
  *   A file, not a string of `project.json`: a signature is about as big as its image (a megabyte).
  * @property caption What the model wrote right before the image, when it named it (an object of a segmentation, a layer).
  * @property text What the model wrote with the image, when it wrote something (not its thoughts).
+ * @property params What it was made with, when it is not what its frame says: a version made again with other parameters. Null otherwise.
  */
 @Serializable
 public data class Image(
@@ -99,6 +100,7 @@ public data class Image(
     val signature: String? = null,
     val text: String? = null,
     val caption: String? = null,
+    val params: Params? = null,
 )
 
 /**

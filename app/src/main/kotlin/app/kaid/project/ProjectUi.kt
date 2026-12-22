@@ -369,12 +369,57 @@ internal class ProjectUi(val session: ProjectSession) {
         return true
     }
 
+    /**
+     * Makes the selected frame again, into [versions] new versions, with the parameters of the panel: what made it (its prompt, its mask), from
+     * the same image, with the same history. The prompt being written stays.
+     */
+    suspend fun generateVersions(project: Project) {
+        val selection = resolve(project) ?: return
+        val frame = selection.frame ?: return
+        val action = actionAgain(project, selection.node, selection.frameIndex, params, session.store) ?: return
+        if (session.addVersions(frame.id, action, versions)) selectFrame(frame.id)
+    }
+
     /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went. */
     fun start(action: Action, count: Int = 1, mask: String? = null) {
         val target = session.start(action, count, mask = mask) ?: return
         selectTarget(target)
     }
 }
+
+/**
+ * What makes the frame [frameIndex] of [node] again with [params], from the image it was made from: null for a frame that cannot be (layers or
+ * objects, made at once by one call; an image brought).
+ */
+internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, params: Params, store: app.kaid.core.ProjectStore): Action? {
+    val frame = node.frames.getOrNull(frameIndex) ?: return null
+    val (source, image) = sourceRefOf(project, node, frameIndex) ?: return null
+    return when (frame.operation) {
+        app.kaid.core.Operation.Variation -> Action.Variation(source, image.id, frame.prompt, params)
+        app.kaid.core.Operation.Upscaling -> Action.Upscale(source, image.id, params)
+        app.kaid.core.Operation.MaskEdit -> {
+            val maskFile = frame.mask ?: return null
+            // The mask is at the size the image was sent at (the 2K budget): the image is made as small again.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val mask = java.nio.file.Files.readAllBytes(store.image(maskFile))
+                val (w, h) = app.kaid.core.maskSize(image.width, image.height)
+                val base = if (w != image.width || h != image.height) {
+                    val picture = javax.imageio.ImageIO.read(store.image(image.file).toFile()) ?: return@withContext null
+                    app.kaid.mask.pngBytes(app.kaid.mask.resized(picture, w, h))
+                } else {
+                    null
+                }
+                Action.MaskEdit(source, image.id, frame.prompt, params, mask, base)
+            }
+        }
+        else -> null
+    }
+}
+
+/** Whether the frame can be made again into new versions ([actionAgain]). */
+internal val Frame.canBeMadeAgain: Boolean
+    get() = operation == app.kaid.core.Operation.Variation || operation == app.kaid.core.Operation.Upscaling ||
+        (operation == app.kaid.core.Operation.MaskEdit && mask != null)
 
 /** The selection, found in the project. */
 internal data class Resolved(

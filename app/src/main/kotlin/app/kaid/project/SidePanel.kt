@@ -326,7 +326,8 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
     val node = selection.node
     val frame = selection.frame
     val turn = selection.turnOf(image)
-    val params = frame?.params ?: turn?.params ?: Params()
+    // A version made again with other parameters says its own.
+    val params = image.params ?: frame?.params ?: turn?.params ?: Params()
     val prompt = frame?.prompt ?: turn?.prompt ?: ""
     val created = image.createdAt.takeIf { it > 0 }?.let {
         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)

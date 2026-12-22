@@ -202,14 +202,55 @@ public class ProjectSession(
         return target?.let { Placement.Target(it, step) }
     }
 
-    private fun launchCall(step: StepId, node: NodeId?, index: Int, action: Action, request: app.kaid.core.gemini.ImageRequest, retry: () -> Unit) {
+    /**
+     * Makes the frame [step] again: [count] more calls of [action] (what made it, with the parameters as they are now), each image a new version.
+     * The history is the one it had, its source's. Returns false when the request cannot be made.
+     */
+    public fun addVersions(step: StepId, action: Action, count: Int): Boolean {
+        val before = project.value
+        val frame = before.nodeOf(step)?.frames?.firstOrNull { it.id == step } ?: return false
+        action.start?.let { (node, source) -> if (before.position(node, source) == null) return false }
+        val request = try {
+            generator.request(before, action)
+        } catch (e: Exception) {
+            logger.error("Cannot build the request of {}", action.operation, e)
+            notify(Notice.Other(ids.incrementAndGet(), e.message ?: e.toString()))
+            return false
+        }
+        // What the new versions were made with, when the frame does not say it.
+        val params = action.params.takeIf { it != frame.params }
+        val first = maxOf(frame.count, frame.versions.size)
+        update { project -> (1..count).fold(project) { p, _ -> p.expectCall(step) } }
+        lateinit var retry: () -> Unit
+        retry = {
+            val holder = project.value.nodeOf(step)
+            if (holder != null) {
+                update { it.expectCall(step) }
+                val expected = holder.frames.firstOrNull { it.id == step }?.count ?: 1
+                launchCall(step, holder.id, expected, action, request, retry, params)
+            }
+        }
+        val node = project.value.nodeOf(step)?.id
+        repeat(count) { index -> launchCall(step, node, first + index, action, request, retry, params) }
+        return true
+    }
+
+    private fun launchCall(
+        step: StepId,
+        node: NodeId?,
+        index: Int,
+        action: Action,
+        request: app.kaid.core.gemini.ImageRequest,
+        retry: () -> Unit,
+        params: Params? = null,
+    ) {
         val id = ids.incrementAndGet()
         val call = RunningCall(id, step, node, index, request.model, action.operation, System.currentTimeMillis())
         _calls.update { it + call }
         val job = scope.launch {
             var failure: Throwable? = null
             try {
-                val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }
+                val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }.map { it.copy(params = params) }
                 update { project ->
                     when (action.operation) {
                         // The layers of an image, or its objects: each image of the call is a version of the frame.

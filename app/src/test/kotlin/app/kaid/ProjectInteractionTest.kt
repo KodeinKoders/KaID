@@ -563,6 +563,36 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the button is beside the choice of how many versions.
+    fun anImageOfAStripIsMadeAgainIntoNewVersionsWithTheParametersOfThePanel() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val f2 = app.kaid.core.StepId("f2")
+        ui.select(sample.strip)
+        ui.selectFrame(f2)
+        screen(this)
+        val before = session.project.value.node(sample.strip)
+        val frame = before.frames[1]
+        runOnIdle { ui.versions = 2 }
+        onNodeWithText("4K").performClick()
+        ui.prompt = "Un brouillon"
+        waitForIdle()
+        bodies.clear()
+        onNodeWithText(French.generateVersions(2)).performClick()
+        waitUntil(timeoutMillis = 10_000) { session.project.value.node(sample.strip).frames[1].versions.size == frame.versions.size + 2 && session.calls.value.isEmpty() }
+        val after = session.project.value.node(sample.strip)
+        // No new image in the strip: two more versions of this one, which say what they were made with.
+        assertEquals(before.frames.size, after.frames.size)
+        assertEquals(listOf("4K", "4K"), after.frames[1].versions.drop(frame.versions.size).map { it.params?.imageSize })
+        // Each request is the frame's: its prompt once (the sample's images have no signature: the context starts from the source image).
+        assertEquals(2, bodies.size)
+        bodies.forEach { body ->
+            assertEquals(1, Regex(Regex.escape(frame.prompt)).findAll(body).count())
+            assertTrue(body.contains("\"imageSize\":\"4K\""), body.take(300))
+        }
+        assertEquals("Un brouillon", ui.prompt)
+        assertEquals(f2, ui.frame)
+    }
+
+    @Test
     fun theActionsOnAnImageExportItButNotWithoutAnImage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)

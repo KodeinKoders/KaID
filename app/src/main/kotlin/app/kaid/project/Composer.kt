@@ -42,6 +42,7 @@ import app.kaid.ui.TextInput
 import app.kaid.ui.letter
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
+import kotlinx.coroutines.launch
 
 /** What the composer says before it runs: where the new image goes, what it sends, and the label of its button. */
 internal data class ComposerPlan(
@@ -158,6 +159,16 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(s.parallelVersions, color = colors.muted, fontSize = 12.sp)
                 Pills(listOf(1, 2, 3, 4), ui.versions, onSelect = { ui.versions = it })
+                // The selected image made again, as many times as chosen, with the parameters as they are now: new versions of it.
+                val frame = selection.frame
+                if (!selection.node.isRoot && frame != null && frame.canBeMadeAgain) {
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    Spacer(Modifier.weight(1f))
+                    KaidButton(
+                        s.generateVersions(ui.versions), onClick = { scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { ui.generateVersions(project) } }, icon = app.kaid.ui.Icons.Redo,
+                        enabled = sourceRefOf(project, selection.node, selection.frameIndex) != null,
+                    )
+                }
             }
         }
         // The note of a cut (plan.note) is the tooltip of the scissors in the film, not here.

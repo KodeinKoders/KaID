@@ -17,6 +17,7 @@ import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -207,6 +208,27 @@ class ProjectSessionTest {
         assertEquals(Operation.Upscaling, frame.operation)
         assertEquals("Upscale 4K", frame.title)
         assertEquals(1, frame.versions.size)
+    }
+
+    @Test
+    fun aFrameMadeAgainHasNewVersionsThatSayTheirParametersWhenTheyDiffer() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        val image = session.project.value.node(root).rootImages.single()
+        val target = session.start(Action.Variation(root, image.id, "at night", Params()), 1)!!
+        waitForCalls()
+        // Twice more with the same parameters, once with others: versions of the same frame.
+        assertTrue(session.addVersions(target.frame, Action.Variation(root, image.id, "at night", Params()), 2))
+        waitForCalls()
+        assertTrue(session.addVersions(target.frame, Action.Variation(root, image.id, "at night", Params(imageSize = "4K")), 1))
+        waitForCalls()
+        val strip = session.project.value.node(target.node)
+        val frame = strip.frames.single()
+        assertEquals(4, frame.versions.size)
+        assertEquals(4, frame.count)
+        assertEquals(listOf(null, null, null, "4K"), frame.versions.map { it.params?.imageSize })
+        // A frame that is gone is not made again.
+        assertFalse(session.addVersions(StepId.random(), Action.Variation(root, image.id, "at night", Params()), 1))
     }
 
     @Test
