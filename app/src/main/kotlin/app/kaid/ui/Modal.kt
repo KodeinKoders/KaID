@@ -7,13 +7,12 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 
 /**
- * Makes [window] modal over [owner] while it is in the composition: Jewel's decorated windows cannot be dialogs, so [owner] is disabled (it takes
- * neither a click nor a key), and brings [window] back to the front when it is clicked. It is enabled again, and in front, once [window] goes.
+ * Keeps [window] in front of [owner], which its own window disables while [window] is open (Jewel's decorated windows cannot be dialogs: see
+ * `ProjectWindow`): a click on [owner] brings [window] back.
  */
 @Composable
 internal fun ModalTo(owner: Window, window: Window) {
     DisposableEffect(owner, window) {
-        owner.isEnabled = false
         val back = object : WindowAdapter() {
             override fun windowActivated(e: WindowEvent) {
                 window.toFront()
@@ -21,10 +20,6 @@ internal fun ModalTo(owner: Window, window: Window) {
             }
         }
         owner.addWindowListener(back)
-        onDispose {
-            owner.removeWindowListener(back)
-            owner.isEnabled = true
-            owner.toFront()
-        }
+        onDispose { owner.removeWindowListener(back) }
     }
 }

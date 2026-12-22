@@ -145,7 +145,7 @@ internal class ZoomState(val imageWidth: Int, val imageHeight: Int) {
 }
 
 /**
- * The selected image alone, in a modal window over the project's [owner], always maximised: the bar of the actions on it, then the image, which
+ * The selected image alone, in a modal window over the project's [owner] (which `ProjectWindow` disables meanwhile), always maximised: the bar of the actions on it, then the image, which
  * the wheel, the buttons and ⌘+ ⌘- ⌘0 zoom, and a drag moves once it is zoomed. An action closes the window, then acts in the project's (its
  * panel, its composer, the mask editor), except Export. Escape and ⌘W close it.
  */
@@ -235,10 +235,7 @@ internal fun ImageWindowContent(project: Project, selection: Resolved?, image: I
             Canvas(Modifier.fillMaxSize()) {
                 val (topLeft, size) = zoom.placement()
                 if (bitmap != null) {
-                    if (bitmap.hasAlpha) {
-                        // The squares of a transparent image, under it only.
-                        drawRect(Color(0xFF9A9CA3), topLeft, size)
-                    }
+                    if (bitmap.hasAlpha) checkerboard(topLeft, size)
                     drawImage(
                         bitmap,
                         dstOffset = IntOffset(topLeft.x.toInt(), topLeft.y.toInt()),
@@ -250,6 +247,28 @@ internal fun ImageWindowContent(project: Project, selection: Resolved?, image: I
             }
             ZoomBar(zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
         }
+    }
+}
+
+/** The grey squares under a transparent image (a layer, an object), where it is in the viewport only: a zoomed image is far bigger. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.checkerboard(topLeft: Offset, imageSize: Size, square: Float = 8f) {
+    val left = maxOf(0f, topLeft.x)
+    val top = maxOf(0f, topLeft.y)
+    val right = minOf(size.width, topLeft.x + imageSize.width)
+    val bottom = minOf(size.height, topLeft.y + imageSize.height)
+    if (right <= left || bottom <= top) return
+    drawRect(Color(0xFF9A9CA3), Offset(left, top), Size(right - left, bottom - top))
+    val light = Color(0xFFC9CBD1)
+    var row = 0
+    var y = top
+    while (y < bottom) {
+        var x = left + if (row % 2 == 0) 0f else square
+        while (x < right) {
+            drawRect(light, Offset(x, y), Size(minOf(square, right - x), minOf(square, bottom - y)))
+            x += square * 2
+        }
+        y += square
+        row++
     }
 }
 

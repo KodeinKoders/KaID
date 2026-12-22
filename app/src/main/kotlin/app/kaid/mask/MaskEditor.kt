@@ -122,7 +122,8 @@ internal class MaskEditorState(val source: Image, val picture: BufferedImage, va
 
 /**
  * The mask editor's window, on the image [ref] of the project of [ui]: it opens once the image is decoded. Apply starts the mask edit, with its
- * versions in parallel, and closes it. It is modal: the project's window, [owner], takes nothing while it is open (the user's choice).
+ * versions in parallel, and closes it. It is modal: the project's window, [owner], takes nothing while it is open (the user's choice; `ProjectWindow`
+ * disables it).
  */
 @Composable
 internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, owner: java.awt.Window, onClose: () -> Unit) {

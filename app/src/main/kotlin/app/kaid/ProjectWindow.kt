@@ -183,6 +183,14 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 null -> Unit
             }
         }
+        // The image's window and the mask editor are modal: the project's takes nothing while one of them is open, whatever the order in which one
+        // closes and the other opens (an action of the image's window that opens the mask editor).
+        val blocked = ui.zoomed != null || ui.maskEditor != null
+        androidx.compose.runtime.DisposableEffect(blocked) {
+            window.isEnabled = !blocked
+            if (!blocked) window.toFront()
+            onDispose { }
+        }
         ui.zoomed?.let { image -> ImageWindow(ui, image, owner = window) }
         ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, owner = window, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
     }
