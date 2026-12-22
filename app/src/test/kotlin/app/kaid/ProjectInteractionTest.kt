@@ -555,6 +555,9 @@ class ProjectInteractionTest {
         bodies.forEach { assertEquals(1, Regex(Regex.escape(last.prompt)).findAll(it).count(), it.take(400)) }
         // The prompt being written stays.
         assertEquals("Un brouillon", ui.prompt)
+        // The conversation does not say the prompt again: one bubble, then what the new images were made with.
+        onAllNodesWithText(last.prompt).assertCountEquals(1)
+        onNodeWithText("Nano Banana 3 · 16:9 · 4K · ${French.parallelCallsPreview(3).removePrefix("× ")}").assertExists()
     }
 
     @Test

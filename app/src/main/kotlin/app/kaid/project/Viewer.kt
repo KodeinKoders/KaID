@@ -1016,13 +1016,23 @@ private fun RootConversation(project: Project, selection: Resolved, ui: ProjectU
     val scroll = rememberScrollState()
     val node = selection.node
     // The last prompt is the one to see: the conversation starts at its end, and goes there again when a prompt is added.
-    androidx.compose.runtime.LaunchedEffect(node.id, node.turns.size) { scroll.scrollTo(scroll.maxValue) }
+    androidx.compose.runtime.LaunchedEffect(node.id, node.turns.size) {
+        // The new turn is measured in the next frame: its end is not there before.
+        androidx.compose.runtime.withFrameNanos { }
+        scroll.scrollTo(scroll.maxValue)
+    }
     VerticallyScrollableContainer(scrollState = scroll, modifier = modifier.fillMaxWidth().background(colors.stage)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 860.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 var number = 0
                 node.turns.forEachIndexed { index, turn ->
-                    PromptBubble(turn, Modifier.align(Alignment.End).padding(top = if (index == 0) 0.dp else 18.dp))
+                    // New images of the prompt before ("Générer N nouvelles images"): the prompt is not said again, only what they were made with.
+                    val again = index > 0 && turn.prompt.isNotBlank() && turn.prompt == node.turns[index - 1].prompt
+                    if (again) {
+                        Text(turnMeta(turn, strings), color = colors.muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
+                    } else {
+                        PromptBubble(turn, Modifier.align(Alignment.End).padding(top = if (index == 0) 0.dp else 18.dp))
+                    }
                     val cells = turn.images.map { image -> number++; image to number } + List((turn.count - turn.images.size).coerceAtLeast(0)) { null }
                     ImageGrid(cells, turn, project, selection, ui, store)
                 }
@@ -1044,11 +1054,16 @@ private fun PromptBubble(turn: Turn, modifier: Modifier) {
         // A prompt can be selected and copied, a part of it as well as the whole.
         SelectionContainer { Text(turn.prompt, color = colors.text) }
         Spacer(Modifier.height(4.dp))
-        val meta = listOf(ImageModels.of(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
-            if (turn.count > 1) listOf(s.parallelCallsPreview(turn.count).removePrefix("× ")) else emptyList()
-        Text(meta.joinToString(" · "), color = colors.muted, fontSize = 11.sp)
+        Text(turnMeta(turn, s), color = colors.muted, fontSize = 11.sp)
     }
 }
+
+/** What the images of [turn] were made with: the model, the format, the size, and how many calls. */
+private fun turnMeta(turn: Turn, s: app.kaid.ui.Strings): String =
+    (
+        listOf(ImageModels.of(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
+            if (turn.count > 1) listOf(s.parallelCallsPreview(turn.count).removePrefix("× ")) else emptyList()
+        ).joinToString(" · ")
 
 @Composable
 private fun ImageGrid(cells: List<Pair<Image, Int>?>, turn: Turn, project: Project, selection: Resolved, ui: ProjectUi, store: ProjectStore) {
