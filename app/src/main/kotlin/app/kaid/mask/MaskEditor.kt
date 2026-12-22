@@ -106,6 +106,9 @@ internal class MaskEditorState(val source: Image, val picture: BufferedImage, va
     var pan by mutableStateOf(Offset.Zero)
     var prompt by mutableStateOf("")
     var versions by mutableStateOf(1)
+
+    /** The thinking level of the object tool: the project window's segmentation level ([ProjectUi.segmentationThinking]). */
+    var objectThinking by mutableStateOf("minimal")
     var finding by mutableStateOf(false)
 
     /** Whether the prompt has the focus: the keys are its letters then, not the tools'. */
@@ -137,13 +140,20 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, owner:
             val picture = resized(full, w, h)
             val model = MaskModel(picture.width, picture.height)
             initialMask?.let { model.addMask(it) }
-            MaskEditorState(source.copy(width = full.width, height = full.height), picture, model).also { it.versions = ui.versions }
+            MaskEditorState(source.copy(width = full.width, height = full.height), picture, model).also {
+                it.versions = ui.versions
+                it.objectThinking = ui.segmentationThinking
+            }
         }
     }
     // Its count of versions is the window's: chosen here, it is the next one there, and the settings keep it.
     LaunchedEffect(state) {
         val editor = state ?: return@LaunchedEffect
         snapshotFlow { editor.versions }.collect { ui.versions = it }
+    }
+    LaunchedEffect(state) {
+        val editor = state ?: return@LaunchedEffect
+        snapshotFlow { editor.objectThinking }.collect { ui.segmentationThinking = it }
     }
     val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1360.dp, 860.dp))
     val scope = rememberCoroutineScope()
@@ -262,7 +272,7 @@ private fun findObject(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, pa
                 g.dispose()
                 pngBytes(copy)
             }
-            val nb3 = params.forModel(ImageModels.nanoBanana3).copy(includeThoughts = false, thinkingLevel = "minimal")
+            val nb3 = params.forModel(ImageModels.nanoBanana3).copy(includeThoughts = false, thinkingLevel = editor.objectThinking)
             val images = ui.session.runOnce(Action.Segmentation(ref.node, ref.image, "", nb3, marked = marked))
             val cut = images.firstOrNull() ?: throw GeminiException.NoImage(null, null)
             val mask = withContext(Dispatchers.IO) {
@@ -493,6 +503,14 @@ private fun MaskPanel(editor: MaskEditorState, params: Params, onCancel: () -> U
                 Text(s.brush, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 SliderRow(s.brushSize, editor.brushSize, 4f..256f, { editor.brushSize = it }, "${editor.brushSize.toInt()} px")
                 SliderRow(s.hardness, editor.hardness, 0f..1f, { editor.hardness = it }, "${(editor.hardness * 100).toInt()} %")
+                // The object tool's call: its thinking level, minimal by default.
+                if (editor.tool == MaskTool.Object) {
+                    Text(s.objectClick, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.thinkingLevel, color = colors.text, fontSize = 12.sp)
+                    app.kaid.ui.ChoiceRow(
+                        ImageModels.nanoBanana3.thinkingLevels, editor.objectThinking, { editor.objectThinking = it }, fill = true, height = 28.dp,
+                    )
+                }
                 Text(s.selections, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
                     model.selections.forEachIndexed { index, selection ->

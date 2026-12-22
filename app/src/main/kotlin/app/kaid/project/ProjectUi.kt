@@ -86,6 +86,9 @@ internal class ProjectUi(val session: ProjectSession) {
     /** How many versions a change makes in parallel: 1, or what the user chose last (the settings keep it), in the mask editor as well. */
     var versions by mutableIntStateOf(1)
 
+    /** The thinking level of a segmentation, in its panel and in the mask editor's object tool: minimal, or what the user chose last (the settings keep it). */
+    var segmentationThinking by mutableStateOf("minimal")
+
     var tab by mutableStateOf(SideTab.Params)
 
     /** The nodes whose children the tree shows. */

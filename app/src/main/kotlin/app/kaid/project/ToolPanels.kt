@@ -135,7 +135,7 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
                 val action = if (tool.operation == Operation.Layers) {
                     Action.Layers(tool.ref.node, source.id, details.trim(), params)
                 } else {
-                    Action.Segmentation(tool.ref.node, source.id, details.trim(), params)
+                    Action.Segmentation(tool.ref.node, source.id, details.trim(), params.copy(thinkingLevel = ui.segmentationThinking))
                 }
                 val title = if (tool.operation == Operation.Layers) s.layersFrame else s.objectsFrame
                 ui.session.start(action, 1, title = title)?.let { placed ->
@@ -149,7 +149,12 @@ private fun ToolSetup(tool: ToolPanel, ui: ProjectUi, store: ProjectStore, sourc
                 details, { details = it }, Modifier.fillMaxWidth(), placeholder = s.instructionsPlaceholder, singleLine = false, minLines = 2,
                 onSubmit = { run() },
             )
-            if (tool.operation == Operation.Segmentation) Text(s.segmentationHint, color = colors.muted, fontSize = 12.sp)
+            if (tool.operation == Operation.Segmentation) {
+                Text(s.segmentationHint, color = colors.muted, fontSize = 12.sp)
+                // Its own level, minimal by default, rather than the panel's: the layers keep the highest (they draw what is hidden).
+                FieldLabel(s.thinkingLevel)
+                ChoiceRow(ImageModels.nanoBanana3.thinkingLevels, ui.segmentationThinking, { ui.segmentationThinking = it }, fill = true, height = 28.dp)
+            }
             KaidButton(s.run, onClick = { run() }, primary = true, shortcut = SUBMIT_SHORTCUT, shortcutInLabel = true)
         }
     }

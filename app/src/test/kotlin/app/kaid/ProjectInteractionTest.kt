@@ -593,6 +593,24 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // A window as big as the renders': the tool's panel is on the right of the stage.
+    fun theThinkingLevelOfASegmentationIsChosenInItsPanel() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        screen(this)
+        onNodeWithText(French.segment).performClick()
+        waitForIdle()
+        onNodeWithText(French.thinkingLevel).assertExists()
+        onNodeWithText("high").performClick()
+        waitForIdle()
+        assertEquals("high", ui.segmentationThinking)
+        bodies.clear()
+        onNodeWithText(French.run).performClick()
+        waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
+        assertTrue(bodies.single().contains("\"thinkingLevel\":\"HIGH\""))
+        assertEquals("high", session.project.value[sample.strip]!!.frames.last().params.thinkingLevel)
+    }
+
+    @Test
     fun theActionsOnAnImageExportItButNotWithoutAnImage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)
@@ -682,8 +700,13 @@ class ProjectInteractionTest {
         val frames = session.project.value[sample.strip]!!.frames.size
         onNodeWithText(French.segment).performClick()
         waitForIdle()
+        // Its thinking level is its own, minimal by default.
+        assertEquals("minimal", ui.segmentationThinking)
+        bodies.clear()
         onNodeWithText(French.run).performClick()
         waitForIdle()
+        waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() }
+        assertTrue(bodies.single().contains("\"thinkingLevel\":\"MINIMAL\""), bodies.single().takeLast(400))
         // The panel closes: from the last image of the strip, the objects are its next frame, each a version, shown on the stage.
         assertEquals(null, ui.toolPanel)
         waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
@@ -757,6 +780,15 @@ class ProjectInteractionTest {
         assertEquals(1, model.selections.size)
         onNodeWithText(French.selectionName(2)).assertDoesNotExist()
         assertFalse(model.isEmpty(), "The stroke of the first selection stays")
+        // The object tool says its thinking level, minimal unless chosen otherwise.
+        onNodeWithText(French.thinkingLevel).assertDoesNotExist()
+        onNodeWithContentDescription(French.objectClick, substring = true).performClick()
+        waitForIdle()
+        onNodeWithText(French.thinkingLevel).assertExists()
+        assertEquals("minimal", editor.objectThinking)
+        onNodeWithText("medium").performClick()
+        waitForIdle()
+        assertEquals("medium", editor.objectThinking)
         onNodeWithText(French.applyVersions(1)).performClick()
         assertTrue(applied)
     }

@@ -147,11 +147,17 @@ internal class KaidApp(
             // The counts in parallel start from the last ones chosen, in any window, and are kept as they change.
             ui.parallel = settings.parallelImages.coerceIn(1, 4)
             ui.versions = settings.parallelVersions.coerceIn(1, 4)
+            ui.segmentationThinking = settings.segmentationThinking.takeIf { it in ImageModels.nanoBanana3.thinkingLevels } ?: "minimal"
             scope.launch {
                 snapshotFlow { ui.parallel to ui.versions }.collect { (images, versions) ->
                     if (settings.parallelImages != images || settings.parallelVersions != versions) {
                         updateSettings { it.copy(parallelImages = images, parallelVersions = versions) }
                     }
+                }
+            }
+            scope.launch {
+                snapshotFlow { ui.segmentationThinking }.collect { level ->
+                    if (settings.segmentationThinking != level) updateSettings { it.copy(segmentationThinking = level) }
                 }
             }
         }

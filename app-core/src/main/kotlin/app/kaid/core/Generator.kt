@@ -204,7 +204,7 @@ public class Generator(
                 parts += Part.Text(segmentationPrompt(action.prompt, marked = action.marked != null))
                 base.copy(
                     aspectRatio = null,
-                    thinkingLevel = model.thinkingLevels.lastOrNull(),
+                    // The level the user chose for the objects (minimal unless asked otherwise): cutting out what is there needs little thought.
                     transparent = true,
                     contents = listOf(Content("user", parts)),
                 )

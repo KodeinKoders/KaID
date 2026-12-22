@@ -37,6 +37,7 @@ public enum class Language(public val tag: String) {
  * @property projectsFolder Where new projects are made; null for the default one ([KaidDirectories.defaultProjects]).
  * @property parallelImages How many images a new prompt makes in parallel: the last count that the user chose, 1 until then.
  * @property parallelVersions How many versions a change of an image makes in parallel: the last count that the user chose, 1 until then.
+ * @property segmentationThinking The thinking level of a segmentation and of the mask editor's object tool: the last one chosen, minimal until then.
  */
 @Serializable
 public data class Settings(
@@ -50,6 +51,7 @@ public data class Settings(
     val welcomed: Boolean = false,
     val parallelImages: Int = 1,
     val parallelVersions: Int = 1,
+    val segmentationThinking: String = "minimal",
 ) {
     public val effectiveLanguage: Language get() = language ?: Language.ofSystem()
 

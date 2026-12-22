@@ -124,6 +124,17 @@ class GeneratorTest {
     }
 
     @Test
+    fun aSegmentationThinksAtTheLevelAskedAndTheLayersAtTheHighest() {
+        val (project, node) = branch(image())
+        val last = project.node(node).frames.last().shown!!
+        val nb3 = Params(thinkingLevel = "minimal").forModel(ImageModels.nanoBanana3)
+        assertEquals("minimal", generator.request(project, Action.Segmentation(node, last.id, "", nb3)).thinkingLevel)
+        assertEquals("medium", generator.request(project, Action.Segmentation(node, last.id, "", nb3.copy(thinkingLevel = "medium"))).thinkingLevel)
+        // The layers draw what the objects hide: they keep the highest level.
+        assertEquals("high", generator.request(project, Action.Layers(node, last.id, "", nb3)).thinkingLevel)
+    }
+
+    @Test
     fun paramsForAnotherModelKeepWhatItOffers() {
         val params = Params(imageSize = "8K", thinkingLevel = "medium", transparent = true)
         val lite = params.forModel(ImageModels.nanoBanana2Lite)
