@@ -89,6 +89,7 @@ internal fun SettingsWindow(app: KaidApp, dark: Boolean, onClose: () -> Unit) {
             projectsFolder = app.projectsFolder,
             onChange = { change -> app.updateSettings(change) },
             onKey = app::saveKey,
+            onAbout = { app.aboutOpen = true },
         )
     }
 }
@@ -104,6 +105,7 @@ internal fun SettingsContent(
     onKey: (String?) -> Unit,
     initialSection: SettingsSection = SettingsSection.Key,
     initialTest: KeyTest? = null,
+    onAbout: () -> Unit = {},
 ) {
     val colors = Kaid.colors
     val s = strings
@@ -119,6 +121,15 @@ internal fun SettingsContent(
             )) {
                 HoverRow(section == value, onClick = { section = value }, modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 0.dp)) {
                     Text(label, color = colors.text, modifier = Modifier.padding(horizontal = 12.dp), fontWeight = if (section == value) FontWeight.Medium else FontWeight.Normal)
+                }
+            }
+            // At the bottom of the column, discreet: the About window, as the application menu's About item opens it (as in KaSH and KaTTY).
+            Spacer(Modifier.weight(1f))
+            HoverRow(false, onClick = onAbout, modifier = Modifier.fillMaxWidth().height(28.dp)) {
+                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    app.kaid.ui.Icon(app.kaid.ui.Icons.Info, colors.faint, size = 14.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.about, color = colors.muted, fontSize = 12.sp, maxLines = 1)
                 }
             }
         }

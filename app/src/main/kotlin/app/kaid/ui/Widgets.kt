@@ -113,6 +113,7 @@ internal object Icons {
     val Branch = IconPath("M6 4v8a4 4 0 0 0 4 4h6M13 13l3 3-3 3", strokeWidth = 1.8f)
     val Folder = IconPath("M3 6a1 1 0 0 1 1-1h4l2 2h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z")
     val Warning = IconPath("M10 3l8 14H2z", "M10 8v4M10 14.5v.5", strokeWidth = 1.6f)
+    val Info = IconPath(circle(10f, 10f, 7f), "M10 9v5M10 6.2v.3", strokeWidth = 1.6f)
 }
 
 /** An [IconPath] of [size], in [color]. */

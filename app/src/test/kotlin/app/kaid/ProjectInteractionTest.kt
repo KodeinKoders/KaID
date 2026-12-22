@@ -661,6 +661,23 @@ class ProjectInteractionTest {
         }
 
     @Test
+    fun theSettingsOpenTheAboutWindow() = runComposeUiTest {
+        var about = false
+        setContent {
+            KaidTheme(dark = true) {
+                CompositionLocalProvider(LocalStrings provides French) {
+                    SettingsContent(
+                        app.kaid.core.Settings(), null, app.kaid.core.gemini.GeminiClient({ "k" }), java.nio.file.Path.of("/tmp/KaID"), {}, {},
+                        onAbout = { about = true },
+                    )
+                }
+            }
+        }
+        onNodeWithText(French.about).performClick()
+        assertTrue(about)
+    }
+
+    @Test
     fun theActionsOnAnImageExportItButNotWithoutAnImage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)
