@@ -345,6 +345,8 @@ internal interface Strings {
     // The About window.
     val about: String
     fun versionText(version: String, commit: String): String
+    fun committed(date: String): String
+    val madeBy: String
 }
 
 /** The language's plural: one, or more. */
@@ -721,6 +723,8 @@ internal object French : Strings {
 
     override val about = "À propos de KaID"
     override fun versionText(version: String, commit: String) = "Version $version ($commit)"
+    override fun committed(date: String) = "Commit du $date"
+    override val madeBy = "Fait avec amour par "
 }
 
 internal object English : Strings {
@@ -1086,6 +1090,8 @@ internal object English : Strings {
 
     override val about = "About KaID"
     override fun versionText(version: String, commit: String) = "Version $version ($commit)"
+    override fun committed(date: String) = "Committed: $date"
+    override val madeBy = "Made with love by "
 }
 
 /** The texts of [language]. */

@@ -26,13 +26,39 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import app.kaid.project.browse
 import app.kaid.ui.Kaid
-import app.kaid.ui.Link
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
 import org.jetbrains.jewel.window.TitleBar
+import app.kaid.ui.Strings
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
-/** The About window: the logo, the name, the version and the commit, and who made it. Escape or ⌘W closes it. */
+/** Where the credits of the About window link to, as KaSH's and KaTTY's do. */
+internal const val KODEIN_KODERS_URL = "https://kodein-koders.com"
+
+/**
+ * What the About window says of when the commit it was built from was made (see `buildConfig` in `app/build.gradle.kts`), in the user's time zone,
+ * written the same in every language (`2026-11-03 19:43`); `null` when the date cannot be read, and it is not shown.
+ */
+internal fun commitDateText(strings: Strings, date: String = BuildConfig.GIT_COMMIT_DATE, zone: ZoneId = ZoneId.systemDefault()): String? = try {
+    strings.committed(COMMIT_DATE_FORMAT.format(OffsetDateTime.parse(date).atZoneSameInstant(zone)))
+} catch (e: DateTimeParseException) {
+    null
+}
+
+private val COMMIT_DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
+
+/** The About window: the logo, the name, the version, the commit and its date, and who made it, with love. Escape or ⌘W closes it. */
 @Composable
 internal fun AboutWindow(onClose: () -> Unit) {
     val s = strings
@@ -71,7 +97,21 @@ internal fun AboutContent() {
         Text(s.welcomeSubtitle, color = colors.muted, fontSize = 12.sp)
         Spacer(Modifier.height(6.dp))
         Text(s.versionText(BuildConfig.VERSION, BuildConfig.GIT_COMMIT), color = colors.muted, fontSize = 13.sp)
+        commitDateText(s)?.let { committed ->
+            Spacer(Modifier.height(2.dp))
+            Text(committed, color = colors.muted, fontSize = 13.sp)
+        }
         Spacer(Modifier.height(20.dp))
-        Link("Kodein Koders", onClick = { browse("https://kodein.net") })
+        Text(
+            buildAnnotatedString {
+                append(s.madeBy)
+                withLink(LinkAnnotation.Clickable("kodein", TextLinkStyles(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))) {
+                    browse(KODEIN_KODERS_URL)
+                }) { append("Kodein Koders") }
+            },
+            color = colors.text,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center,
+        )
     }
 }
