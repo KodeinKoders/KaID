@@ -611,6 +611,56 @@ class ProjectInteractionTest {
     }
 
     @Test
+    // The window as big as the renders': the image is in its viewport, under the bar of the actions.
+    fun theImageWindowZoomsWithTheWheelAndTheButtonsMovesByADragAndActsInTheProjectsWindow() =
+        androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+            ui.select(sample.strip)
+            val project = session.project.value
+            val selection = ui.resolve(project)!!
+            val image = selection.image!!
+            ui.zoomed = image
+            val zoom = app.kaid.project.ZoomState(image.width, image.height)
+            val actions = app.kaid.project.ClosingImageActions(app.kaid.project.WindowImageActions(ui), ui)
+            setContent {
+                KaidTheme(dark = true) {
+                    CompositionLocalProvider(LocalStrings provides French) {
+                        app.kaid.project.ImageWindowContent(project, selection, image, ui, zoom, actions)
+                    }
+                }
+            }
+            waitForIdle()
+            val fit = zoom.fit
+            assertEquals(fit, zoom.scale)
+            // The wheel, towards the user: closer.
+            onNodeWithContentDescription(French.zoomTitle).performMouseInput { moveTo(center); scroll(-2f) }
+            waitForIdle()
+            assertTrue(zoom.scale > fit * 1.5f, "${zoom.scale} after the wheel, from $fit")
+            // A drag moves the zoomed image.
+            val before = zoom.center
+            onNodeWithContentDescription(French.zoomTitle).performMouseInput {
+                moveTo(center)
+                press()
+                repeat(5) { moveBy(Offset(-40f, 0f)) }
+                release()
+            }
+            waitForIdle()
+            assertTrue(zoom.center.x > before.x, "${zoom.center} after the drag, from $before")
+            // The buttons: the whole image, then bigger.
+            onNodeWithText(French.zoomFit).performClick()
+            waitForIdle()
+            assertEquals(fit, zoom.scale)
+            onNodeWithContentDescription(French.zoomIn, substring = true).performClick()
+            waitForIdle()
+            assertEquals(fit * app.kaid.project.ZoomState.STEP, zoom.scale, 0.001f)
+            // The bar of the actions: a variation closes the window and goes on in the project's, its composer.
+            val focus = ui.focusPrompt
+            onNodeWithText(French.variation).performClick()
+            waitForIdle()
+            assertEquals(null, ui.zoomed)
+            assertEquals(focus + 1, ui.focusPrompt)
+        }
+
+    @Test
     fun theActionsOnAnImageExportItButNotWithoutAnImage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)

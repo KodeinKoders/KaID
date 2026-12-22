@@ -89,6 +89,7 @@ internal object Icons {
     val Sun = IconPath(circle(10f, 10f, 3.5f), "M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4")
     val Sliders = IconPath("M3.5 6h8M15.5 6h1M3.5 14h2M9.5 14h7", circle(13.5f, 6f, 2f), circle(7.5f, 14f, 2f))
     val Plus = IconPath("M10 4v12M4 10h12", strokeWidth = 1.6f)
+    val Minus = IconPath("M4 10h12", strokeWidth = 1.6f)
     val Chevron = IconPath("M7 4l6 6-6 6", strokeWidth = 2f)
     val ChevronDown = IconPath("M4 7l6 6 6-6", strokeWidth = 2f)
     val Fork = IconPath(circle(6f, 4.5f, 2f), circle(6f, 15.5f, 2f), circle(14.5f, 6f, 2f), "M6 6.5v7M14.5 8c0 4.5-8.5 2.5-8.5 5.5", strokeWidth = 1.6f)

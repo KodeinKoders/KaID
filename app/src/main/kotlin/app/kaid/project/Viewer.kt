@@ -165,7 +165,7 @@ internal fun Viewer(
 /** The tools on the selected image, the design's buttons with icons, greyed when the node's model does not offer them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, actions: ImageActions) {
+internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, actions: ImageActions) {
     val colors = Kaid.colors
     val s = strings
     val node = selection.node

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import app.kaid.project.ImageWindow
 import app.kaid.core.ThemeChoice
 import app.kaid.core.WindowGeometry
 import app.kaid.mask.MaskEditorWindow
@@ -182,6 +183,7 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 null -> Unit
             }
         }
+        ui.zoomed?.let { image -> ImageWindow(ui, image, owner = window) }
         ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, owner = window, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
     }
 }

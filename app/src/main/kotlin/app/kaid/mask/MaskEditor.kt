@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
+import app.kaid.ui.ModalTo
 import app.kaid.AppIcon
 import app.kaid.KaidApp
 import app.kaid.core.Action
@@ -168,23 +169,7 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, owner:
             maskKeys(editor, event.type == KeyEventType.KeyDown, event.key, event.isMetaPressed, event.isShiftPressed, onClose)
         },
     ) {
-        // Modal: a Jewel window cannot be a dialog, so the project's window is disabled, and brings the editor back when it is clicked.
-        val editorWindow = window
-        androidx.compose.runtime.DisposableEffect(owner) {
-            owner.isEnabled = false
-            val back = object : java.awt.event.WindowAdapter() {
-                override fun windowActivated(e: java.awt.event.WindowEvent) {
-                    editorWindow.toFront()
-                    editorWindow.requestFocus()
-                }
-            }
-            owner.addWindowListener(back)
-            onDispose {
-                owner.removeWindowListener(back)
-                owner.isEnabled = true
-                owner.toFront()
-            }
-        }
+        ModalTo(owner, window)
         TitleBar {
             Row(Modifier.align(Alignment.Start).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.maskEditorTitle, fontWeight = FontWeight.SemiBold)

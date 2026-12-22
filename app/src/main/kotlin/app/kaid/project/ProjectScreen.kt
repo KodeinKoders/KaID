@@ -58,7 +58,6 @@ import app.kaid.core.position
 import app.kaid.core.retain
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
-import app.kaid.ui.ProjectImage
 import app.kaid.ui.Strings
 import app.kaid.ui.TextInput
 import app.kaid.ui.strings
@@ -69,7 +68,7 @@ import java.nio.file.StandardCopyOption
 
 /**
  * A project's window under its title bar: the tree, the viewer and its composer, the right panel; over them, the notices of the calls that
- * failed, the image shown big, and the questions before a deletion.
+ * failed, and the questions before a deletion. The image shown big is a window of its own ([ImageWindow]).
  */
 @Composable
 internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
@@ -102,7 +101,6 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
                 Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
                 SidePanel(project, selection, ui, session.store, calls)
             }
-            ui.zoomed?.let { image -> Zoomed(image, ui) }
             ui.confirm?.let { confirmation -> ConfirmDialog(confirmation, onDismiss = { ui.confirm = null }) }
             ui.toast?.let { text ->
                 LaunchedEffect(text) {
@@ -132,7 +130,6 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     val actions = WindowNodeActions(ui)
     val marked = ui.markedIn(project).takeIf { it.size > 1 }
     return when {
-        event.key == Key.Escape && ui.zoomed != null -> { ui.zoomed = null; true }
         event.key == Key.Escape && marked != null -> { ui.unmark(); true }
         marked != null && event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
         marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isMetaPressed -> { actions.deleteAll(marked); true }
@@ -239,7 +236,7 @@ private class WindowNodeActions(private val ui: ProjectUi) : NodeActions {
     }
 }
 
-private class WindowImageActions(private val ui: ProjectUi) : ImageActions {
+internal class WindowImageActions(private val ui: ProjectUi) : ImageActions {
     private val session get() = ui.session
     private val s: Strings get() = ui.strings
 
@@ -373,17 +370,6 @@ private fun RetryButton(seconds: Long, tint: Color, onRetry: () -> Unit) {
         }
     }
     KaidButton(if (left > 0) s.retryIn(left) else s.retry, onClick = onRetry, color = tint, enabled = left == 0L)
-}
-
-/** The image alone, as big as the window lets it be (Agrandir); a click or Escape closes it. */
-@Composable
-private fun Zoomed(image: Image, ui: ProjectUi) {
-    Box(
-        Modifier.fillMaxSize().background(Color(0xE00A0B0E)).clickable(remember { MutableInteractionSource() }, null) { ui.zoomed = null }.padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        ProjectImage(ui.session.store.image(image.file), Modifier.fillMaxSize(), maxSize = 4096)
-    }
 }
 
 /** A question in the window, over a veil: its action button, red, and Annuler. */
