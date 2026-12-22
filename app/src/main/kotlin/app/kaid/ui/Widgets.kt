@@ -105,7 +105,6 @@ internal object Icons {
     val Export = IconPath("M10 3v9M6.5 6.5L10 3l3.5 3.5M4 12v4h12v-4", strokeWidth = 1.6f)
     val Upscale = IconPath("M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5")
     val Brush = IconPath("M15.5 4.5l-7 7M8.5 11.5c-2 0-3.5 1.5-3.5 3.5 0 .8-.4 1.5-1 2 2.5 0 5.5-.5 5.5-3.5M12 8l2 2")
-    val Eraser = IconPath("M4 13l7-7 5 5-5 5H7zM9 8l5 5M7 16h9")
     val Rectangle = IconPath("M4 5h12v10H4z")
     val Ellipse = IconPath("M10 4c3.5 0 6 2.7 6 6s-2.5 6-6 6-6-2.7-6-6 2.5-6 6-6z")
     val Lasso = IconPath("M10 4c3.8 0 7 1.6 7 3.6S13.8 11 10 11 3 9.6 3 7.6 6.2 4 10 4zM8 11c-.5 2 .5 3.5 2.5 4.5")

@@ -209,7 +209,6 @@ internal interface Strings {
     val maskEditorTitle: String
     fun maskEditorSubtitle(node: String, model: String): String
     val brush: String
-    val eraser: String
     val rectangle: String
     val ellipse: String
     val lasso: String
@@ -227,6 +226,7 @@ internal interface Strings {
     val selections: String
     fun selectionName(number: Int): String
     val newSelection: String
+    val deleteSelection: String
     val showHide: String
     val binaryMaskSent: String
     val binaryMaskExplained: String
@@ -556,7 +556,6 @@ internal object French : Strings {
     override val maskEditorTitle = "Éditer avec un masque"
     override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
     override val brush = "Pinceau"
-    override val eraser = "Gomme"
     override val rectangle = "Rectangle"
     override val ellipse = "Ellipse"
     override val lasso = "Lasso"
@@ -574,6 +573,7 @@ internal object French : Strings {
     override val selections = "Sélections"
     override fun selectionName(number: Int) = "Sélection $number"
     override val newSelection = "Nouvelle sélection"
+    override val deleteSelection = "Supprimer la sélection"
     override val showHide = "Masquer ou afficher"
     override val binaryMaskSent = "Masque binaire envoyé au modèle"
     override val binaryMaskExplained = "PNG sans perte aux dimensions exactes de l'image. Blanc : zone modifiée. Noir : zone conservée."
@@ -903,7 +903,6 @@ internal object English : Strings {
     override val maskEditorTitle = "Edit with a mask"
     override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"
     override val brush = "Brush"
-    override val eraser = "Eraser"
     override val rectangle = "Rectangle"
     override val ellipse = "Ellipse"
     override val lasso = "Lasso"
@@ -921,6 +920,7 @@ internal object English : Strings {
     override val selections = "Selections"
     override fun selectionName(number: Int) = "Selection $number"
     override val newSelection = "New selection"
+    override val deleteSelection = "Delete the selection"
     override val showHide = "Hide or show"
     override val binaryMaskSent = "Binary mask sent to the model"
     override val binaryMaskExplained = "A lossless PNG of the image's exact size. White: the zone to change. Black: the zone to keep."

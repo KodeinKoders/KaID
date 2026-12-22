@@ -44,7 +44,7 @@ Rename, duplicate or delete a node from its right-click menu; an image of a stri
 
 === The tools
 
-* *Edit with a mask*: paint what has to change with a brush, an eraser, a rectangle, an ellipse or a lasso, in several selections, or click an object to select it (Nano Banana 3).
+* *Edit with a mask*: paint what has to change with a brush, a rectangle, an ellipse or a lasso, in several selections, or click an object to select it (Nano Banana 3).
 Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag).
 The mask is sent as a black and white PNG at the size of the image.
 * *Layers* splits an image into transparent layers: a new image of the strip, each layer one of its versions, named, which the strip can go on from.

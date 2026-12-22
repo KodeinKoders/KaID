@@ -182,7 +182,7 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 null -> Unit
             }
         }
-        ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
+        ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, owner = window, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
     }
 }
 

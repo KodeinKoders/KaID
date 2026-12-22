@@ -20,7 +20,7 @@ import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
 /** The tools of the mask editor. */
-internal enum class MaskTool { Brush, Eraser, Rectangle, Ellipse, Lasso, Object }
+internal enum class MaskTool { Brush, Rectangle, Ellipse, Lasso, Object }
 
 /** One of the colored selections: what it covers, at the editor's working size, in its color. */
 internal class Selection(val number: Int, val color: Color, val pixels: BufferedImage) {
@@ -52,7 +52,7 @@ internal val SelectionColors = listOf(
 
 /**
  * The selections of the mask editor, at a working size ([width] × [height]: the image's, or less for a big one), and what can be done to them: a
- * stroke of the brush or the eraser, a shape, a lasso, an inversion, all undone and redone. The mask sent to the model is their union, white
+ * stroke of the brush (adding or subtracting), a shape, a lasso, an inversion, all undone and redone. The mask sent to the model is their union, white
  * where something is selected ([binaryMask]).
  */
 internal class MaskModel(val width: Int, val height: Int) {
@@ -84,6 +84,28 @@ internal class MaskModel(val width: Int, val height: Int) {
         val number = (selections.maxOfOrNull { it.number } ?: 0) + 1
         selections += Selection(number, SelectionColors[(number - 1) % SelectionColors.size], BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB))
         current = selections.lastIndex
+        revision++
+    }
+
+    /**
+     * Deletes the selection [index], unless it is the only one. What undoes its strokes goes with it; the others' undo stays on them, whose
+     * indexes move down.
+     */
+    fun removeSelection(index: Int) {
+        if (selections.size < 2 || index !in selections.indices) return
+        selections.removeAt(index)
+        for (stack in listOf(undo, redo)) {
+            val kept = stack.filter { it.first != index }.map { (i, pixels) -> (if (i > index) i - 1 else i) to pixels }
+            stack.clear()
+            stack.addAll(kept)
+        }
+        canUndo = undo.isNotEmpty()
+        canRedo = redo.isNotEmpty()
+        current = when {
+            current > index -> current - 1
+            current == index -> index.coerceAtMost(selections.lastIndex)
+            else -> current
+        }
         revision++
     }
 

@@ -744,6 +744,19 @@ class ProjectInteractionTest {
         }
         waitForIdle()
         assertFalse(model.isEmpty(), "The stroke painted the selection")
+        // The only selection has no menu; a second one has, and goes.
+        onNodeWithText(French.selectionName(1)).performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.deleteSelection).assertDoesNotExist()
+        onNodeWithText("+ " + French.newSelection).performClick()
+        waitForIdle()
+        onNodeWithText(French.selectionName(2)).performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.deleteSelection).performClick()
+        waitForIdle()
+        assertEquals(1, model.selections.size)
+        onNodeWithText(French.selectionName(2)).assertDoesNotExist()
+        assertFalse(model.isEmpty(), "The stroke of the first selection stays")
         onNodeWithText(French.applyVersions(1)).performClick()
         assertTrue(applied)
     }

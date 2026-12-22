@@ -39,6 +39,35 @@ class MaskModelTest {
     }
 
     @Test
+    fun aSelectionIsDeletedWithWhatUndoesItButNotTheLastOne() {
+        val model = MaskModel(200, 100)
+        model.checkpoint()
+        model.shape(MaskTool.Rectangle, 10f, 10f, 50f, 50f, true)
+        model.addSelection()
+        model.checkpoint()
+        model.shape(MaskTool.Rectangle, 80f, 10f, 120f, 50f, true)
+        model.addSelection()
+        model.checkpoint()
+        model.shape(MaskTool.Rectangle, 150f, 10f, 190f, 50f, true)
+        // The second goes, with its rectangle and what undid it.
+        model.removeSelection(1)
+        assertEquals(listOf(1, 3), model.selections.map { it.number })
+        assertEquals(0, model.binaryMask().raster.getSample(100, 30, 0))
+        assertEquals(1, model.current)
+        // Undo now takes back the third's rectangle, then the first's: their indexes moved, not their strokes.
+        model.undo()
+        assertEquals(0, model.binaryMask().raster.getSample(170, 30, 0))
+        assertEquals(255, model.binaryMask().raster.getSample(30, 30, 0))
+        model.undo()
+        assertTrue(model.isEmpty())
+        assertFalse(model.canUndo)
+        // The last one stays.
+        model.removeSelection(0)
+        model.removeSelection(0)
+        assertEquals(1, model.selections.size)
+    }
+
+    @Test
     fun undoGivesBackWhatAStrokeChanged() {
         val model = MaskModel(100, 100)
         model.checkpoint()
