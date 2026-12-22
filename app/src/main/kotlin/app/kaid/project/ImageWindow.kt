@@ -245,7 +245,10 @@ internal fun ImageWindowContent(project: Project, selection: Resolved?, image: I
                     )
                 }
             }
-            ZoomBar(zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+            // Over the image's dark background, in either theme: the dark theme's colors, so that its buttons are light on dark.
+            CompositionLocalProvider(app.kaid.ui.LocalKaidColors provides app.kaid.ui.KaidColors.Dark) {
+                ZoomBar(zoom, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+            }
         }
     }
 }
