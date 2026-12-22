@@ -265,9 +265,13 @@ private class WindowImageActions(private val ui: ProjectUi) : ImageActions {
     }
 
     override fun deleteVersion(node: Node, frameIndex: Int, versionIndex: Int) {
-        ui.confirm = Confirmation(s.deleteVersion, s.confirmDelete("${node.frames[frameIndex].title} · ${app.kaid.ui.letter(versionIndex)}"), s.delete) {
+        val frame = node.frames[frameIndex]
+        // A layer or an object is named, as in its list.
+        val what = if (frame.hasParts) versionName(frame, versionIndex, s) else app.kaid.ui.letter(versionIndex).toString()
+        ui.confirm = Confirmation(deleteVersionLabel(frame, s), s.confirmDelete("${frame.title} · $what"), s.delete) {
             session.update { it.deleteVersion(node.id, frameIndex, versionIndex) }
-            ui.selectFrame(node.frames[frameIndex].id)
+            ui.partDeleted(frame.id, versionIndex)
+            ui.selectFrame(frame.id)
         }
     }
 

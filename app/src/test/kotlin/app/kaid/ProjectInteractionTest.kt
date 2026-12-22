@@ -49,6 +49,7 @@ import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import app.kaid.core.addResults
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -482,6 +483,50 @@ class ProjectInteractionTest {
         onNodeWithContentDescription(frame.title).performClick()
         waitForIdle()
         assertEquals(frame.shown, ui.zoomed)
+    }
+
+    @Test
+    // A window as big as the renders': the list of the layers is beside the stage.
+    fun aLayerOfTheListIsExportedShownOrDeletedFromItsMenu() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        val target = session.start(app.kaid.core.Action.Layers(sample.root, sample.dusk.id, "", Params(transparent = true)), 1, title = French.layersFrame)!!
+        waitUntil(timeoutMillis = 10_000) { session.calls.value.isEmpty() }
+        // The recorded answer has one image: three more layers, as the model would name them.
+        session.update { p ->
+            val first = p[target.node]!!.frames.single().versions.single()
+            p.addResults(target.frame, listOf("Soleil", "Rocher", "Phare").map { first.copy(id = app.kaid.core.ImageId.random(), caption = it) })
+        }
+        ui.selectTarget(target)
+        screen(this)
+        fun frame() = session.project.value[target.node]!!.frames.single()
+        val count = frame().versions.size
+        assertEquals(4, count)
+        fun row(v: Int): androidx.compose.ui.test.SemanticsNodeInteraction {
+            val name = app.kaid.project.versionName(frame(), v, French)
+            return onNode(hasText(name) and androidx.compose.ui.test.hasAnySibling(androidx.compose.ui.test.hasContentDescription("${French.showHide} · $name")))
+        }
+        // The last layer hidden, then the second deleted: the last one stays hidden, one place lower.
+        onNodeWithContentDescription("${French.showHide} · ${app.kaid.project.versionName(frame(), count - 1, French)}").performClick()
+        waitForIdle()
+        val deleted = frame().versions[1].id
+        row(1).performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.exportImage).assertExists()
+        onNodeWithText(French.showLayer).assertExists()
+        onNodeWithText(French.deleteLayer).performClick()
+        waitForIdle()
+        assertEquals(French.deleteLayer, ui.confirm?.title)
+        onNodeWithText(French.delete).performClick()
+        waitForIdle()
+        assertEquals(null, ui.confirm)
+        assertEquals(count - 1, frame().versions.size)
+        assertTrue(frame().versions.none { it.id == deleted })
+        assertEquals(setOf(count - 2), ui.hiddenParts[target.frame])
+        // A layer shown alone, as a version.
+        row(0).performMouseInput { rightClick() }
+        waitForIdle()
+        onNodeWithText(French.showLayer).performClick()
+        waitForIdle()
+        assertEquals(0, ui.version)
     }
 
     @Test

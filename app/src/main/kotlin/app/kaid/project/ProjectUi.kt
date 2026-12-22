@@ -150,6 +150,12 @@ internal class ProjectUi(val session: ProjectSession) {
         hiddenParts = hiddenParts + (frame to if (index in hidden) hidden - index else hidden + index)
     }
 
+    /** Keeps [hiddenParts] of [frame] on the same layers once its version [index] is deleted: those after it move down by one. */
+    fun partDeleted(frame: StepId, index: Int) {
+        val hidden = hiddenParts[frame] ?: return
+        hiddenParts = hiddenParts + (frame to hidden.mapNotNull { if (it == index) null else if (it > index) it - 1 else it }.toSet())
+    }
+
     /** The node whose name is edited in the tree (F2). */
     var renaming by mutableStateOf<NodeId?>(null)
 

@@ -47,6 +47,7 @@ Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag
 The mask is sent as a black and white PNG at the size of the image.
 * *Layers* splits an image into transparent layers: a new image of the strip, each layer one of its versions, named, which the strip can go on from.
 A click on it in the line shows the layers stacked, with their list on the right, from the top down, each shown or hidden by its eye; a click on one of its versions shows that layer alone.
+A right-click on a layer of the list exports it, shows it alone or deletes it.
 The buttons under the list export the layers that are shown, as a layered SVG or as numbered PNGs in a folder.
 * *Segmentation* cuts the objects of an image out, each on a transparent background, the same way: each object a version, those shown exported as numbered PNGs by the button under their list, one used as a mask from its menu.
 * *Upscaling* enlarges an image to 2K, 4K or 8K: a new image of the strip, compared in the centre with the one it enlarged by a slider.

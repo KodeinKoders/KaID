@@ -355,11 +355,31 @@ private fun PartsStage(project: Project, selection: Resolved, frame: Frame, ui: 
                     val image = frame.versions[v]
                     val shown = v !in hidden
                     val name = versionName(frame, v, s)
+                    var menuAt by remember { mutableStateOf<IntOffset?>(null) }
                     Row(
                         Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))
-                            .padding(6.dp),
+                            .onSecondaryPress { menuAt = it }.padding(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // The layer's own menu: exported, shown alone as a version, or deleted.
+                        val actions = LocalImageActions.current
+                        menuAt?.let { offset ->
+                            KaidMenu(
+                                menu {
+                                    action(s.exportImage) { actions?.export(image) }
+                                    action(if (segmentation) s.showObject else s.showLayer) { ui.selectFrame(frame.id, v) }
+                                    if (actions != null) {
+                                        divider()
+                                        action(
+                                            deleteVersionLabel(frame, s), danger = true,
+                                            enabled = project.canDeleteVersion(selection.node.id, selection.frameIndex, v),
+                                        ) { actions.deleteVersion(selection.node, selection.frameIndex, v) }
+                                    }
+                                },
+                                onDismiss = { menuAt = null },
+                                offset = offset,
+                            )
+                        }
                         IconButton(if (shown) Icons.Eye else Icons.EyeOff, "${s.showHide} · $name", onClick = { ui.togglePart(frame.id, v) })
                         Spacer(Modifier.width(6.dp))
                         ProjectImage(store.image(image.file), Modifier.size(56.dp, 32.dp).alpha(if (shown) 1f else 0.4f), maxSize = 120)
@@ -528,6 +548,13 @@ private fun sourceOf(project: Project, selection: Resolved): Image? {
 }
 
 /** Whether the versions of [this] frame are the parts of one image, its layers or its objects, rather than versions of one image. */
+/** What deleting the version of [frame] is called: a layer, an object, or a version. */
+internal fun deleteVersionLabel(frame: Frame, s: app.kaid.ui.Strings): String = when (frame.operation) {
+    Operation.Layers -> s.deleteLayer
+    Operation.Segmentation -> s.deleteObject
+    else -> s.deleteVersion
+}
+
 internal val Frame.hasParts: Boolean get() = operation == Operation.Layers || operation == Operation.Segmentation
 
 /** The name of the version [v] of [frame]: for a layer or an object, what the model called it, or its number; its letter otherwise. */
@@ -954,7 +981,7 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
                                         action(s.exportImage) { actions.export(image) }
                                         partsEntries(project, node, frame, selection.frameIndex, image, ui, store, s)
                                         divider()
-                                        action(s.deleteVersion, danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
+                                        action(deleteVersionLabel(frame, s), danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
                                             actions.deleteVersion(node, selection.frameIndex, v)
                                         }
                                     },

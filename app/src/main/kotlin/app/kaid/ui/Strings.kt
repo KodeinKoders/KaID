@@ -71,6 +71,10 @@ internal interface Strings {
     val generatedFromScratch: String
     val noImage: String
     val deleteVersion: String
+    val deleteLayer: String
+    val deleteObject: String
+    val showLayer: String
+    val showObject: String
     val deleteImageAndAfter: String
     val deleteRootImage: String
     val exportImage: String
@@ -402,6 +406,10 @@ internal object French : Strings {
     override val generatedFromScratch = "générées de zéro"
     override val noImage = "Aucune image"
     override val deleteVersion = "Supprimer cette version"
+    override val deleteLayer = "Supprimer cette couche"
+    override val deleteObject = "Supprimer cet objet"
+    override val showLayer = "Afficher cette couche"
+    override val showObject = "Afficher cet objet"
     override val deleteImageAndAfter = "Supprimer cette image et la suite"
     override val deleteRootImage = "Supprimer cette image et ses branches"
     override val exportImage = "Exporter l'image…"
@@ -744,6 +752,10 @@ internal object English : Strings {
     override val generatedFromScratch = "generated from scratch"
     override val noImage = "No image"
     override val deleteVersion = "Delete this version"
+    override val deleteLayer = "Delete this layer"
+    override val deleteObject = "Delete this object"
+    override val showLayer = "Show this layer"
+    override val showObject = "Show this object"
     override val deleteImageAndAfter = "Delete this image and what follows"
     override val deleteRootImage = "Delete this image and its branches"
     override val exportImage = "Export the image…"
