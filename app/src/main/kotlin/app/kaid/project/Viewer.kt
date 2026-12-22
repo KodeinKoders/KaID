@@ -198,6 +198,8 @@ private fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, acti
             // What the model does not offer is greyed, and says which model does.
             if (offered) button() else Tooltip(tooltip = { Text(s.requires(label, model.label)) }) { button() }
         }
+        // The image as a file, whatever the model: ⌘E, as in the menus.
+        KaidButton(s.export, onClick = { if (image != null) actions.export(image) }, icon = Icons.Export, enabled = image != null, height = 30.dp, shortcut = "⌘E")
         Spacer(Modifier.weight(1f))
         val shown = image ?: node.rootImages.lastOrNull()
         val params = selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params

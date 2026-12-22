@@ -78,6 +78,7 @@ internal interface Strings {
     val deleteImageAndAfter: String
     val deleteRootImage: String
     val exportImage: String
+    val export: String
     val copyPrompt: String
     val retainThisVersion: String
 
@@ -414,6 +415,7 @@ internal object French : Strings {
     override val deleteImageAndAfter = "Supprimer cette image et la suite"
     override val deleteRootImage = "Supprimer cette image et ses branches"
     override val exportImage = "Exporter l'image…"
+    override val export = "Exporter"
     override val copyPrompt = "Copier le prompt"
     override val retainThisVersion = "Afficher cette version dans la bande"
 
@@ -761,6 +763,7 @@ internal object English : Strings {
     override val deleteImageAndAfter = "Delete this image and what follows"
     override val deleteRootImage = "Delete this image and its branches"
     override val exportImage = "Export the image…"
+    override val export = "Export"
     override val copyPrompt = "Copy the prompt"
     override val retainThisVersion = "Show this version in the strip"
 

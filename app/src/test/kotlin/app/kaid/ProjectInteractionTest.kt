@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.geometry.Offset
@@ -558,6 +560,17 @@ class ProjectInteractionTest {
         // The conversation does not say the prompt again: one bubble, then what the new images were made with.
         onAllNodesWithText(last.prompt).assertCountEquals(1)
         onNodeWithText("Nano Banana 3 · 16:9 · 4K · ${French.parallelCallsPreview(3).removePrefix("× ")}").assertExists()
+    }
+
+    @Test
+    fun theActionsOnAnImageExportItButNotWithoutAnImage() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        screen(this)
+        onNodeWithText(French.export).assertIsEnabled()
+        // A discussion without one of its images chosen has nothing to export.
+        runOnIdle { ui.select(sample.root) }
+        waitForIdle()
+        onNodeWithText(French.export).assertIsNotEnabled()
     }
 
     @Test
