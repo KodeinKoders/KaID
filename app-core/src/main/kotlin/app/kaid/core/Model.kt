@@ -115,7 +115,7 @@ public data class Image(
 public data class Params(
     val model: String = ImageModels.default.id,
     val aspectRatio: String = ImageModels.DEFAULT_ASPECT_RATIO,
-    val imageSize: String = "2K",
+    val imageSize: String = "1K",
     val thinkingLevel: String? = null,
     val includeThoughts: Boolean = true,
     val transparent: Boolean = false,

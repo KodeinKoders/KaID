@@ -47,7 +47,7 @@ public object ImageModels {
     )
 
     /** The format of a call when nothing else chose one, or when its model does not offer the one chosen. */
-    public const val DEFAULT_ASPECT_RATIO: String = "16:9"
+    public const val DEFAULT_ASPECT_RATIO: String = "4:3"
 
     /**
      * The shapes of the formats, from the square to the most elongated, each written wide (`16:9`): a toggle shows them wide or high (`9:16`,

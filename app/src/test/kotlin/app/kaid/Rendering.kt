@@ -111,7 +111,8 @@ internal class SampleProject(folder: Path) {
         return Image(ImageId.random(), name, 1920, 1080, createdAt = time++, thoughts = thoughts)
     }
 
-    private val nb3 = Params(thinkingLevel = "medium")
+    // The design's images are 16:9, at 2K, rather than the defaults of a new discussion.
+    private val nb3 = Params(aspectRatio = "16:9", imageSize = "2K", thinkingLevel = "medium")
 
     val root = NodeId("root1")
     val strip = NodeId("strip2")
@@ -170,7 +171,7 @@ internal class SampleProject(folder: Path) {
             ),
             Node(
                 NodeId("root2"), NodeKind.Root, model = "gemini-nano-banana-2.1", name = "Logo KaTTY pastel",
-                turns = listOf(Turn(StepId("t4"), "Un logo de chat stylisé, palette pastel", Params(model = "gemini-nano-banana-2.1"), 1, listOf(pastel))),
+                turns = listOf(Turn(StepId("t4"), "Un logo de chat stylisé, palette pastel", Params(model = "gemini-nano-banana-2.1", aspectRatio = "16:9", imageSize = "2K"), 1, listOf(pastel))),
             ),
         ),
     )
