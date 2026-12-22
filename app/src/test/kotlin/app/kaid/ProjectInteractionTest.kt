@@ -782,9 +782,12 @@ class ProjectInteractionTest {
         assertFalse(model.isEmpty(), "The stroke of the first selection stays")
         // The object tool says its thinking level, minimal unless chosen otherwise.
         onNodeWithText(French.thinkingLevel).assertDoesNotExist()
+        onNodeWithText(French.brushSize).assertExists()
         onNodeWithContentDescription(French.objectClick, substring = true).performClick()
         waitForIdle()
         onNodeWithText(French.thinkingLevel).assertExists()
+        // The brush's settings are the brush's only.
+        onNodeWithText(French.brushSize).assertDoesNotExist()
         assertEquals("minimal", editor.objectThinking)
         onNodeWithText("medium").performClick()
         waitForIdle()

@@ -500,10 +500,12 @@ private fun MaskPanel(editor: MaskEditorState, params: Params, onCancel: () -> U
         val scroll = rememberScrollState()
         VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(s.brush, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                SliderRow(s.brushSize, editor.brushSize, 4f..256f, { editor.brushSize = it }, "${editor.brushSize.toInt()} px")
-                SliderRow(s.hardness, editor.hardness, 0f..1f, { editor.hardness = it }, "${(editor.hardness * 100).toInt()} %")
-                // The object tool's call: its thinking level, minimal by default.
+                // Each tool's settings, when it is the one chosen: the brush's size and hardness, the object tool's thinking level.
+                if (editor.tool == MaskTool.Brush) {
+                    Text(s.brush, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    SliderRow(s.brushSize, editor.brushSize, 4f..256f, { editor.brushSize = it }, "${editor.brushSize.toInt()} px")
+                    SliderRow(s.hardness, editor.hardness, 0f..1f, { editor.hardness = it }, "${(editor.hardness * 100).toInt()} %")
+                }
                 if (editor.tool == MaskTool.Object) {
                     Text(s.objectClick, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     Text(s.thinkingLevel, color = colors.text, fontSize = 12.sp)
