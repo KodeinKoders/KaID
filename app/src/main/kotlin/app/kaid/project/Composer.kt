@@ -99,7 +99,16 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
                 s.cutNote(next, node.frames.size, nextTitle), versions,
             )
         }
-        Continuation.SiblingBranch -> {
+        // A layer or an object is named, not lettered.
+        Continuation.SiblingBranch -> if (frame != null && frame.hasParts) {
+            val layers = frame.operation == app.kaid.core.Operation.Layers
+            val chosen = versionName(frame, selection.versionIndex, s)
+            ComposerPlan(
+                continuation, s.newBranchFromPart(layers, chosen), sub, s.withVersions(s.createSiblingBranch, versions),
+                s.siblingPartNote(selection.frameIndex + 1, layers, versionName(frame, frame.retained, s), chosen, selection.frameIndex.takeIf { it > 0 }),
+                versions,
+            )
+        } else {
             val retained = letter(frame?.retained ?: 0)
             val chosen = letter(selection.versionIndex)
             ComposerPlan(
@@ -109,7 +118,11 @@ internal fun composerPlan(project: Project, selection: Resolved, ui: ProjectUi, 
         }
         else -> ComposerPlan(
             Continuation.Append,
-            if (several) s.newImageAfterVersion(letter(selection.versionIndex)) else s.newImageAfter,
+            when {
+                frame != null && frame.hasParts -> s.newImageAfterPart(frame.operation == app.kaid.core.Operation.Layers, versionName(frame, selection.versionIndex, s))
+                several -> s.newImageAfterVersion(letter(selection.versionIndex))
+                else -> s.newImageAfter
+            },
             sub, s.withVersions(s.generate, versions), null, versions,
         )
     }

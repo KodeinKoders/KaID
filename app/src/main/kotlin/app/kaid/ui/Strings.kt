@@ -67,6 +67,8 @@ internal interface Strings {
     val continuation: String
     fun retainedHint(letter: Char): String
     val waitingVersionsHint: String
+    fun waitingPartsHint(layers: Boolean): String
+    fun retainedPartHint(layers: Boolean, name: String): String
     val imagesOfStrip: String
     val generatedFromScratch: String
     val noImage: String
@@ -107,6 +109,9 @@ internal interface Strings {
     val newImageAfter: String
     fun newImageAfterVersion(letter: Char): String
     fun newBranchFromVersion(letter: Char): String
+    fun newImageAfterPart(layers: Boolean, name: String): String
+    fun newBranchFromPart(layers: Boolean, name: String): String
+    fun siblingPartNote(number: Int, layers: Boolean, retained: String, chosen: String, under: Int?): String
     val createBranch: String
     val cutAndGenerate: String
     val createSiblingBranch: String
@@ -410,6 +415,16 @@ internal object French : Strings {
     override fun retainedHint(letter: Char) =
         "La version $letter est celle de la suite : c'est elle qui s'affiche dans la bande. Partir d'une autre version crée un nœud frère."
     override val waitingVersionsHint = "Les versions attendent. Celle que tu prolonges devient l'image de la bande, les autres restent consultables ici."
+    override fun waitingPartsHint(layers: Boolean) = if (layers) {
+        "Les couches attendent. Celle que tu prolonges devient l'image de la bande, les autres restent consultables ici."
+    } else {
+        "Les objets attendent. Celui que tu prolonges devient l'image de la bande, les autres restent consultables ici."
+    }
+    override fun retainedPartHint(layers: Boolean, name: String) = if (layers) {
+        "La couche « $name » est celle de la suite : c'est elle qui s'affiche dans la bande. Partir d'une autre couche crée un nœud frère."
+    } else {
+        "L'objet « $name » est celui de la suite : c'est lui qui s'affiche dans la bande. Partir d'un autre objet crée un nœud frère."
+    }
     override val imagesOfStrip = "Images de la bande"
     override val generatedFromScratch = "générées de zéro"
     override val noImage = "Aucune image"
@@ -451,6 +466,14 @@ internal object French : Strings {
     override val newImageAfter = "Nouvelle image à la suite de cette image"
     override fun newImageAfterVersion(letter: Char) = "Nouvelle image à la suite de la version $letter de cette image"
     override fun newBranchFromVersion(letter: Char) = "Nouvelle branche depuis la version $letter de cette image"
+    override fun newImageAfterPart(layers: Boolean, name: String) =
+        "Nouvelle image à la suite de " + (if (layers) "la couche" else "l'objet") + " « $name » de cette image"
+    override fun newBranchFromPart(layers: Boolean, name: String) =
+        "Nouvelle branche depuis " + (if (layers) "la couche" else "l'objet") + " « $name » de cette image"
+    override fun siblingPartNote(number: Int, layers: Boolean, retained: String, chosen: String, under: Int?) =
+        (if (layers) "Cette couche n'est pas celle" else "Cet objet n'est pas celui") + " de la suite de la bande. Générer coupe la bande avant " +
+            "l'image $number : " + (if (layers) "les couches" else "les objets") + " « $retained » et « $chosen » deviennent la première image de " +
+            "deux nœuds frères, sous " + (under?.let { "l'image $it" } ?: "le nœud parent") + "."
     override val createBranch = "Créer une branche"
     override val cutAndGenerate = "Couper et générer"
     override val createSiblingBranch = "Créer une branche sœur"
@@ -764,6 +787,16 @@ internal object English : Strings {
     override fun retainedHint(letter: Char) =
         "Version $letter is the one the strip goes on from: the strip shows it. Starting from another version makes a sibling node."
     override val waitingVersionsHint = "The versions wait. The one you go on from becomes the strip's image, the others stay here."
+    override fun waitingPartsHint(layers: Boolean) = if (layers) {
+        "The layers wait. The one you go on from becomes the strip's image, the others stay here."
+    } else {
+        "The objects wait. The one you go on from becomes the strip's image, the others stay here."
+    }
+    override fun retainedPartHint(layers: Boolean, name: String) = if (layers) {
+        "The layer “$name” is the one the strip goes on from: the strip shows it. Starting from another layer makes a sibling node."
+    } else {
+        "The object “$name” is the one the strip goes on from: the strip shows it. Starting from another object makes a sibling node."
+    }
     override val imagesOfStrip = "Images of the strip"
     override val generatedFromScratch = "generated from scratch"
     override val noImage = "No image"
@@ -805,6 +838,12 @@ internal object English : Strings {
     override val newImageAfter = "New image after this image"
     override fun newImageAfterVersion(letter: Char) = "New image after version $letter of this image"
     override fun newBranchFromVersion(letter: Char) = "New branch from version $letter of this image"
+    override fun newImageAfterPart(layers: Boolean, name: String) = "New image after the " + (if (layers) "layer" else "object") + " “$name” of this image"
+    override fun newBranchFromPart(layers: Boolean, name: String) = "New branch from the " + (if (layers) "layer" else "object") + " “$name” of this image"
+    override fun siblingPartNote(number: Int, layers: Boolean, retained: String, chosen: String, under: Int?) =
+        "This " + (if (layers) "layer" else "object") + " is not the one the strip goes on from. Generating cuts the strip before image $number: " +
+            "the " + (if (layers) "layers" else "objects") + " “$retained” and “$chosen” become the first image of two sibling nodes, under " +
+            (under?.let { "image $it" } ?: "the parent node") + "."
     override val createBranch = "Create a branch"
     override val cutAndGenerate = "Cut and generate"
     override val createSiblingBranch = "Create a sibling branch"

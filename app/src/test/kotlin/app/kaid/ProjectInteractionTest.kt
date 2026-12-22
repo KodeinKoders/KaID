@@ -766,8 +766,12 @@ class ProjectInteractionTest {
         assertEquals(French.objectsFrame, frame.title)
         assertTrue(frame.versions.isNotEmpty())
         assertEquals(frame.id, ui.frame)
-        // Over the list of the objects, beside the frame shown whole, and on the row of its versions.
+        // Over the list of the objects, beside the frame shown whole, and on the row of its versions, which speaks of objects.
         onAllNodesWithText(French.objectsOf(frames + 1)).assertCountEquals(2)
+        onNodeWithText(French.waitingPartsHint(layers = false)).assertExists()
+        onNodeWithText(French.waitingVersionsHint).assertDoesNotExist()
+        // The composer names the object it goes on from.
+        onNodeWithText(French.newImageAfterPart(false, app.kaid.project.versionName(frame, frame.retained, French))).assertExists()
         assertEquals(before, session.project.value.nodes.size)
         assertTrue(bodies.last().contains("Segment"), "The request asks for a segmentation")
     }

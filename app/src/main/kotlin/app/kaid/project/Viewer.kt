@@ -1000,7 +1000,13 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
             }
         }
         Text(
-            if (continued) s.retainedHint(letter(frame.retained)) else s.waitingVersionsHint,
+            // A layer or an object is named, not lettered.
+            when {
+                frame.hasParts && continued -> s.retainedPartHint(frame.operation == Operation.Layers, versionName(frame, frame.retained, s))
+                frame.hasParts -> s.waitingPartsHint(frame.operation == Operation.Layers)
+                continued -> s.retainedHint(letter(frame.retained))
+                else -> s.waitingVersionsHint
+            },
             color = colors.muted,
             fontSize = 12.sp,
             modifier = Modifier.widthIn(max = 360.dp),
