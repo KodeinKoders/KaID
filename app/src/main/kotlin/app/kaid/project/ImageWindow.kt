@@ -226,7 +226,8 @@ internal fun ImageWindowContent(project: Project, selection: Resolved?, image: I
     val preview = rememberImage(path, 2048)
     val full = rememberImage(path)
     Column(Modifier.fillMaxSize().background(colors.background)) {
-        if (selection != null) ActionBar(project, selection, ui, actions)
+        // Its actions close it and go on in the project's window: none ends there.
+        if (selection != null) ActionBar(project, selection, ui, actions, toggles = false)
         Box(
             // The zoomed image stays in its place, under the bar of the actions.
             Modifier.weight(1f).fillMaxWidth().clipToBounds().background(Color(0xFF0A0B0E))

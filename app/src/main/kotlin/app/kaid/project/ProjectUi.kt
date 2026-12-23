@@ -402,10 +402,11 @@ internal class ProjectUi(val session: ProjectSession) {
         if (session.addVersions(frame.id, action, versions)) selectFrame(frame.id)
     }
 
-    /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went. */
-    fun start(action: Action, count: Int = 1, mask: String? = null) {
-        val target = session.start(action, count, mask = mask) ?: return
+    /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went; false if it could not start. */
+    fun start(action: Action, count: Int = 1, mask: String? = null): Boolean {
+        val target = session.start(action, count, mask = mask) ?: return false
         selectTarget(target)
+        return true
     }
 }
 

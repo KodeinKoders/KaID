@@ -297,8 +297,7 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
                         val mask = editor ?: return@PromptField
                         val prompt = ui.prompt
                         scope.launch {
-                            app.kaid.mask.applyMask(mask, ui, action.ref, ui.maskParams(), prompt, ui.versions)
-                            ui.prompt = ""
+                            if (app.kaid.mask.applyMask(mask, ui, action.ref, ui.maskParams(), prompt, ui.versions)) ui.prompt = ""
                         }
                     },
                 )

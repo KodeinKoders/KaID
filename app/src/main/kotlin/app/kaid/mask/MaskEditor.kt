@@ -130,7 +130,7 @@ internal suspend fun loadMask(ui: ProjectUi, ref: ImageRef): MaskEditorState? {
  * Starts the mask edit of [editor] on the image [ref]: the mask, white where it is selected, at the size of the image (or of the 2K budget,
  * with the image made as small, see [maskSize]), written in the project for the frame to keep, and its versions in parallel.
  */
-internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params, prompt: String, versions: Int) {
+internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params, prompt: String, versions: Int): Boolean {
     val (w, h) = maskSize(editor.source.width, editor.source.height)
     val (mask, base) = withContext(Dispatchers.Default) {
         val mask = pngBytes(editor.model.binaryMask(w, h))
@@ -139,7 +139,7 @@ internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: Imag
         mask to base
     }
     val name = ui.session.writeFile(mask)
-    ui.start(Action.MaskEdit(ref.node, ref.image, prompt.trim(), params, mask, base), versions, mask = name)
+    return ui.start(Action.MaskEdit(ref.node, ref.image, prompt.trim(), params, mask, base), versions, mask = name)
 }
 
 /**

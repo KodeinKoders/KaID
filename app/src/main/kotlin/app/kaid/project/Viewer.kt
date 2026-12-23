@@ -182,7 +182,7 @@ internal fun Viewer(
 /** The tools on the selected image, the design's buttons with icons, greyed when the node's model does not offer them. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, actions: ImageActions) {
+internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, actions: ImageActions, toggles: Boolean = true) {
     val colors = Kaid.colors
     val s = strings
     val node = selection.node
@@ -212,7 +212,7 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
                 KaidButton(
                     label,
                     onClick = {
-                        if (tool == active && tool != Tool.Variation) ui.action = null else if (image != null) actions.tool(tool, node, image)
+                        if (toggles && tool == active && tool != Tool.Variation) ui.action = null else if (image != null) actions.tool(tool, node, image)
                     },
                     icon = icon, enabled = image != null && offered, height = 30.dp,
                     shortcut = keys[tool]?.takeIf { offered }, selected = image != null && tool == active,

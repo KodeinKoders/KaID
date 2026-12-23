@@ -18,6 +18,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.click
@@ -101,6 +102,21 @@ class ProjectInteractionTest {
     private fun screen(test: androidx.compose.ui.test.ComposeUiTest) = test.setContent {
         KaidTheme(dark = true) {
             CompositionLocalProvider(LocalStrings provides French) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+    }
+
+    /** The screen with the keys of its window, as ProjectWindow gives them: a mask edit's before the control that has the focus, the others after. */
+    private fun windowScreen(test: androidx.compose.ui.test.ComposeUiTest) = test.setContent {
+        KaidTheme(dark = true) {
+            CompositionLocalProvider(LocalStrings provides French) {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier
+                        .onPreviewKeyEvent { app.kaid.project.handleMaskKey(ui, it) }
+                        .onKeyEvent { app.kaid.project.handleProjectKey(ui, it) },
+                ) {
+                    ProjectScreen(ui, "Phares de Bretagne", {})
+                }
+            }
         }
     }
 
@@ -594,7 +610,7 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the tool's panel is on the right of the stage.
-    fun theThinkingLevelOfASegmentationIsChosenInItsPanel() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun theThinkingLevelOfASegmentationIsChosenInTheComposer() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)
         onNodeWithText(French.segment).performClick()
@@ -820,7 +836,7 @@ class ProjectInteractionTest {
     @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
     fun aMaskIsPaintedOnTheStageAndApplied() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
-        screen(this)
+        windowScreen(this)
         val nodes = session.project.value.nodes.size
         val frames = session.project.value[sample.strip]!!.frames.size
         onAllNodesWithText(French.maskEdit).onFirst().performClick()
@@ -842,25 +858,31 @@ class ProjectInteractionTest {
         }
         waitForIdle()
         assertFalse(model.isEmpty(), "The stroke painted the selection")
-        // The window's keys are the mask's: ⌫ deletes neither the node nor the selection, ⌘Z undoes the stroke, ⌘⇧Z does it again.
-        fun key(key: Key, meta: Boolean = false, shift: Boolean = false) = app.kaid.project.handleProjectKey(
-            ui,
-            androidx.compose.ui.input.key.KeyEvent(
-                key, androidx.compose.ui.input.key.KeyEventType.KeyDown, isMetaPressed = meta, isShiftPressed = shift,
-            ),
-        )
-        assertTrue(key(Key.Backspace))
+        // The window's keys are the mask's, before the button last clicked, which has the focus: Space moves the image rather than pressing it
+        // (which would end the mask edit), ⌫ deletes neither the node nor the selection, ⌘Z undoes the stroke, ⌘⇧Z does it again, R and B are tools.
+        val focused = onNode(androidx.compose.ui.test.isFocused())
+        focused.performKeyInput { pressKey(Key.Spacebar) }
+        waitForIdle()
+        assertEquals(app.kaid.core.Tool.MaskEdit, ui.action?.tool)
+        assertFalse(model.isEmpty())
+        focused.performKeyInput { pressKey(Key.Backspace) }
         waitForIdle()
         assertEquals(null, ui.confirm)
         assertEquals(nodes, session.project.value.nodes.size)
-        assertTrue(key(Key.Z, meta = true))
-        assertTrue(model.isEmpty())
-        assertTrue(key(Key.Z, meta = true, shift = true))
         assertFalse(model.isEmpty())
-        // R is the rectangle.
-        assertTrue(key(Key.R))
+        focused.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Z) } }
+        assertTrue(model.isEmpty())
+        focused.performKeyInput { withKeyDown(Key.MetaLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } } }
+        assertFalse(model.isEmpty())
+        // After a click on a tool, its button has the focus: the keys are still the mask's.
+        onNodeWithContentDescription(French.rectangle, substring = true).performClick()
+        focused.performKeyInput { pressKey(Key.Spacebar); pressKey(Key.B) }
+        waitForIdle()
+        assertEquals(app.kaid.mask.MaskTool.Brush, editor.tool)
+        assertEquals(app.kaid.core.Tool.MaskEdit, ui.action?.tool)
+        focused.performKeyInput { pressKey(Key.R) }
         assertEquals(app.kaid.mask.MaskTool.Rectangle, editor.tool)
-        assertTrue(key(Key.B))
+        focused.performKeyInput { pressKey(Key.B) }
         waitForIdle()
         // The only selection has no menu; a second one has, and goes.
         onNodeWithText(French.selectionName(1)).performMouseInput { rightClick() }

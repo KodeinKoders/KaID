@@ -131,17 +131,24 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
 }
 
 /**
+ * The keys of a mask edit (its tools, undo, the zoom, Space to move the image, Escape to end it), for the window's preview: before the control that
+ * has the focus, so that Space moves the image rather than pressing the button last clicked. They leave the composer's prompt its letters.
+ */
+internal fun handleMaskKey(ui: ProjectUi, event: KeyEvent): Boolean {
+    val editor = ui.maskOn(ui.resolve(ui.session.project.value)) ?: return false
+    return maskKeys(editor, event.type == KeyEventType.KeyDown, event.key, event.isMetaPressed, event.isShiftPressed, onClose = { ui.action = null })
+}
+
+/**
  * What a key does in a project's window when nothing else took it (a field takes its letters and ⌫): ↩ makes a variation of the selected image,
- * M opens the mask editor, F2 renames the node, ⌫ deletes it, ⌘E exports the image, Escape closes what is open. With several nodes chosen in the
+ * M sets a mask edit up, F2 renames the node, ⌫ deletes it, ⌘E exports the image, Escape closes what is open. With several nodes chosen in the
  * tree, ⌫ and ⌘E act on them all, and Escape keeps only the one shown.
  */
 internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     val project = ui.session.project.value
-    // A mask edit's keys first; the window's others (⌫ deletes the node, ↩, M, F2) do nothing while the mask is drawn.
-    ui.maskOn(ui.resolve(project))?.let { editor ->
-        val down = event.type == KeyEventType.KeyDown
-        if (maskKeys(editor, down, event.key, event.isMetaPressed, event.isShiftPressed, onClose = { ui.action = null })) return true
-        if (down && !event.isMetaPressed && event.key in setOf(Key.Backspace, Key.Delete, Key.Enter, Key.M, Key.F2)) return true
+    // The window's keys (⌫ deletes the node, ↩, M, F2) do nothing during a mask edit, even while its image is decoded.
+    if (ui.actionOn(ui.resolve(project))?.tool == Tool.MaskEdit) {
+        if (event.type == KeyEventType.KeyDown && !event.isMetaPressed && event.key in setOf(Key.Backspace, Key.Delete, Key.Enter, Key.M, Key.F2)) return true
     }
     if (event.type != KeyEventType.KeyDown) return false
     val node = ui.node ?: return false

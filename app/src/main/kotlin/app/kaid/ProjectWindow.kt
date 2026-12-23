@@ -37,6 +37,7 @@ import app.kaid.project.ProjectScreen
 import app.kaid.project.SideTab
 import app.kaid.project.addReferences
 import app.kaid.project.chooseFolder
+import app.kaid.project.handleMaskKey
 import app.kaid.project.handleProjectKey
 import app.kaid.project.reveal
 import app.kaid.ui.IconButton
@@ -104,6 +105,7 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
         icon = remember { AppIcon.painter() },
         state = state,
         onPreviewKeyEvent = { event ->
+            if (handleMaskKey(ui, event)) return@DecoratedWindow true
             if (event.type != KeyEventType.KeyDown || !event.isMetaPressed || event.isShiftPressed) return@DecoratedWindow false
             when (event.key) {
                 Key.N -> { question = NameQuestion.New; true }

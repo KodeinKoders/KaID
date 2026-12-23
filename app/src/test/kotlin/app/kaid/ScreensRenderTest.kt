@@ -219,6 +219,11 @@ class ScreensRenderTest {
             ui.prompt = "Ajoute une mouette en vol devant le phare"
             ui.versions = 3
             render("mask-editor-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            if (dark) {
+                // A smaller window, with a model that takes no mask: the composer at its tallest.
+                ui.params = ui.params.copy(model = app.kaid.core.ImageModels.nanoBanana21.id)
+                render("mask-editor-small-dark", 1200, 760, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            }
         }
     }
 
