@@ -63,9 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
-import app.kaid.ui.ModalTo
-import app.kaid.AppIcon
-import app.kaid.KaidApp
+import androidx.compose.ui.platform.testTag
 import app.kaid.core.Action
 import app.kaid.core.Image
 import app.kaid.core.ImageModels
@@ -80,19 +78,14 @@ import app.kaid.ui.Icons
 import app.kaid.ui.ImageCache
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
-import app.kaid.ui.SUBMIT_SHORTCUT
 import app.kaid.ui.Pills
 import app.kaid.ui.Spinner
-import app.kaid.ui.TextInput
 import app.kaid.ui.strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.jewel.ui.component.Slider
 import org.jetbrains.jewel.ui.component.Text
-import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
-import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 import java.awt.image.BufferedImage
 
 /** What the mask editor edits: the image, decoded at the editor's working size, and its selections. */
@@ -105,14 +98,9 @@ internal class MaskEditorState(val source: Image, val picture: BufferedImage, va
     var hardness by mutableFloatStateOf(0.8f)
     var zoom by mutableFloatStateOf(1f)
     var pan by mutableStateOf(Offset.Zero)
-    var prompt by mutableStateOf("")
-    var versions by mutableStateOf(1)
-
-    /** The thinking level of the object tool: the project window's segmentation level ([ProjectUi.segmentationThinking]). */
-    var objectThinking by mutableStateOf("minimal")
     var finding by mutableStateOf(false)
 
-    /** Whether the prompt has the focus: the keys are its letters then, not the tools'. */
+    /** Whether the composer's prompt has the focus: the keys are its letters then, not the tools'. */
     var typing by mutableStateOf(false)
 
     /** Whether Space is held: a drag moves the image then. */
@@ -121,79 +109,20 @@ internal class MaskEditorState(val source: Image, val picture: BufferedImage, va
 }
 
 /**
- * The mask editor's window, on the image [ref] of the project of [ui]: it opens once the image is decoded. Apply starts the mask edit, with its
- * versions in parallel, and closes it. It is modal: the project's window, [owner], takes nothing while it is open (the user's choice; `ProjectWindow`
- * disables it).
+ * The mask of a mask edit on the image [ref] of the project of [ui], at the editor's working size, with the mask it starts with
+ * ([ProjectUi.initialMask], which it takes); null when the image cannot be read.
  */
-@Composable
-internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, owner: java.awt.Window, onClose: () -> Unit) {
-    val s = strings
-    val project = ui.session.project.value
-    val position = project.position(ref.node, ref.image) ?: run {
-        LaunchedEffect(Unit) { onClose() }
-        return
-    }
-    val source = position.image
-    val initialMask = ui.initialMask
-    val state by produceState<MaskEditorState?>(null, ref) {
-        value = withContext(Dispatchers.IO) {
-            val full = ImageCache.read(ui.session.store.image(source.file)) ?: return@withContext null
-            val (w, h) = maskSize(full.width, full.height)
-            val picture = resized(full, w, h)
-            val model = MaskModel(picture.width, picture.height)
-            initialMask?.let { model.addMask(it) }
-            MaskEditorState(source.copy(width = full.width, height = full.height), picture, model).also {
-                it.versions = ui.versions
-                it.objectThinking = ui.segmentationThinking
-            }
-        }
-    }
-    // Its count of versions is the window's: chosen here, it is the next one there, and the settings keep it.
-    LaunchedEffect(state) {
-        val editor = state ?: return@LaunchedEffect
-        snapshotFlow { editor.versions }.collect { ui.versions = it }
-    }
-    LaunchedEffect(state) {
-        val editor = state ?: return@LaunchedEffect
-        snapshotFlow { editor.objectThinking }.collect { ui.segmentationThinking = it }
-    }
-    val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(1360.dp, 860.dp))
-    val scope = rememberCoroutineScope()
-    val params = ui.params.copy(model = position.node.model).let { it.forModel(ImageModels.of(it.model)) }
-    DecoratedWindow(
-        onCloseRequest = onClose,
-        title = s.maskEditorTitle,
-        icon = remember { AppIcon.painter() },
-        state = windowState,
-        onPreviewKeyEvent = { event ->
-            val editor = state ?: return@DecoratedWindow false
-            maskKeys(editor, event.type == KeyEventType.KeyDown, event.key, event.isMetaPressed, event.isShiftPressed, onClose)
-        },
-    ) {
-        ModalTo(owner, window)
-        TitleBar {
-            Row(Modifier.align(Alignment.Start).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.maskEditorTitle, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.width(10.dp))
-                Text(s.maskEditorSubtitle(position.node.displayName, ImageModels.of(params.model).label), color = Kaid.colors.muted)
-            }
-        }
-        val editor = state
-        if (editor == null) {
-            Box(Modifier.fillMaxSize().background(Kaid.colors.stage), contentAlignment = Alignment.Center) { Spinner(28.dp) }
-        } else {
-            MaskEditorContent(
-                editor, params,
-                onCancel = onClose,
-                onFindObject = { x, y -> findObject(editor, ui, ref, params, x, y, scope) },
-                onApply = {
-                    scope.launch {
-                        applyMask(editor, ui, ref, params)
-                        onClose()
-                    }
-                },
-            )
-        }
+internal suspend fun loadMask(ui: ProjectUi, ref: ImageRef): MaskEditorState? {
+    val source = ui.session.project.value.position(ref.node, ref.image)?.image ?: return null
+    val initial = ui.initialMask
+    ui.initialMask = null
+    return withContext(Dispatchers.IO) {
+        val full = ImageCache.read(ui.session.store.image(source.file)) ?: return@withContext null
+        val (w, h) = maskSize(full.width, full.height)
+        val picture = resized(full, w, h)
+        val model = MaskModel(picture.width, picture.height)
+        initial?.let { model.addMask(it) }
+        MaskEditorState(source.copy(width = full.width, height = full.height), picture, model)
     }
 }
 
@@ -201,7 +130,7 @@ internal fun MaskEditorWindow(app: KaidApp, ui: ProjectUi, ref: ImageRef, owner:
  * Starts the mask edit of [editor] on the image [ref]: the mask, white where it is selected, at the size of the image (or of the 2K budget,
  * with the image made as small, see [maskSize]), written in the project for the frame to keep, and its versions in parallel.
  */
-internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params) {
+internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params, prompt: String, versions: Int) {
     val (w, h) = maskSize(editor.source.width, editor.source.height)
     val (mask, base) = withContext(Dispatchers.Default) {
         val mask = pngBytes(editor.model.binaryMask(w, h))
@@ -210,11 +139,14 @@ internal suspend fun applyMask(editor: MaskEditorState, ui: ProjectUi, ref: Imag
         mask to base
     }
     val name = ui.session.writeFile(mask)
-    ui.start(Action.MaskEdit(ref.node, ref.image, editor.prompt.trim(), params, mask, base), editor.versions, mask = name)
+    ui.start(Action.MaskEdit(ref.node, ref.image, prompt.trim(), params, mask, base), versions, mask = name)
 }
 
-/** The editor's keys: B, R, O, L, the tools; X, add or subtract; ⌘Z, ⌘⇧Z; ⌘= and ⌘-, the zoom; Escape closes. */
-private fun maskKeys(editor: MaskEditorState, down: Boolean, key: Key, meta: Boolean, shift: Boolean, onClose: () -> Unit): Boolean {
+/**
+ * The mask's keys, in the project's window while a mask edit is set up: B, R, O, L, the tools; X, add or subtract; ⌘Z, ⌘⇧Z; ⌘= and ⌘-, the zoom;
+ * Space and a drag move the image; Escape ends the mask edit ([onClose]).
+ */
+internal fun maskKeys(editor: MaskEditorState, down: Boolean, key: Key, meta: Boolean, shift: Boolean, onClose: () -> Unit): Boolean {
     if (key == Key.Spacebar && !editor.typing) {
         editor.spaceDown = down
         return true
@@ -227,7 +159,6 @@ private fun maskKeys(editor: MaskEditorState, down: Boolean, key: Key, meta: Boo
         meta && (key == Key.Equals || key == Key.Plus) -> { editor.zoom = (editor.zoom * 1.25f).coerceAtMost(8f); true }
         meta && key == Key.Minus -> { editor.zoom = (editor.zoom / 1.25f).coerceAtLeast(0.25f); true }
         meta && key == Key.Zero -> { editor.zoom = 1f; editor.pan = Offset.Zero; true }
-        meta && key == Key.W -> { onClose(); true }
         key == Key.Escape -> { onClose(); true }
         editor.typing -> false
         key == Key.B -> { editor.tool = MaskTool.Brush; true }
@@ -240,7 +171,7 @@ private fun maskKeys(editor: MaskEditorState, down: Boolean, key: Key, meta: Boo
 }
 
 /** Asks Nano Banana 3 for the object under ([x], [y]) (marked in red on a copy of the image) and adds its cutout to the current selection. */
-private fun findObject(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params, x: Float, y: Float, scope: kotlinx.coroutines.CoroutineScope) {
+internal fun findObject(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, params: Params, x: Float, y: Float, scope: kotlinx.coroutines.CoroutineScope) {
     if (editor.finding) return
     editor.finding = true
     editor.message = null
@@ -258,7 +189,7 @@ private fun findObject(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, pa
                 g.dispose()
                 pngBytes(copy)
             }
-            val nb3 = params.forModel(ImageModels.nanoBanana3).copy(includeThoughts = false, thinkingLevel = editor.objectThinking)
+            val nb3 = params.forModel(ImageModels.nanoBanana3).copy(includeThoughts = false, thinkingLevel = ui.segmentationThinking)
             val images = ui.session.runOnce(Action.Segmentation(ref.node, ref.image, "", nb3, marked = marked))
             val cut = images.firstOrNull() ?: throw GeminiException.NoImage(null, null)
             val mask = withContext(Dispatchers.IO) {
@@ -284,21 +215,31 @@ private fun findObject(editor: MaskEditorState, ui: ProjectUi, ref: ImageRef, pa
     }
 }
 
-/** What the mask editor's window shows under its title bar: the tools, the image and its selections, the panel on the right. */
+/** The tag of the mask's canvas, for the tests that paint on it. */
+internal const val MASK_CANVAS = "mask-canvas"
+
+/** The tag of the stage of a mask edit, for the tests. */
+internal const val MASK_STAGE = "mask-stage"
+
+/**
+ * The stage of a mask edit, in the project's window: the tools on the left, the options of the mask and its selections over the image, the image
+ * and what is painted on it, and under it its size, the zoom and undo. The prompt and Apply are the composer's.
+ */
 @Composable
-internal fun MaskEditorContent(
+internal fun MaskStage(
     editor: MaskEditorState,
     params: Params,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
+    objectThinking: String,
+    onObjectThinking: (String) -> Unit,
     onFindObject: (Float, Float) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = Kaid.colors
     val s = strings
     val model = ImageModels.of(params.model)
-    Row(Modifier.fillMaxSize().background(colors.background)) {
+    Row(modifier.fillMaxWidth().background(colors.background).testTag(MASK_STAGE)) {
         // The tools.
-        Column(Modifier.width(56.dp).fillMaxHeight().background(colors.panel).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.width(52.dp).fillMaxHeight().background(colors.panel).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val tools = listOf(
                 Triple(MaskTool.Brush, Icons.Brush, s.brush),
                 Triple(MaskTool.Rectangle, Icons.Rectangle, s.rectangle), Triple(MaskTool.Ellipse, Icons.Ellipse, s.ellipse),
@@ -316,18 +257,12 @@ internal fun MaskEditorContent(
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Row(Modifier.fillMaxWidth().height(46.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pills(listOf(true, false), editor.add, { editor.add = it }, label = { if (it) s.add else s.subtract }, shortcut = "X")
-                KaidButton(s.invertSelection, onClick = { editor.model.checkpoint(); editor.model.invert() })
-                KaidButton(s.clearAll, onClick = { editor.model.selections.forEachIndexed { i, _ -> editor.model.current = i; editor.model.checkpoint() }; editor.model.clearAll() })
-                Spacer(Modifier.weight(1f))
-                Pills(listOf(false, true), editor.binaryView, { editor.binaryView = it }, label = { if (it) s.viewBinaryMask else s.viewImageAndMask })
-            }
-            MaskCanvas(editor, onFindObject, Modifier.weight(1f).fillMaxWidth())
-            Row(Modifier.fillMaxWidth().height(36.dp).background(colors.panel).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            MaskOptions(editor, objectThinking, onObjectThinking)
+            MaskCanvas(editor, onFindObject, Modifier.weight(1f).fillMaxWidth().testTag(MASK_CANVAS))
+            Row(Modifier.fillMaxWidth().height(34.dp).background(colors.panel).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("${editor.source.width} × ${editor.source.height} px", color = colors.muted, fontSize = 12.sp)
                 Text(s.zoom((editor.zoom * 100).toInt()), color = colors.muted, fontSize = 12.sp)
-                Text(if (editor.tool == MaskTool.Object) s.clickAnObject else s.panHint, color = colors.muted, fontSize = 12.sp)
+                Text(if (editor.tool == MaskTool.Object) s.clickAnObject else s.panHint, color = colors.muted, fontSize = 12.sp, maxLines = 1)
                 if (editor.finding) {
                     Spinner(14.dp)
                     Text(s.findingObject, color = colors.muted, fontSize = 12.sp)
@@ -338,8 +273,76 @@ internal fun MaskEditorContent(
                 IconButton(Icons.Redo, s.redo, onClick = { editor.model.redo() }, enabled = editor.model.canRedo, shortcut = "⌘⇧Z")
             }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(colors.separator))
-        MaskPanel(editor, params, onCancel, onApply)
+    }
+}
+
+/**
+ * The options of the mask, over its image: add or subtract, invert, clear, the view; then its selections, each with its eye and its menu (deleted,
+ * unless it is the only one), and the settings of the tool chosen (the brush's size and hardness, the object tool's thinking level).
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MaskOptions(editor: MaskEditorState, objectThinking: String, onObjectThinking: (String) -> Unit) {
+    val colors = Kaid.colors
+    val s = strings
+    val model = editor.model
+    Column(Modifier.fillMaxWidth().background(colors.panel).padding(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Pills(listOf(true, false), editor.add, { editor.add = it }, label = { if (it) s.add else s.subtract }, shortcut = "X")
+            KaidButton(s.invertSelection, onClick = { editor.model.checkpoint(); editor.model.invert() })
+            KaidButton(s.clearAll, onClick = { editor.model.selections.forEachIndexed { i, _ -> editor.model.current = i; editor.model.checkpoint() }; editor.model.clearAll() })
+            Pills(listOf(false, true), editor.binaryView, { editor.binaryView = it }, label = { if (it) s.viewBinaryMask else s.viewImageAndMask })
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            model.selections.forEachIndexed { index, selection ->
+                var menuAt by remember { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
+                val shape = RoundedCornerShape(4.dp)
+                Row(
+                    Modifier.height(28.dp)
+                        .background(if (index == model.current) colors.selection else colors.background, shape)
+                        .border(1.dp, if (index == model.current) app.kaid.ui.KaidColors.Accent else colors.line, shape)
+                        .clickable { model.current = index }
+                        // Its menu: deleted, when it is not the only one.
+                        .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { event ->
+                            if (event.button == androidx.compose.ui.input.pointer.PointerButton.Secondary && model.selections.size > 1) {
+                                val p = event.changes.first().position
+                                menuAt = androidx.compose.ui.unit.IntOffset(p.x.toInt(), p.y.toInt())
+                            }
+                        }
+                        .padding(start = 8.dp, end = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    menuAt?.let { offset ->
+                        app.kaid.ui.KaidMenu(
+                            app.kaid.ui.menu { action(s.deleteSelection, danger = true) { model.removeSelection(index) } },
+                            onDismiss = { menuAt = null },
+                            offset = offset,
+                        )
+                    }
+                    Box(Modifier.size(10.dp).background(Color(selection.color.rgb), RoundedCornerShape(2.dp)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(s.selectionName(selection.number), fontWeight = FontWeight.SemiBold, color = colors.text, fontSize = 12.sp)
+                    IconButton(if (selection.visible) Icons.Eye else Icons.EyeOff, s.showHide, onClick = { selection.visible = !selection.visible }, size = 24.dp, iconSize = 14.dp)
+                }
+            }
+            KaidButton("+ " + s.newSelection, onClick = { model.addSelection() }, height = 28.dp, fontSize = 12.sp)
+            Spacer(Modifier.width(10.dp))
+            // The settings of the tool chosen, its own.
+            if (editor.tool == MaskTool.Brush) {
+                SliderRow(s.brushSize, editor.brushSize, 4f..256f, { editor.brushSize = it }, "${editor.brushSize.toInt()} px")
+                SliderRow(s.hardness, editor.hardness, 0f..1f, { editor.hardness = it }, "${(editor.hardness * 100).toInt()} %")
+            }
+            if (editor.tool == MaskTool.Object) {
+                Text(s.thinkingLevel, color = colors.muted, fontSize = 12.sp)
+                app.kaid.ui.ChoiceRow(ImageModels.nanoBanana3.thinkingLevels, objectThinking, onObjectThinking, height = 26.dp)
+            }
+        }
     }
 }
 
@@ -475,117 +478,14 @@ private fun MaskCanvas(editor: MaskEditorState, onFindObject: (Float, Float) -> 
     }
 }
 
-/** The right panel: the brush, the selections, the mask that is sent, the base image's size, the prompt, and Apply. */
-@Composable
-private fun MaskPanel(editor: MaskEditorState, params: Params, onCancel: () -> Unit, onApply: () -> Unit) {
-    val colors = Kaid.colors
-    val s = strings
-    val model = editor.model
-    val preview = remember(model.revision) { model.preview(192).toComposeImageBitmap() }
-    Column(Modifier.width(330.dp).fillMaxHeight().background(colors.panel)) {
-        val scroll = rememberScrollState()
-        VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Each tool's settings, when it is the one chosen: the brush's size and hardness, the object tool's thinking level.
-                if (editor.tool == MaskTool.Brush) {
-                    Text(s.brush, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    SliderRow(s.brushSize, editor.brushSize, 4f..256f, { editor.brushSize = it }, "${editor.brushSize.toInt()} px")
-                    SliderRow(s.hardness, editor.hardness, 0f..1f, { editor.hardness = it }, "${(editor.hardness * 100).toInt()} %")
-                }
-                if (editor.tool == MaskTool.Object) {
-                    Text(s.objectClick, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text(s.thinkingLevel, color = colors.text, fontSize = 12.sp)
-                    app.kaid.ui.ChoiceRow(
-                        ImageModels.nanoBanana3.thinkingLevels, editor.objectThinking, { editor.objectThinking = it }, fill = true, height = 28.dp,
-                    )
-                }
-                Text(s.selections, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Column(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(6.dp)).border(1.dp, colors.line, RoundedCornerShape(6.dp))) {
-                    model.selections.forEachIndexed { index, selection ->
-                        var menuAt by remember { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
-                        Row(
-                            Modifier.fillMaxWidth().background(if (index == model.current) colors.selection else Color.Transparent)
-                                .clickable { model.current = index }
-                                // Its menu: deleted, when it is not the only one.
-                                .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Press) { event ->
-                                    if (event.button == androidx.compose.ui.input.pointer.PointerButton.Secondary && model.selections.size > 1) {
-                                        val p = event.changes.first().position
-                                        menuAt = androidx.compose.ui.unit.IntOffset(p.x.toInt(), p.y.toInt())
-                                    }
-                                }
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            menuAt?.let { offset ->
-                                app.kaid.ui.KaidMenu(
-                                    app.kaid.ui.menu { action(s.deleteSelection, danger = true) { model.removeSelection(index) } },
-                                    onDismiss = { menuAt = null },
-                                    offset = offset,
-                                )
-                            }
-                            Box(Modifier.size(10.dp).background(Color(selection.color.rgb), RoundedCornerShape(2.dp)))
-                            Spacer(Modifier.width(10.dp))
-                            Text(s.selectionName(selection.number), fontWeight = FontWeight.SemiBold, color = colors.text, modifier = Modifier.weight(1f))
-                            IconButton(if (selection.visible) Icons.Eye else Icons.EyeOff, s.showHide, onClick = { selection.visible = !selection.visible }, size = 24.dp, iconSize = 15.dp)
-                        }
-                    }
-                }
-                KaidButton("+ " + s.newSelection, onClick = { model.addSelection() }, height = 26.dp, fontSize = 12.sp)
-                Text(s.binaryMaskSent, color = colors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                Row {
-                    Image(preview, null, Modifier.width(96.dp).height((96f * model.height / model.width).dp).border(1.dp, colors.control))
-                    Spacer(Modifier.width(10.dp))
-                    Text(s.binaryMaskExplained, color = colors.muted, fontSize = 12.sp)
-                }
-                val (w, h) = maskSize(editor.source.width, editor.source.height)
-                val note = when {
-                    minOf(editor.source.width, editor.source.height) < 512 -> s.baseImageTooSmall(editor.source.width, editor.source.height)
-                    w != editor.source.width -> s.baseImageTooBig(editor.source.width, editor.source.height, w, h)
-                    else -> s.baseImageOk(editor.source.width, editor.source.height)
-                }
-                Box(Modifier.fillMaxWidth().background(colors.hover, RoundedCornerShape(4.dp)).padding(10.dp)) {
-                    Text(note, color = colors.text, fontSize = 12.sp)
-                }
-                if (!ImageModels.of(params.model).offers(app.kaid.core.Tool.Segmentation)) {
-                    Box(Modifier.fillMaxWidth().background(colors.warningBackground, RoundedCornerShape(4.dp)).padding(10.dp)) {
-                        Text(s.maskNotNative, color = colors.warning, fontSize = 12.sp)
-                    }
-                }
-            }
-        }
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(s.whatToChange, fontWeight = FontWeight.SemiBold, color = colors.text)
-            val empty = remember(model.revision) { model.isEmpty() }
-            val canApply = !empty && editor.prompt.isNotBlank()
-            TextInput(
-                editor.prompt, { editor.prompt = it },
-                Modifier.fillMaxWidth().onFocusChanged { editor.typing = it.isFocused },
-                singleLine = false, minLines = 3, onSubmit = { if (canApply) onApply() },
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.parallelVersions, color = colors.muted, fontSize = 12.sp)
-                Spacer(Modifier.width(8.dp))
-                Pills(listOf(1, 2, 3, 4), editor.versions, { editor.versions = it })
-            }
-            if (empty) Text(s.maskEmpty, color = colors.faint, fontSize = 11.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KaidButton(s.cancel, onClick = onCancel, height = 34.dp, shortcut = s.escapeKey)
-                KaidButton(
-                    s.applyVersions(editor.versions), onClick = onApply, primary = true, enabled = canApply,
-                    height = 34.dp, modifier = Modifier.weight(1f), shortcut = SUBMIT_SHORTCUT, shortcutInLabel = true, fill = true,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, shown: String) {
     val colors = Kaid.colors
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = colors.text, modifier = Modifier.width(70.dp))
+    // Of its own width, in the options' row that wraps.
+    Row(Modifier.width(250.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(end = 8.dp))
         Slider(value, onChange, Modifier.weight(1f), valueRange = range)
-        Spacer(Modifier.width(10.dp))
-        Text(shown, color = colors.text, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.width(52.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(shown, color = colors.text, fontFamily = FontFamily.Monospace, fontSize = 12.sp, modifier = Modifier.width(50.dp))
     }
 }

@@ -22,8 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -144,6 +146,11 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
     }
     selection ?: return
     val plan = composerPlan(project, selection, ui, s)
+    // An action other than a variation is set up here: a mask edit, the layers, the objects, an upscale.
+    ui.actionOn(selection)?.let { action ->
+        ActionComposer(project, selection, ui, action, plan, focus, modifier)
+        return
+    }
     Column(
         modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -218,6 +225,175 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
             )
         }
+    }
+}
+
+/**
+ * The composer of an action on the selected image other than a variation, which it sets up in the window rather than in a panel or a window of its
+ * own (the user's choice): what it makes and where it goes, then a mask edit's versions and prompt (its mask is drawn on the stage), the layers' or
+ * the objects' details (and the objects' thinking level), an upscale's size. ⌘↩ in its field runs it; the close button, or Escape, goes back to a
+ * variation.
+ */
+@Composable
+private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi, action: ImageAction, plan: ComposerPlan, focus: FocusRequester, modifier: Modifier) {
+    val colors = Kaid.colors
+    val s = strings
+    val source = selection.image ?: return
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var details by remember(action) { mutableStateOf("") }
+    val (title, text) = when (action.tool) {
+        app.kaid.core.Tool.MaskEdit -> s.maskEditorTitle to s.maskEditText
+        app.kaid.core.Tool.Layers -> s.layersTitle to s.layersText
+        app.kaid.core.Tool.Segmentation -> s.segmentationTitle to s.segmentationText
+        else -> s.upscaleTitle to s.upscaleText
+    }
+    val nb3 = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3)
+    // Once it runs, the composer is a variation's again, from the new frame that the call makes.
+    fun started(placed: app.kaid.core.Placement.Target?) {
+        placed ?: return
+        ui.action = null
+        ui.selectTarget(placed)
+    }
+    Column(
+        modifier.fillMaxWidth().background(colors.background).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
+            .testTag(ACTION_COMPOSER),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, color = colors.text, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Text(text, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            app.kaid.ui.IconButton(Icons.Close, s.backToVariation, onClick = { ui.action = null }, size = 24.dp, iconSize = 12.dp, shortcut = s.escapeKey)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(plan.header, color = colors.muted, fontSize = 12.sp)
+            Text(plan.sub, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        when (action.tool) {
+            app.kaid.core.Tool.MaskEdit -> {
+                val editor = ui.mask
+                val empty = editor?.let { remember(editor.model.revision) { editor.model.isEmpty() } } ?: true
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.parallelVersions, color = colors.muted, fontSize = 12.sp)
+                    Pills(listOf(1, 2, 3, 4), ui.versions, onSelect = { ui.versions = it })
+                    Spacer(Modifier.width(4.dp))
+                    // What is sent of the image: under the 2K of a mask edit, or brought down to it.
+                    val (w, h) = app.kaid.core.maskSize(source.width, source.height)
+                    val note = when {
+                        minOf(source.width, source.height) < 512 -> s.baseImageTooSmall(source.width, source.height)
+                        w != source.width -> s.baseImageTooBig(source.width, source.height, w, h)
+                        else -> s.baseImageOk(source.width, source.height)
+                    }
+                    Text(if (empty) s.maskEmpty else note, color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (!app.kaid.core.ImageModels.of(ui.params.model).offers(app.kaid.core.Tool.Segmentation)) {
+                    Text(s.maskNotNative, color = colors.warning, fontSize = 12.sp)
+                }
+                PromptField(
+                    ui.prompt, { ui.prompt = it }, s.whatToChange, s.applyVersions(ui.versions),
+                    enabled = editor != null && !empty && ui.prompt.isNotBlank(),
+                    focus = focus,
+                    onFocused = { editor?.typing = it },
+                    onRun = {
+                        val mask = editor ?: return@PromptField
+                        val prompt = ui.prompt
+                        scope.launch {
+                            app.kaid.mask.applyMask(mask, ui, action.ref, ui.maskParams(), prompt, ui.versions)
+                            ui.prompt = ""
+                        }
+                    },
+                )
+            }
+            app.kaid.core.Tool.Layers, app.kaid.core.Tool.Segmentation -> {
+                val layers = action.tool == app.kaid.core.Tool.Layers
+                if (!layers) {
+                    // Its own level, minimal by default, rather than the panel's: the layers keep the highest (they draw what is hidden).
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(s.thinkingLevel, color = colors.muted, fontSize = 12.sp)
+                        app.kaid.ui.ChoiceRow(app.kaid.core.ImageModels.nanoBanana3.thinkingLevels, ui.segmentationThinking, { ui.segmentationThinking = it }, height = 26.dp)
+                    }
+                    Text(s.segmentationHint, color = colors.faint, fontSize = 11.sp)
+                }
+                PromptField(
+                    details, { details = it }, s.instructionsPlaceholder, s.run, enabled = true, focus = focus,
+                    onRun = {
+                        val request = if (layers) {
+                            app.kaid.core.Action.Layers(action.ref.node, source.id, details.trim(), nb3)
+                        } else {
+                            app.kaid.core.Action.Segmentation(action.ref.node, source.id, details.trim(), nb3.copy(thinkingLevel = ui.segmentationThinking))
+                        }
+                        started(ui.session.start(request, 1, title = if (layers) s.layersFrame else s.objectsFrame))
+                    },
+                )
+            }
+            else -> {
+                val longer = maxOf(source.width, source.height)
+                var target by remember(action) { mutableStateOf(UpscaleSides.entries.firstOrNull { it.value > longer }?.key ?: "4K") }
+                val disabled = buildSet {
+                    // 8K from an image under 2K would invent too much: the API refuses it (the deviations' file says why).
+                    if (longer < 2048) add("8K")
+                    UpscaleSides.forEach { (k, v) -> if (v <= longer) add(k) }
+                }
+                val factor = (UpscaleSides[target] ?: 4096).toDouble() / longer
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.targetSize, color = colors.muted, fontSize = 12.sp)
+                    app.kaid.ui.ChoiceRow(UpscaleSides.keys.toList(), target, { target = it }, height = 28.dp, disabled = disabled, disabledHint = s.upscale8kNeeds2k)
+                    Text(
+                        s.upscaleNote(source.width, source.height, (source.width * factor).toInt(), (source.height * factor).toInt()),
+                        color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    )
+                    KaidButton(
+                        s.runUpscale(target),
+                        onClick = { started(ui.session.start(app.kaid.core.Action.Upscale(action.ref.node, source.id, nb3.copy(imageSize = target)), 1)) },
+                        primary = true, enabled = target !in disabled, height = 30.dp,
+                    )
+                }
+                if (longer < 2048) Text(s.upscale8kNeeds2k, color = colors.faint, fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+/** The tag of the composer of an action, for the tests. */
+internal const val ACTION_COMPOSER = "action-composer"
+
+/** A prompt in its box, with its button in the corner, which its lines stop before: ⌘↩ in the field is the button. */
+@Composable
+private fun PromptField(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    button: String,
+    enabled: Boolean,
+    focus: FocusRequester,
+    onRun: () -> Unit,
+    onFocused: (Boolean) -> Unit = {},
+) {
+    val colors = Kaid.colors
+    val density = LocalDensity.current
+    var buttonWidth by remember { mutableStateOf(180.dp) }
+    Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
+        TextInput(
+            value,
+            onChange,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocused(it.isFocused) },
+            placeholder = placeholder,
+            singleLine = false,
+            minLines = 3,
+            onSubmit = { if (enabled) onRun() },
+            borderless = true,
+            background = colors.field,
+            contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
+        )
+        KaidButton(
+            button,
+            onClick = onRun,
+            primary = true,
+            enabled = enabled,
+            height = 30.dp,
+            shortcut = SUBMIT_SHORTCUT,
+            shortcutInLabel = true,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
+        )
     }
 }
 

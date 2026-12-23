@@ -227,6 +227,8 @@ internal interface Strings {
 
     // The mask editor.
     val maskEditorTitle: String
+    val maskEditText: String
+    val backToVariation: String
     fun maskEditorSubtitle(node: String, model: String): String
     val brush: String
     val rectangle: String
@@ -608,6 +610,8 @@ internal object French : Strings {
         if (count > 1) "× $count appels indépendants, lancés en parallèle" else "1 appel"
 
     override val maskEditorTitle = "Éditer avec un masque"
+    override val maskEditText = "Dessine la zone sur l'image, puis dis ce qui doit y changer."
+    override val backToVariation = "Revenir à une variation"
     override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
     override val brush = "Pinceau"
     override val rectangle = "Rectangle"
@@ -987,6 +991,8 @@ internal object English : Strings {
     override fun parallelCallsPreview(count: Int) = if (count > 1) "× $count independent calls, in parallel" else "1 call"
 
     override val maskEditorTitle = "Edit with a mask"
+    override val maskEditText = "Draw the zone on the image, then say what should change in it."
+    override val backToVariation = "Back to a variation"
     override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"
     override val brush = "Brush"
     override val rectangle = "Rectangle"

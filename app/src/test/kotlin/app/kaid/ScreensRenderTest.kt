@@ -5,7 +5,6 @@ import app.kaid.core.Params
 import app.kaid.core.ProjectSession
 import app.kaid.core.Settings
 import app.kaid.core.gemini.GeminiClient
-import app.kaid.mask.MaskEditorContent
 import app.kaid.mask.MaskEditorState
 import app.kaid.mask.MaskModel
 import app.kaid.mask.MaskTool
@@ -191,19 +190,35 @@ class ScreensRenderTest {
     }
 
     @Test
+    fun theToolsInTheComposer() {
+        warm()
+        for (tool in listOf(app.kaid.core.Tool.Segmentation, app.kaid.core.Tool.Upscaling, app.kaid.core.Tool.Layers)) {
+            val ui = ui()
+            ui.select(sample.strip)
+            val image = ui.resolve(session.project.value)!!.image!!
+            ui.action = app.kaid.project.ImageAction(tool, app.kaid.project.ImageRef(sample.strip, image.id))
+            render("composer-${tool.name.lowercase()}-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+    }
+
+    @Test
     fun theMaskEditor() {
         val picture = picture(Scene.Storm, 1920, 1080)
         val model = MaskModel(1920, 1080)
         model.shape(MaskTool.Ellipse, 640f, 640f, 940f, 820f, true)
         model.addSelection()
         model.shape(MaskTool.Rectangle, 1150f, 1000f, 1450f, 1150f, true)
+        warm()
         for (dark in listOf(true, false)) {
-            val editor = MaskEditorState(sample.storm.copy(width = 1920, height = 1080), picture, model)
-            editor.prompt = "Ajoute une mouette en vol devant le phare"
-            editor.versions = 3
-            render("mask-editor-${if (dark) "dark" else "light"}", 1360, 820, dark) {
-                MaskEditorContent(editor, Params(thinkingLevel = "medium"), {}, {}, { _, _ -> })
-            }
+            // In the project's window: the mask on the stage, its prompt in the composer.
+            val ui = ui()
+            ui.select(sample.strip)
+            val image = ui.resolve(session.project.value)!!.image!!
+            ui.action = app.kaid.project.ImageAction(app.kaid.core.Tool.MaskEdit, app.kaid.project.ImageRef(sample.strip, image.id))
+            ui.mask = MaskEditorState(image.copy(width = 1920, height = 1080), picture, model)
+            ui.prompt = "Ajoute une mouette en vol devant le phare"
+            ui.versions = 3
+            render("mask-editor-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
     }
 

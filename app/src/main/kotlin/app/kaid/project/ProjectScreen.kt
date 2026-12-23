@@ -47,6 +47,7 @@ import app.kaid.core.Notice
 import app.kaid.core.Operation
 import app.kaid.core.Project
 import app.kaid.core.Tool
+import app.kaid.mask.maskKeys
 import app.kaid.core.deleteFrom
 import app.kaid.core.deleteNode
 import app.kaid.core.deleteNodes
@@ -83,6 +84,17 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
         if (ui.node == null && !ui.drafting) ui.select(project.roots.firstOrNull()?.id, project) else ui.ensureSelection(project)
     }
     val selection = ui.resolve(project)
+    // The action set up on an image lasts while that image is selected and the panel's model offers it; a mask edit decodes its image first.
+    val action = ui.actionOn(selection)
+    LaunchedEffect(action) {
+        if (action == null) ui.action = null
+        // A mask already drawn on that image stays, unless the mask edit starts from objects ("Utiliser comme masque").
+        val kept = action?.tool == Tool.MaskEdit && ui.mask?.source?.id == action.ref.image && ui.initialMask == null
+        if (!kept) {
+            ui.mask = null
+            if (action?.tool == Tool.MaskEdit) ui.mask = app.kaid.mask.loadMask(ui, action.ref)
+        }
+    }
     val nodeActions = remember(ui) { WindowNodeActions(ui) }
     val imageActions = remember(ui) { WindowImageActions(ui) }
     CompositionLocalProvider(LocalImageActions provides imageActions) {
@@ -124,8 +136,14 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
  * tree, ⌫ and ⌘E act on them all, and Escape keeps only the one shown.
  */
 internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
     val project = ui.session.project.value
+    // A mask edit's keys first; the window's others (⌫ deletes the node, ↩, M, F2) do nothing while the mask is drawn.
+    ui.maskOn(ui.resolve(project))?.let { editor ->
+        val down = event.type == KeyEventType.KeyDown
+        if (maskKeys(editor, down, event.key, event.isMetaPressed, event.isShiftPressed, onClose = { ui.action = null })) return true
+        if (down && !event.isMetaPressed && event.key in setOf(Key.Backspace, Key.Delete, Key.Enter, Key.M, Key.F2)) return true
+    }
+    if (event.type != KeyEventType.KeyDown) return false
     val node = ui.node ?: return false
     val actions = WindowNodeActions(ui)
     val marked = ui.markedIn(project).takeIf { it.size > 1 }
@@ -133,7 +151,7 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
         event.key == Key.Escape && marked != null -> { ui.unmark(); true }
         marked != null && event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
         marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isMetaPressed -> { actions.deleteAll(marked); true }
-        event.key == Key.Escape && ui.toolPanel != null -> { ui.toolPanel = null; true }
+        event.key == Key.Escape && ui.actionOn(ui.resolve(project)) != null -> { ui.action = null; true }
         event.key == Key.Escape && ui.rootImage != null -> { ui.selectRootImage(null); true }
         event.key == Key.F2 -> { actions.startRename(node); true }
         event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.export(node); true }
@@ -248,17 +266,10 @@ internal class WindowImageActions(private val ui: ProjectUi) : ImageActions {
         } else {
             session.project.value.position(node.id, image.id)?.let { ui.selectFrame(node.frames[it.frameIndex].id, it.versionIndex) }
         }
-        val ref = ImageRef(node.id, image.id)
-        when (tool) {
-            Tool.Variation -> ui.focusPrompt++
-            Tool.MaskEdit -> {
-                ui.initialMask = null
-                ui.maskEditor = ref
-            }
-            Tool.Layers -> ui.toolPanel = ToolPanel(Operation.Layers, ref)
-            Tool.Segmentation -> ui.toolPanel = ToolPanel(Operation.Segmentation, ref)
-            Tool.Upscaling -> ui.toolPanel = ToolPanel(Operation.Upscaling, ref)
-        }
+        // The composer sets it up: a variation is its own, the others are set up in it (and a mask on the stage). The mask's keys are its tools':
+        // its prompt does not take the focus.
+        ui.action = if (tool == Tool.Variation) null else ImageAction(tool, ImageRef(node.id, image.id))
+        if (tool != Tool.MaskEdit) ui.focusPrompt++
     }
 
     override fun deleteVersion(node: Node, frameIndex: Int, versionIndex: Int) {

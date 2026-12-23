@@ -45,14 +45,19 @@ Rename, duplicate or delete a node from its right-click menu; an image of a stri
 
 === The tools
 
-* *Edit with a mask*: paint what has to change with a brush, a rectangle, an ellipse or a lasso, in several selections, or click an object to select it (Nano Banana 3).
-Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag).
+Every tool is set up in the project's window, from the bar of the actions over the image: the composer under the strip takes what it needs, and ⌘↩ in its field runs it.
+The right panel keeps its tabs, and no tool opens a window of its own.
+Escape, a second click on the tool, or another image goes back to a variation.
+
+* *Edit with a mask*: the image in the centre becomes the mask's canvas.
+Paint what has to change with a brush, a rectangle, an ellipse or a lasso (B, R, O, L), in several selections, or click an object to select it (Nano Banana 3).
+Undo, redo, invert, zoom (⌘ + scroll, ⌘=, ⌘-, ⌘0) and move (Space + drag); the composer takes the prompt and the number of versions.
 The mask is sent as a black and white PNG at the size of the image.
 * *Layers* splits an image into transparent layers: a new image of the strip, each layer one of its versions, named, which the strip can go on from.
 A click on it in the line shows the layers stacked, with their list on the right, from the top down, each shown or hidden by its eye; a click on one of its versions shows that layer alone.
 A right-click on a layer of the list exports it, shows it alone or deletes it.
 The buttons under the list export the layers that are shown, as a layered SVG or as numbered PNGs in a folder.
-* *Segmentation* cuts the objects of an image out, at the thinking level chosen in its panel (minimal by default, also the one of the mask editor's object tool), each on a transparent background, the same way: each object a version, those shown exported as numbered PNGs by the button under their list, one used as a mask from its menu.
+* *Segmentation* cuts the objects of an image out, at the thinking level chosen in the composer (minimal by default, also the one of the mask's object tool), each on a transparent background, the same way: each object a version, those shown exported as numbered PNGs by the button under their list, one used as a mask from its menu.
 * *Upscaling* enlarges an image to 2K, 4K or 8K: a new image of the strip, compared in the centre with the one it enlarged by a slider.
 
 === While the model works

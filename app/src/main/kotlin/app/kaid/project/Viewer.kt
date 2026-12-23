@@ -135,6 +135,23 @@ internal fun Viewer(
             return@Column
         }
         ActionBar(project, selection, ui, actions)
+        // A mask edit draws its mask on the stage, in place of the image and its line.
+        val maskAction = ui.actionOn(selection)?.takeIf { it.tool == Tool.MaskEdit }
+        if (maskAction != null) {
+            val editor = ui.mask
+            if (editor == null) {
+                Box(Modifier.weight(1f).fillMaxWidth().background(colors.stage), contentAlignment = Alignment.Center) { app.kaid.ui.Spinner(28.dp) }
+            } else {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val params = ui.maskParams()
+                app.kaid.mask.MaskStage(
+                    editor, params, ui.segmentationThinking, { ui.segmentationThinking = it },
+                    onFindObject = { x, y -> app.kaid.mask.findObject(editor, ui, maskAction.ref, params, x, y, scope) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            return@Column
+        }
         val rootImage = selection.image.takeIf { selection.node.isRoot }
         val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
         when {
@@ -180,6 +197,8 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
         Text(if (node.isRoot) s.actionsFromRootImage else s.actionsOnImage, color = colors.muted, fontSize = 12.sp, modifier = Modifier.padding(end = 4.dp))
         // The window's keys (handleProjectKey) of the tools that have one.
         val keys = mapOf(Tool.Variation to "↩", Tool.MaskEdit to "M")
+        // The action that the composer sets up, a variation unless another is: a second click on it goes back to a variation.
+        val active = ui.actionOn(selection)?.tool ?: Tool.Variation
         val tools = listOf(
             Triple(Tool.Variation, s.variation, Icons.Variation),
             Triple(Tool.MaskEdit, s.maskEdit, Icons.Edit),
@@ -191,8 +210,12 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
             val offered = model.offers(tool)
             val button = @Composable {
                 KaidButton(
-                    label, onClick = { if (image != null) actions.tool(tool, node, image) }, icon = icon, enabled = image != null && offered, height = 30.dp,
-                    shortcut = keys[tool]?.takeIf { offered },
+                    label,
+                    onClick = {
+                        if (tool == active && tool != Tool.Variation) ui.action = null else if (image != null) actions.tool(tool, node, image)
+                    },
+                    icon = icon, enabled = image != null && offered, height = 30.dp,
+                    shortcut = keys[tool]?.takeIf { offered }, selected = image != null && tool == active,
                 )
             }
             // What the model does not offer is greyed, and says which model does.
@@ -533,14 +556,15 @@ internal fun sourceRefOf(project: Project, node: Node, frameIndex: Int): Pair<No
  * objects are buttons under their list ([PartsStage]), of those that are shown.
  */
 private fun app.kaid.ui.MenuBuilder.partsEntries(
-    project: Project, node: Node, frame: Frame, frameIndex: Int, image: Image?, ui: ProjectUi, store: ProjectStore, s: app.kaid.ui.Strings,
+    project: Project, node: Node, frame: Frame, frameIndex: Int, image: Image?, ui: ProjectUi, store: ProjectStore, s: app.kaid.ui.Strings, actions: ImageActions,
 ) {
     if (!frame.hasParts || frame.versions.isEmpty()) return
     val source = sourceRefOf(project, node, frameIndex)
     if (frame.operation == Operation.Segmentation && image != null && source != null) {
         action(s.useAsMask) {
+            // The image the objects were cut from, selected, with its mask edit set up from them.
             ui.initialMask = maskOf(listOf(image), store, source.second)
-            ui.maskEditor = ImageRef(source.first, source.second.id)
+            project[source.first]?.let { actions.tool(Tool.MaskEdit, it, source.second) }
         }
     }
 }
@@ -859,7 +883,7 @@ private fun FilmFrame(
                 menu {
                     if (shown != null) {
                         action(s.exportImage) { actions.export(shown) }
-                        partsEntries(project, node, frame, index, shown, ui, store, s)
+                        partsEntries(project, node, frame, index, shown, ui, store, s, actions)
                         action(s.copyPrompt, enabled = frame.prompt.isNotEmpty()) { actions.copyPrompt(frame.prompt) }
                         divider()
                     }
@@ -931,7 +955,7 @@ private fun Versions(project: Project, selection: Resolved, ui: ProjectUi, store
                                     menu {
                                         if (!continued && v != frame.retained) action(s.retainThisVersion) { actions.retain(node, selection.frameIndex, v) }
                                         action(s.exportImage) { actions.export(image) }
-                                        partsEntries(project, node, frame, selection.frameIndex, image, ui, store, s)
+                                        partsEntries(project, node, frame, selection.frameIndex, image, ui, store, s, actions)
                                         divider()
                                         action(deleteVersionLabel(frame, s), danger = true, enabled = project.canDeleteVersion(node.id, selection.frameIndex, v)) {
                                             actions.deleteVersion(node, selection.frameIndex, v)

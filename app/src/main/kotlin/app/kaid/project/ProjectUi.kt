@@ -165,14 +165,32 @@ internal class ProjectUi(val session: ProjectSession) {
     /** What waits for the user's confirmation (a deletion). */
     var confirm by mutableStateOf<Confirmation?>(null)
 
-    /** The image that the mask editor edits, when it is open. */
-    var maskEditor by mutableStateOf<ImageRef?>(null)
+    /**
+     * The action that the composer sets up on an image, other than a variation (the composer's own): a mask edit, whose mask is drawn on the stage,
+     * the layers, the objects, an upscale. All in the window, not in the right panel nor in a window of their own (the user's choice). It lasts while
+     * its image is the selected one and the panel's model offers it ([actionOn]).
+     */
+    var action by mutableStateOf<ImageAction?>(null)
+
+    /** The mask of the mask edit ([action]), once its image is decoded: drawn on the stage, sent by the composer. */
+    var mask by mutableStateOf<app.kaid.mask.MaskEditorState?>(null)
 
     /** The mask that the editor starts with: the objects of a segmentation ("Utiliser comme masque"), white where they are. */
     var initialMask by mutableStateOf<java.awt.image.BufferedImage?>(null)
 
-    /** The panel of a tool (layers, segmentation, upscaling) that replaces the right panel's tabs, from an image. */
-    var toolPanel by mutableStateOf<ToolPanel?>(null)
+    /** [action] while it is on the image of [selection], and the panel's model offers it; null otherwise (a variation). */
+    fun actionOn(selection: Resolved?): ImageAction? {
+        val action = action ?: return null
+        val image = selection?.image ?: return null
+        if (selection.node.id != action.ref.node || image.id != action.ref.image) return null
+        return action.takeIf { ImageModels.of(params.model).offers(it.tool) }
+    }
+
+    /** The parameters of a mask edit: the panel's, for its model. */
+    fun maskParams(): Params = params.forModel(ImageModels.of(params.model))
+
+    /** The mask of [selection]'s mask edit, once it is decoded. */
+    fun maskOn(selection: Resolved?): app.kaid.mask.MaskEditorState? = mask.takeIf { actionOn(selection)?.tool == app.kaid.core.Tool.MaskEdit }
 
     /** A short message at the bottom of the window (copied, exported…). */
     var toast by mutableStateOf<String?>(null)
@@ -192,6 +210,7 @@ internal class ProjectUi(val session: ProjectSession) {
         version = null
         rootImage = null
         originStrip = null
+        action = null
         val n = node?.let { project[it] } ?: return
         expanded = expanded + project.ancestors(n.id).map { it.id }
         lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)) }
@@ -305,7 +324,7 @@ internal class ProjectUi(val session: ProjectSession) {
         version = null
         rootImage = null
         originStrip = null
-        toolPanel = null
+        action = null
         params = newDiscussionParams()
         tab = SideTab.Params
         focusPrompt++
@@ -436,11 +455,11 @@ internal data class Resolved(
     fun turnOf(image: Image): Turn? = node.turns.firstOrNull { turn -> turn.images.any { it.id == image.id } }
 }
 
-/** An image of a node, for the windows that work on it (the mask editor). */
+/** An image of a node, that an action works on. */
 internal data class ImageRef(val node: NodeId, val image: ImageId)
 
-/** The panel of the tool [operation] on the image [ref]. */
-internal data class ToolPanel(val operation: app.kaid.core.Operation, val ref: ImageRef)
+/** The action [tool] that the composer sets up on the image [ref]. */
+internal data class ImageAction(val tool: app.kaid.core.Tool, val ref: ImageRef)
 
 /** A question before something that cannot be undone. */
 internal data class Confirmation(val title: String, val text: String, val action: String, val onConfirm: () -> Unit)

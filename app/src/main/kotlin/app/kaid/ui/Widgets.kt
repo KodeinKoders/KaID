@@ -60,6 +60,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -173,6 +174,7 @@ internal fun KaidButton(
     shortcut: String? = null,
     shortcutInLabel: Boolean = false,
     fill: Boolean = false,
+    selected: Boolean = false,
 ) {
     val colors = Kaid.colors
     val source = remember { MutableInteractionSource() }
@@ -190,12 +192,16 @@ internal fun KaidButton(
         .then(
             if (primary) {
                 Modifier.background(if (hover) Color(0xFF2E66D9) else KaidColors.Accent, shape)
+            } else if (selected) {
+                // The action that is set up: the selection's color, with the accent around it.
+                Modifier.background(colors.selection, shape).border(1.dp, KaidColors.Accent, shape)
             } else {
                 Modifier.background(if (hover) colors.hover else Color.Transparent, shape).border(1.dp, color ?: if (danger) colors.error else colors.control, shape)
             },
         )
         .hoverable(source)
         .clickable(source, null, enabled = enabled, role = Role.Button, onClick = onClick)
+        .then(if (selected) Modifier.semantics { this.selected = true } else Modifier)
         .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
         .padding(horizontal = 12.dp)
     val button = @Composable { outer: Modifier ->
@@ -321,7 +327,7 @@ internal fun <T> ChoiceRow(
             }
             val place = if (fill) Modifier.weight(1f) else Modifier
             if (!enabled && disabledHint != null) {
-                Box(place) { Tooltip(tooltip = { Text(disabledHint) }) { cell(Modifier.fillMaxWidth()) } }
+                Box(place) { Tooltip(tooltip = { Text(disabledHint) }) { cell(if (fill) Modifier.fillMaxWidth() else Modifier) } }
             } else {
                 cell(place)
             }

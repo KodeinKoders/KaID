@@ -23,6 +23,7 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.onRoot
@@ -31,7 +32,6 @@ import app.kaid.core.Generator
 import app.kaid.core.Params
 import app.kaid.core.ProjectSession
 import app.kaid.core.gemini.GeminiClient
-import app.kaid.mask.MaskEditorContent
 import app.kaid.mask.MaskEditorState
 import app.kaid.mask.MaskModel
 import app.kaid.project.ProjectScreen
@@ -313,7 +313,7 @@ class ProjectInteractionTest {
             for (key in listOf(Key.M, Key.Enter, Key.Backspace, Key.Delete)) pressKey(key)
         }
         waitForIdle()
-        assertEquals(null, ui.maskEditor)
+        assertEquals(null, ui.action)
         assertEquals(null, ui.confirm)
         assertEquals(nodes, session.project.value.nodes.size)
     }
@@ -332,9 +332,9 @@ class ProjectInteractionTest {
             waitForIdle()
         }
         // An icon's button too: its name, then its keys.
-        ui.toolPanel = app.kaid.project.ToolPanel(app.kaid.core.Operation.Upscaling, app.kaid.project.ImageRef(sample.strip, session.project.value.node(sample.strip).frames.last().shown!!.id))
+        onNodeWithText(French.upscale).performClick()
         waitForIdle()
-        onNodeWithContentDescription(French.close).performMouseInput { moveTo(center) }
+        onNodeWithContentDescription(French.backToVariation).performMouseInput { moveTo(center) }
         mainClock.advanceTimeBy(2_000)
         waitForIdle()
         onAllNodesWithText(French.escapeKey).onFirst().assertExists("The close button's tooltip says Échap")
@@ -599,8 +599,10 @@ class ProjectInteractionTest {
         screen(this)
         onNodeWithText(French.segment).performClick()
         waitForIdle()
-        onNodeWithText(French.thinkingLevel).assertExists()
-        onNodeWithText("high").performClick()
+        // In the composer, beside the panel's own.
+        val composer = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.ACTION_COMPOSER))
+        onNode(hasText(French.thinkingLevel) and composer).assertExists()
+        onNode(hasText("high") and composer).performClick()
         waitForIdle()
         assertEquals("high", ui.segmentationThinking)
         bodies.clear()
@@ -770,8 +772,8 @@ class ProjectInteractionTest {
         waitForIdle()
         waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() }
         assertTrue(bodies.single().contains("\"thinkingLevel\":\"MINIMAL\""), bodies.single().takeLast(400))
-        // The panel closes: from the last image of the strip, the objects are its next frame, each a version, shown on the stage.
-        assertEquals(null, ui.toolPanel)
+        // The composer is a variation's again: from the last image of the strip, the objects are its next frame, each a version, shown on the stage.
+        assertEquals(null, ui.action)
         waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
         waitForIdle()
         val frame = session.project.value[sample.strip]!!.frames.last()
@@ -790,13 +792,16 @@ class ProjectInteractionTest {
     }
 
     @Test
-    // A window as big as the renders': the tool's panel is on the right of the stage.
+    // A window as big as the renders'.
     fun commandEnterInTheInstructionsOfLayersRunsThem() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)
         val frames = session.project.value[sample.strip]!!.frames.size
         onNodeWithText(French.layers).performClick()
         waitForIdle()
+        // The composer sets the layers up, not the right panel, which keeps its tabs.
+        onNodeWithText(French.layersTitle).assertExists()
+        onNodeWithText(French.tabParams).assertExists()
         // The button says its keys.
         onAllNodesWithText(app.kaid.ui.SUBMIT_SHORTCUT, substring = true).onFirst().assertExists()
         val field = onNode(hasSetTextAction() and hasText(French.instructionsPlaceholder, substring = true))
@@ -805,35 +810,58 @@ class ProjectInteractionTest {
         // The placeholder went with the first letter: the field is found by its text.
         onNode(hasSetTextAction() and hasText("Le phare seul", substring = true)).performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
         waitForIdle()
-        assertEquals(null, ui.toolPanel)
+        assertEquals(null, ui.action)
         waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
         assertTrue(bodies.last().contains("Le phare seul au premier plan"), "The instructions go with the request")
     }
 
     @Test
-    fun aMaskIsPaintedAndApplied() = runComposeUiTest {
-        val model = MaskModel(640, 360)
-        val editor = MaskEditorState(sample.storm.copy(width = 640, height = 360), picture(Scene.Storm), model)
-        var applied = false
-        setContent {
-            KaidTheme(dark = true) {
-                CompositionLocalProvider(LocalStrings provides French) {
-                    MaskEditorContent(editor, Params(thinkingLevel = "medium"), {}, { applied = true }, { _, _ -> })
-                }
-            }
-        }
+    // A window as big as the renders': the mask is drawn on the stage, its prompt is the composer's.
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    fun aMaskIsPaintedOnTheStageAndApplied() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        screen(this)
+        val nodes = session.project.value.nodes.size
+        val frames = session.project.value[sample.strip]!!.frames.size
+        onAllNodesWithText(French.maskEdit).onFirst().performClick()
+        waitUntil(timeoutMillis = 10_000) { ui.mask != null }
+        waitForIdle()
+        val editor = ui.mask!!
+        val model = editor.model
         assertTrue(model.isEmpty())
-        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ajoute une mouette")
-        // A stroke across the middle of the canvas, which is in the middle of the window.
-        onNodeWithText("Image et masque").assertExists()
-        onRoot().performMouseInput {
-            moveTo(Offset(width * 0.35f, height * 0.5f))
+        // No window of its own: the right panel keeps its tabs, the composer says what it does.
+        onNodeWithText(French.tabParams).assertExists()
+        onNode(hasText(French.maskEditorTitle) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.ACTION_COMPOSER))).assertExists()
+        onNodeWithText(French.maskEmpty).assertExists()
+        // A stroke across the middle of the image.
+        onNodeWithTag(app.kaid.mask.MASK_CANVAS).performMouseInput {
+            moveTo(Offset(width * 0.4f, height * 0.5f))
             press()
             repeat(10) { moveBy(Offset(width * 0.01f, 0f)) }
             release()
         }
         waitForIdle()
         assertFalse(model.isEmpty(), "The stroke painted the selection")
+        // The window's keys are the mask's: ⌫ deletes neither the node nor the selection, ⌘Z undoes the stroke, ⌘⇧Z does it again.
+        fun key(key: Key, meta: Boolean = false, shift: Boolean = false) = app.kaid.project.handleProjectKey(
+            ui,
+            androidx.compose.ui.input.key.KeyEvent(
+                key, androidx.compose.ui.input.key.KeyEventType.KeyDown, isMetaPressed = meta, isShiftPressed = shift,
+            ),
+        )
+        assertTrue(key(Key.Backspace))
+        waitForIdle()
+        assertEquals(null, ui.confirm)
+        assertEquals(nodes, session.project.value.nodes.size)
+        assertTrue(key(Key.Z, meta = true))
+        assertTrue(model.isEmpty())
+        assertTrue(key(Key.Z, meta = true, shift = true))
+        assertFalse(model.isEmpty())
+        // R is the rectangle.
+        assertTrue(key(Key.R))
+        assertEquals(app.kaid.mask.MaskTool.Rectangle, editor.tool)
+        assertTrue(key(Key.B))
+        waitForIdle()
         // The only selection has no menu; a second one has, and goes.
         onNodeWithText(French.selectionName(1)).performMouseInput { rightClick() }
         waitForIdle()
@@ -847,20 +875,57 @@ class ProjectInteractionTest {
         assertEquals(1, model.selections.size)
         onNodeWithText(French.selectionName(2)).assertDoesNotExist()
         assertFalse(model.isEmpty(), "The stroke of the first selection stays")
-        // The object tool says its thinking level, minimal unless chosen otherwise.
-        onNodeWithText(French.thinkingLevel).assertDoesNotExist()
+        // The brush's settings are the brush's; the object tool's thinking level is the segmentation's, minimal unless chosen otherwise.
         onNodeWithText(French.brushSize).assertExists()
         onNodeWithContentDescription(French.objectClick, substring = true).performClick()
         waitForIdle()
-        onNodeWithText(French.thinkingLevel).assertExists()
-        // The brush's settings are the brush's only.
         onNodeWithText(French.brushSize).assertDoesNotExist()
-        assertEquals("minimal", editor.objectThinking)
-        onNodeWithText("medium").performClick()
+        assertEquals("minimal", ui.segmentationThinking)
+        onNode(hasText("medium") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.mask.MASK_STAGE))).performClick()
         waitForIdle()
-        assertEquals("medium", editor.objectThinking)
+        assertEquals("medium", ui.segmentationThinking)
+        // The prompt and Apply are the composer's: the mask edit is the strip's next frame, and the composer a variation's again.
+        onNodeWithText(French.applyVersions(1)).assertIsNotEnabled()
+        onAllNodes(hasSetTextAction()).onFirst().performTextInput("Ajoute une mouette")
+        bodies.clear()
         onNodeWithText(French.applyVersions(1)).performClick()
-        assertTrue(applied)
+        waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
+        waitForIdle()
+        val frame = session.project.value[sample.strip]!!.frames.last()
+        assertEquals(app.kaid.core.Operation.MaskEdit, frame.operation)
+        assertEquals("Ajoute une mouette", frame.prompt)
+        assertNotNull(frame.mask)
+        assertEquals(null, ui.action)
+        assertEquals(null, ui.mask)
+        assertTrue(bodies.single().contains("Ajoute une mouette"))
+    }
+
+    @Test
+    // The mask edit lasts while its image is selected; Escape, or another image, ends it.
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+    fun escapeOrAnotherImageEndsTheMaskEdit() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        screen(this)
+        onAllNodesWithText(French.maskEdit).onFirst().performClick()
+        waitUntil(timeoutMillis = 10_000) { ui.mask != null }
+        assertTrue(app.kaid.project.handleProjectKey(ui, androidx.compose.ui.input.key.KeyEvent(Key.Escape, androidx.compose.ui.input.key.KeyEventType.KeyDown)))
+        waitForIdle()
+        assertEquals(null, ui.action)
+        assertEquals(null, ui.mask)
+        onNodeWithTag(app.kaid.mask.MASK_CANVAS).assertDoesNotExist()
+        // A click on the active button ends it too.
+        onAllNodesWithText(French.maskEdit).onFirst().performClick()
+        waitUntil(timeoutMillis = 10_000) { ui.mask != null }
+        onAllNodesWithText(French.maskEdit).onFirst().performClick()
+        waitForIdle()
+        assertEquals(null, ui.action)
+        // Another image of the strip.
+        onAllNodesWithText(French.maskEdit).onFirst().performClick()
+        waitUntil(timeoutMillis = 10_000) { ui.mask != null }
+        ui.selectFrame(session.project.value.node(sample.strip).frames.first().id)
+        waitForIdle()
+        assertEquals(null, ui.action)
+        onNodeWithTag(app.kaid.mask.MASK_CANVAS).assertDoesNotExist()
     }
 
     @Test
@@ -871,10 +936,8 @@ class ProjectInteractionTest {
             val model = MaskModel(w, h)
             model.shape(app.kaid.mask.MaskTool.Rectangle, w / 2f, 0f, w.toFloat(), h / 2f, true)
             val editor = MaskEditorState(sample.storm.copy(width = width, height = height), picture(Scene.Storm, w, h), model)
-            editor.prompt = "Ajoute une mouette"
-            editor.versions = 2
             val ref = app.kaid.project.ImageRef(sample.strip, sample.storm.id)
-            app.kaid.mask.applyMask(editor, ui, ref, Params(thinkingLevel = "medium"))
+            app.kaid.mask.applyMask(editor, ui, ref, Params(thinkingLevel = "medium"), "Ajoute une mouette", 2)
             kotlinx.coroutines.withTimeout(10_000) { while (bodies.size < 2 || session.calls.value.isNotEmpty()) kotlinx.coroutines.delay(20) }
             // Nano Banana 3: the image and the mask, each marked, in every call.
             assertTrue(bodies.all { "BASE_IMAGE" in it && "\"MASK\"" in it }, "The calls mark the base image and the mask")

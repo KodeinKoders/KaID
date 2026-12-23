@@ -71,18 +71,13 @@ private val logger = LoggerFactory.getLogger("app.kaid.project.SidePanel")
 internal val SidePanelWidth = 330.dp
 
 /**
- * The right panel: the parameters of the next call, the thoughts of the selected image, its information; or the panel of a tool ([ToolPanelView])
- * while one is open.
+ * The right panel: the parameters of the next call, the thoughts of the selected image, its information. No action is set up here: they all are in
+ * the composer (the user's choice).
  */
 @Composable
 internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, store: ProjectStore, calls: List<RunningCall>, modifier: Modifier = Modifier) {
     val colors = Kaid.colors
-    val tool = ui.toolPanel
     Column(modifier.width(SidePanelWidth).fillMaxHeight().background(colors.panel)) {
-        if (tool != null) {
-            ToolPanelView(project, tool, ui, store)
-            return@Column
-        }
         Tabs(ui)
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
         val scroll = rememberScrollState()

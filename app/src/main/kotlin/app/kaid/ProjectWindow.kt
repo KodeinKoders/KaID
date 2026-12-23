@@ -32,7 +32,6 @@ import androidx.compose.ui.window.rememberWindowState
 import app.kaid.project.ImageWindow
 import app.kaid.core.ThemeChoice
 import app.kaid.core.WindowGeometry
-import app.kaid.mask.MaskEditorWindow
 import app.kaid.project.NameDialog
 import app.kaid.project.ProjectScreen
 import app.kaid.project.SideTab
@@ -126,7 +125,6 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                         @Suppress("UNCHECKED_CAST")
                         val files = event.transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<File>
                         ui.params = addReferences(ui.session.store, ui.params, files.map { it.toPath() })
-                        ui.toolPanel = null
                         ui.tab = SideTab.Params
                         event.dropComplete(true)
                     } catch (e: Exception) {
@@ -183,16 +181,14 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                 null -> Unit
             }
         }
-        // The image's window and the mask editor are modal: the project's takes nothing while one of them is open, whatever the order in which one
-        // closes and the other opens (an action of the image's window that opens the mask editor).
-        val blocked = ui.zoomed != null || ui.maskEditor != null
+        // The image's window is modal: the project's takes nothing while it is open.
+        val blocked = ui.zoomed != null
         androidx.compose.runtime.DisposableEffect(blocked) {
             window.isEnabled = !blocked
             if (!blocked) window.toFront()
             onDispose { }
         }
         ui.zoomed?.let { image -> ImageWindow(ui, image, owner = window) }
-        ui.maskEditor?.let { ref -> MaskEditorWindow(app, ui, ref, owner = window, onClose = { ui.maskEditor = null; ui.initialMask = null }) }
     }
 }
 
