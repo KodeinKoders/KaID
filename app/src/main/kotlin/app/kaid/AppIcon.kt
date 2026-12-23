@@ -11,7 +11,7 @@ import javax.imageio.ImageIO
 private val logger = LoggerFactory.getLogger("app.kaid.AppIcon")
 
 /**
- * The logo of the application, `logo.png` of the root of the repository, which the build puts in the resources of the application: it is the icon of
+ * The logo of the application, `logo.png` of the root of the repository (drawn from `logo.svg`, next to it), which the build puts in the resources of the application: it is the icon of
  * the windows. The icon of the application, which macOS shows in the Dock and the application switcher, is the logo on a rounded square, which the
  * build draws from the same file (see `appIcon` in `app/build.gradle.kts`): it is in the resources too, and the icon of the application that is
  * packaged is made from it.
