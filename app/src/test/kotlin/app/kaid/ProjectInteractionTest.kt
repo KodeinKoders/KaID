@@ -644,7 +644,6 @@ class ProjectInteractionTest {
         // The layers think at the highest, on Nano Banana 3, with no reference: greyed, with what the call takes.
         onNodeWithText(French.layers).performClick()
         waitForIdle()
-        onNodeWithText(French.paramsOfTool(French.layersTitle)).assertExists()
         onNodeWithText("high").assertIsNotEnabled()
         onNodeWithText("high").assertIsSelectedChoice()
         onNodeWithText(French.noReferencesForTool).assertExists()
@@ -652,7 +651,6 @@ class ProjectInteractionTest {
         // An upscale: its size is chosen in the panel, among those that enlarge the image (1920 × 1080: 2K and 4K).
         onNodeWithText(French.upscale).performClick()
         waitForIdle()
-        onNodeWithText(French.paramsOfTool(French.upscaleTitle)).assertExists()
         onNodeWithText(French.runUpscale("2K")).assertExists()
         onNodeWithText("1K").assertIsNotEnabled()
         onNodeWithText("8K").assertIsNotEnabled()
@@ -666,7 +664,6 @@ class ProjectInteractionTest {
         // Back to a variation, the panel is the panel's again.
         waitForIdle()
         assertEquals(null, ui.action)
-        onNodeWithText(French.paramsOfTool(French.upscaleTitle)).assertDoesNotExist()
         onNodeWithText("high").assertIsEnabled()
     }
 

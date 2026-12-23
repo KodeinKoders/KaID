@@ -89,9 +89,6 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
                         // The parameters of the action set up: those it fixes greyed, with the value its call takes.
                         val action = ui.actionOn(selection)
                         val setup = ui.toolParams(action, selection?.image)
-                        if (action != null) {
-                            Text(strings.paramsOfTool(toolTitle(action.tool, strings)), color = colors.muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp))
-                        }
                         ParamsTab(
                             setup.params, onChange = { ui.changeToolParams(action, setup.params, it) }, store = store,
                             fixed = setup.fixed, disabledSizes = setup.disabledSizes,
