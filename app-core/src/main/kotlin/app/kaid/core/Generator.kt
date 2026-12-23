@@ -101,6 +101,9 @@ public val Action.start: Pair<NodeId, ImageId>?
         is Action.Upscale -> node to source
     }
 
+/** What a call gave: its images, and what it was billed ([CallUsage], null when the answer did not say). */
+public data class GeneratedCall(val images: List<Image>, val usage: CallUsage?)
+
 /**
  * Makes the calls of [Action]s: builds each request from the project (the context of the branch, the references, the mask), calls the Gemini API,
  * and writes the images that come in the project's folder.
@@ -123,7 +126,10 @@ public class Generator(
      * Makes the call [request] (built by [request] before the action changed the tree: a version that becomes a node of its own is not where it was
      * any more), and returns its images, written in the project's folder but not yet in its tree.
      */
-    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> {
+    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> = generate(request, onThought).images
+
+    /** Makes [request], as [call], and says what it was billed: the images it gave, and its [CallUsage] when the answer said it. */
+    public suspend fun generate(request: ImageRequest, onThought: (String) -> Unit = {}): GeneratedCall {
         val result = client.generate(request) { event -> if (event is ImageEvent.Thought) onThought(event.text) }
         val now = System.currentTimeMillis()
         val thoughts = if (keepThoughts() && request.includeThoughts) {
@@ -131,7 +137,7 @@ public class Generator(
         } else {
             emptyList()
         }
-        return result.images.map { generated ->
+        val images = result.images.map { generated ->
             write(generated).copy(
                 createdAt = now,
                 thoughts = thoughts,
@@ -139,6 +145,7 @@ public class Generator(
                 caption = generated.caption,
             )
         }
+        return GeneratedCall(images, result.usage?.of(request.model, images.map { it.id }))
     }
 
     private fun write(image: GeneratedImage): Image {

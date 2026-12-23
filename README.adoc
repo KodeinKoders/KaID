@@ -61,6 +61,7 @@ The buttons under the list export the layers that are shown, as a layered SVG or
 * The thoughts of the model are shown as they come (Nano Banana 3 gives them at the `high` thinking level only), and kept with the image.
 * A call that fails is forgotten and the others are kept: a notice says why, and offers to try again when it can help.
 A call that is limited by the API waits and tries again by itself.
+* What each call cost is reckoned from the tokens it was billed, at Google's prices: the Infos tab gives it for the image, its step and its node with all that comes from it, the tree gives each node's total on the right of its name, and its footer the project's.
 
 === Settings
 

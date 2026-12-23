@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.kaid.core.Language
 import app.kaid.core.Operation
+import java.util.Locale
 
 /**
  * The texts of KaID's interface, in each of its languages ([French], [English]): one property or function per text, grouped by screen. A text that
@@ -164,6 +165,14 @@ internal interface Strings {
     val contextRoot: String
     val size: String
     val created: String
+    // What the calls cost (Costs.kt).
+    fun money(dollars: Double): String
+    val cost: String
+    fun callOfImages(cost: String, images: Int): String
+    fun stepCost(prompt: Boolean): String
+    fun treeCost(root: Boolean): String
+    fun costOfCalls(cost: String, calls: Int): String
+    val costTooltip: String
     fun modelHint(id: String): String
     fun modelCapabilities(id: String): String
 
@@ -535,6 +544,13 @@ internal object French : Strings {
     override val contextRoot = "Le prompt seul"
     override val size = "Taille"
     override val created = "Créée"
+    override fun money(dollars: Double) = String.format(Locale.FRANCE, if (dollars < 1) "%.3f $" else "%.2f $", dollars)
+    override val cost = "Coût"
+    override fun callOfImages(cost: String, images: Int) = "$cost, un appel pour $images images"
+    override fun stepCost(prompt: Boolean) = if (prompt) "Ce prompt" else "Cette étape"
+    override fun treeCost(root: Boolean) = if (root) "Discussion" else "Avec la suite"
+    override fun costOfCalls(cost: String, calls: Int) = "$cost · " + plural(calls, "appel", "appels", true)
+    override val costTooltip = "Coût des appels de ce nœud et de tout ce qui en part, aux prix actuels de Google"
     override fun modelHint(id: String) = when (id) {
         "gemini-nano-banana-3" -> "couches, objets, 8K"
         "gemini-nano-banana-2.1" -> "rapide, jusqu'en 4K"
@@ -909,6 +925,13 @@ internal object English : Strings {
     override val contextRoot = "The prompt alone"
     override val size = "Size"
     override val created = "Created"
+    override fun money(dollars: Double) = String.format(Locale.US, if (dollars < 1) "$%.3f" else "$%.2f", dollars)
+    override val cost = "Cost"
+    override fun callOfImages(cost: String, images: Int) = "$cost, one call for $images images"
+    override fun stepCost(prompt: Boolean) = if (prompt) "This prompt" else "This step"
+    override fun treeCost(root: Boolean) = if (root) "Discussion" else "With branches"
+    override fun costOfCalls(cost: String, calls: Int) = "$cost · " + plural(calls, "call", "calls", false)
+    override val costTooltip = "What the calls of this node and of all that comes from it cost, at Google's current prices"
     override fun modelHint(id: String) = when (id) {
         "gemini-nano-banana-3" -> "layers, objects, 8K"
         "gemini-nano-banana-2.1" -> "fast, up to 4K"

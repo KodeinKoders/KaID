@@ -116,17 +116,25 @@ public class GeneratedImage(
 )
 
 /**
+ * The tokens that a call was billed, from the `usageMetadata` of its answer, by the prices they have: what was sent (the prompt, its images),
+ * what the model wrote or thought, and the images it drew.
+ */
+public data class TokenUsage(val input: Int, val textOutput: Int, val imageOutput: Int)
+
+/**
  * What a call returned.
  *
  * @property images The images of the answer (not the thoughts'): one, usually; several when asked (the layers of an image).
  * @property thoughts The summaries of the model's reasoning, in order, each with the interim image drawn with it, if any.
  * @property text What the model wrote in its answer.
+ * @property usage The tokens it was billed, null when the answer did not say.
  */
 public class ImageResult(
     public val images: List<GeneratedImage>,
     public val thoughts: List<Pair<String, GeneratedImage?>>,
     public val text: String?,
     public val finishReason: String?,
+    public val usage: TokenUsage? = null,
 )
 
 /** A model that the key can call, as `models.list` describes it. */
@@ -144,7 +152,7 @@ public sealed class GeminiException(message: String, cause: Throwable? = null) :
     public class CreditExhausted(message: String) : GeminiException(message)
 
     /** The model answered without an image (a safety filter, or text alone): [reason] is the `finishReason` or the `blockReason`. */
-    public class NoImage(public val reason: String?, public val text: String?) : GeminiException("No image: $reason")
+    public class NoImage(public val reason: String?, public val text: String?, public val usage: TokenUsage? = null) : GeminiException("No image: $reason")
 
     /** The API cannot be reached. */
     public class Offline(cause: Throwable) : GeminiException("The Gemini API cannot be reached", cause)
@@ -232,6 +240,7 @@ public class GeminiClient(
         val text = StringBuilder()
         var finishReason: String? = null
         var blockReason: String? = null
+        var usage: TokenUsage? = null
         var pendingSignature: String? = null
         val caption = StringBuilder()
         val context = currentCoroutineContext()
@@ -244,6 +253,8 @@ public class GeminiClient(
                 data.setLength(0)
                 chunk["error"]?.let { throw error(500, chunk, null) }
                 chunk["promptFeedback"]?.jsonObject?.get("blockReason")?.jsonPrimitive?.contentOrNull?.let { blockReason = it }
+                // Each chunk says the usage so far: the last one is the call's.
+                chunk["usageMetadata"]?.jsonObject?.let { usage = usageOf(it) }
                 val candidate = chunk["candidates"]?.jsonArray?.firstOrNull()?.jsonObject ?: return
                 candidate["finishReason"]?.jsonPrimitive?.contentOrNull?.let { finishReason = it }
                 candidate["content"]?.jsonObject?.get("parts")?.jsonArray?.forEach { element ->
@@ -287,8 +298,8 @@ public class GeminiClient(
             flush()
         }
         if (thoughtText.isNotBlank()) thoughts += thoughtText.toString().trim() to null
-        if (images.isEmpty()) throw GeminiException.NoImage(blockReason ?: finishReason, text.toString().ifBlank { null })
-        return ImageResult(images, thoughts, text.toString().ifBlank { null }, finishReason)
+        if (images.isEmpty()) throw GeminiException.NoImage(blockReason ?: finishReason, text.toString().ifBlank { null }, usage)
+        return ImageResult(images, thoughts, text.toString().ifBlank { null }, finishReason, usage)
     }
 
     private suspend fun <T> send(request: HttpRequest, handler: HttpResponse.BodyHandler<T>): HttpResponse<T> = try {
@@ -371,6 +382,22 @@ public class GeminiClient(
             }
             if (part.thought) put("thought", true)
             part.signature?.let { put("thoughtSignature", it) }
+        }
+
+        /**
+         * The tokens of a `usageMetadata`: the prompt's are the input; the answer's are images ([TokenUsage.imageOutput], `candidatesTokensDetails`
+         * of modality `IMAGE`) or text, and the thoughts are billed as text. An answer that does not split its tokens by modality is counted as
+         * images, the dearer: an image model's answer is mostly its image.
+         */
+        internal fun usageOf(json: JsonObject): TokenUsage {
+            fun int(key: String) = json[key]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
+            val candidates = int("candidatesTokenCount")
+            val details = json["candidatesTokensDetails"]?.jsonArray
+            val images = details?.sumOf { detail ->
+                val d = detail.jsonObject
+                if (d["modality"]?.jsonPrimitive?.contentOrNull == "IMAGE") d["tokenCount"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0 else 0
+            } ?: candidates
+            return TokenUsage(input = int("promptTokenCount"), textOutput = candidates - images + int("thoughtsTokenCount"), imageOutput = images)
         }
 
         internal fun toPart(json: JsonObject): Part {

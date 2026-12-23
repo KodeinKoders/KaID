@@ -250,14 +250,18 @@ public class ProjectSession(
         val job = scope.launch {
             var failure: Throwable? = null
             try {
-                val images = withRetries(id) { generator.call(request) { thought -> appendThought(id, thought) } }.map { it.copy(params = params) }
+                val result = withRetries(id) { generator.generate(request) { thought -> appendThought(id, thought) } }
+                val images = result.images.map { it.copy(params = params) }
                 update { project ->
-                    when (action.operation) {
+                    val added = when (action.operation) {
                         // The layers of an image, or its objects: each image of the call is a version of the frame.
                         Operation.Layers, Operation.Segmentation -> project.addResults(step, images)
                         // A variation or a turn takes one image: a model that answers with several gave versions of one.
                         else -> project.addResult(step, images.first())
                     }
+                    // What it was billed, with the image it kept: the others of a model that gave several are not in the step.
+                    val kept = if (action.operation == Operation.Layers || action.operation == Operation.Segmentation) images else images.take(1)
+                    result.usage?.let { added.addCall(step, it.copy(images = kept.map { image -> image.id })) } ?: added
                 }
             } catch (e: CancellationException) {
                 failure = e
@@ -268,8 +272,10 @@ public class ProjectSession(
                 synchronized(jobs) { jobs.remove(id) }
                 _calls.update { calls -> calls.filter { it.id != id } }
                 if (failure != null) {
+                    // A call that gave no image was billed all the same, for what it was sent and what the model thought.
+                    val billed = (failure as? GeminiException.NoImage)?.usage?.of(request.model, emptyList())
                     update { project ->
-                        val forgotten = project.forgetCall(step)
+                        val forgotten = project.forgetCall(step).let { p -> billed?.let { p.addCall(step, it) } ?: p }
                         val pending = _calls.value.any { it.step == step }
                         val holder = forgotten.nodeOf(step)
                         val empty = holder?.turns?.firstOrNull { it.id == step }?.images?.isEmpty()

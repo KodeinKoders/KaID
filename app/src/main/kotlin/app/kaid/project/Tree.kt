@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import app.kaid.core.ImageModels
 import app.kaid.core.Node
 import app.kaid.core.NodeId
+import app.kaid.core.cost
 import app.kaid.core.Project
 import app.kaid.core.ProjectStore
 import app.kaid.core.counts
@@ -129,9 +130,14 @@ internal fun TreePanel(
             }
         }
         val counts = project.counts()
+        // What the whole project cost, once a call said it.
+        val cost = project.cost()
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
         Text(
-            listOf(s.discussions(counts.discussions), s.strips(counts.strips), s.images(counts.images)).joinToString(" · "),
+            listOfNotNull(
+                s.discussions(counts.discussions), s.strips(counts.strips), s.images(counts.images),
+                cost.takeIf { it.calls > 0 }?.let { s.money(it.dollars) },
+            ).joinToString(" · "),
             color = colors.muted,
             fontSize = 11.sp,
             modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp),
@@ -208,14 +214,25 @@ private fun TreeRowView(project: Project, row: TreeRow, order: List<NodeId>, ui:
                         if (name != null) actions.rename(node.id, name)
                     })
                 } else {
-                    Text(
-                        node.displayName.ifEmpty { "…" },
-                        color = colors.text,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // What the node and all that comes from it cost, on the right of its name, which gives way to it.
+                    val cost = project.cost(node.id)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            node.displayName.ifEmpty { "…" },
+                            color = colors.text,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (cost.calls > 0) {
+                            Spacer(Modifier.width(6.dp))
+                            org.jetbrains.jewel.ui.component.Tooltip(tooltip = { Text(s.costTooltip) }) {
+                                Text(s.money(cost.dollars), color = colors.muted, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(end = 4.dp))
+                            }
+                        }
+                    }
                 }
                 val sub = if (node.isRoot) {
                     listOf(s.prompts(node.turns.size), s.images(node.rootImages.size), model.short)

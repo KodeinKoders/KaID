@@ -330,7 +330,8 @@ public fun Project.rename(id: NodeId, name: String): Project {
 
 /**
  * Duplicates the node [id] and everything under it, with new ids and the same image files: a root's copy is a new discussion after it, a strip's
- * a sibling (same parent, same origin), named by [copyName] from the original's name. Returns the project and the copy's id.
+ * a sibling (same parent, same origin), named by [copyName] from the original's name. Returns the project and the copy's id. The copy made no
+ * call: it costs nothing, and the calls stay with the original, which they made.
  */
 public fun Project.duplicate(id: NodeId, copyName: (String) -> String = { it }, now: Long = System.currentTimeMillis()): Pair<Project, NodeId> {
     val source = node(id)
@@ -342,8 +343,8 @@ public fun Project.duplicate(id: NodeId, copyName: (String) -> String = { it }, 
     val copies = tree.map { node ->
         node.copy(
             id = nodeIds.getValue(node.id),
-            turns = node.turns.map { turn -> turn.copy(id = StepId.random(), images = turn.images.map(::image)) },
-            frames = node.frames.map { frame -> frame.copy(id = StepId.random(), versions = frame.versions.map(::image)) },
+            turns = node.turns.map { turn -> turn.copy(id = StepId.random(), images = turn.images.map(::image), calls = emptyList()) },
+            frames = node.frames.map { frame -> frame.copy(id = StepId.random(), versions = frame.versions.map(::image), calls = emptyList()) },
             createdAt = now,
         )
     }.map { node ->
@@ -391,6 +392,17 @@ public fun Project.addResult(step: StepId, image: Image): Project {
         n.copy(
             turns = n.turns.map { if (it.id == step) it.copy(images = it.images + image) else it },
             frames = n.frames.map { if (it.id == step) it.copy(versions = it.versions + image) else it },
+        ),
+    )
+}
+
+/** Keeps [call], one that the turn or the frame [step] made, with what it was billed. */
+public fun Project.addCall(step: StepId, call: CallUsage): Project {
+    val n = nodeOf(step) ?: return this
+    return with(
+        n.copy(
+            turns = n.turns.map { if (it.id == step) it.copy(calls = it.calls + call) else it },
+            frames = n.frames.map { if (it.id == step) it.copy(calls = it.calls + call) else it },
         ),
     )
 }

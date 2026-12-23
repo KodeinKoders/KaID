@@ -104,6 +104,25 @@ public data class Image(
 )
 
 /**
+ * A call that a turn or a frame made, and the tokens it was billed, which its cost is reckoned from ([cost]): kept with its step, so that a
+ * version deleted afterwards still counts, since it was paid.
+ *
+ * @property model The model that it called, which sets the prices of its tokens.
+ * @property input The tokens of what was sent: the prompt, the context, the images.
+ * @property textOutput The tokens of what the model wrote and thought.
+ * @property imageOutput The tokens of the images it drew.
+ * @property images The images that it gave, of its step: one, or the layers or the objects of an image; none for a call that gave no image.
+ */
+@Serializable
+public data class CallUsage(
+    val model: String,
+    val input: Int = 0,
+    val textOutput: Int = 0,
+    val imageOutput: Int = 0,
+    val images: List<ImageId> = emptyList(),
+)
+
+/**
  * The parameters of a call: the model and what it lets the user choose.
  *
  * @property aspectRatio `imageConfig.aspectRatio` (`1:1`, `16:9`…).
@@ -147,6 +166,7 @@ public data class Params(
  *
  * @property count How many images were asked: those that are not yet in [images] are coming, or failed.
  * @property history How many prompts of the root went with it ([Generator.promptHistory]): none in a project of a KaID that sent the prompt alone.
+ * @property calls The calls that it made, and what they were billed: none in a project of a KaID that did not keep them.
  */
 @Serializable
 public data class Turn(
@@ -157,6 +177,7 @@ public data class Turn(
     val images: List<Image> = emptyList(),
     val createdAt: Long = 0,
     val history: Int = 0,
+    val calls: List<CallUsage> = emptyList(),
 )
 
 /**
@@ -167,6 +188,7 @@ public data class Turn(
  *   continuation it is the first one, and it can change.
  * @property mask The mask that the call was given (a file of the project's `images` folder), for [Operation.MaskEdit].
  * @property count How many versions were asked: those that are not yet in [versions] are coming, or failed.
+ * @property calls The calls that it made, and what they were billed: none in a project of a KaID that did not keep them.
  */
 @Serializable
 public data class Frame(
@@ -180,6 +202,7 @@ public data class Frame(
     val mask: String? = null,
     val count: Int = 1,
     val createdAt: Long = 0,
+    val calls: List<CallUsage> = emptyList(),
 ) {
     /** The version that the strip shows and goes on from ([retained]), null while none came. */
     val shown: Image? get() = versions.getOrNull(retained) ?: versions.firstOrNull()

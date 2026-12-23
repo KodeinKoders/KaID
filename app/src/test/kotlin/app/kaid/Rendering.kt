@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import app.kaid.core.CallUsage
 import app.kaid.core.Frame
 import app.kaid.core.Image
 import app.kaid.core.ImageId
@@ -143,7 +144,9 @@ internal class SampleProject(folder: Path) {
         )
     }
 
-    val project = Project(
+    // Every image came with its call, billed as a 2K image of its model with a short prompt and some thoughts: the tree and the Infos tab say
+    // what they cost.
+    val project = paid(Project(
         nodes = listOf(
             Node(
                 root, NodeKind.Root, name = "Phare au crépuscule",
@@ -174,7 +177,19 @@ internal class SampleProject(folder: Path) {
                 turns = listOf(Turn(StepId("t4"), "Un logo de chat stylisé, palette pastel", Params(model = "gemini-nano-banana-2.1", aspectRatio = "16:9", imageSize = "2K"), 1, listOf(pastel))),
             ),
         ),
-    )
+    ))
+
+    private fun paid(project: Project): Project {
+        fun call(model: String, image: Image) = CallUsage(model, input = 260, textOutput = 900, imageOutput = 1680, images = listOf(image.id))
+        return project.copy(
+            nodes = project.nodes.map { node ->
+                node.copy(
+                    turns = node.turns.map { turn -> turn.copy(calls = turn.images.map { call(turn.params.model, it) }) },
+                    frames = node.frames.map { frame -> frame.copy(calls = frame.versions.map { call(frame.params.model, it) }) },
+                )
+            },
+        )
+    }
 
     init {
         store.save(project)

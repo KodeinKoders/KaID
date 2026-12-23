@@ -42,6 +42,8 @@ import app.kaid.core.Project
 import app.kaid.core.ProjectStore
 import app.kaid.core.RunningCall
 import app.kaid.core.context
+import app.kaid.core.callOf
+import app.kaid.core.cost
 import app.kaid.ui.ChoiceRow
 import app.kaid.ui.FieldLabel
 import app.kaid.ui.IconButton
@@ -345,7 +347,7 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
             else -> s.contextRoot
         },
         created?.let { s.created to it },
-    )
+    ) + costRows(project, node, image, frame?.calls ?: turn?.calls.orEmpty(), isTurn = turn != null, s)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((label, value) in rows) {
             Row {
@@ -365,6 +367,21 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
             Text(caption.trim(), color = colors.muted, fontSize = 12.sp)
         }
     }
+}
+
+/**
+ * What the calls cost, for the Infos tab: the call that made [image] (a call of the layers or the objects made them all), its step's calls when
+ * they are several (its versions, or the images of a prompt), and [node] with all that comes from it. Nothing that no call said.
+ */
+private fun costRows(project: Project, node: app.kaid.core.Node, image: Image, calls: List<app.kaid.core.CallUsage>, isTurn: Boolean, s: app.kaid.ui.Strings): List<Pair<String, String>> {
+    val call = calls.callOf(image.id)
+    val step = calls.fold(app.kaid.core.Cost.None) { total, it -> total + it.cost }
+    val tree = project.cost(node.id)
+    return listOfNotNull(
+        call?.let { s.cost to s.money(it.cost.dollars).let { money -> if (it.images.size > 1) s.callOfImages(money, it.images.size) else money } },
+        step.takeIf { it.calls > 1 }?.let { s.stepCost(isTurn) to s.costOfCalls(s.money(it.dollars), it.calls) },
+        tree.takeIf { it.calls > step.calls }?.let { s.treeCost(node.isRoot) to s.costOfCalls(s.money(it.dollars), it.calls) },
+    )
 }
 
 /** The thumbnail of an image, for the tool panels. */

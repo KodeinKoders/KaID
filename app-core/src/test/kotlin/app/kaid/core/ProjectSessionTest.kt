@@ -86,6 +86,11 @@ class ProjectSessionTest {
         assertTrue(turn.images.all { it.signature != null && Files.exists(store.image(it.signature!!)) })
         assertEquals(6, turn.images.first().thoughts.size)
         assertEquals(3, requests.get())
+        // Each call is kept with what it was billed, and the image it gave.
+        assertEquals(3, turn.calls.size)
+        assertEquals(turn.images.map { it.id }.toSet(), turn.calls.flatMap { it.images }.toSet())
+        assertTrue(turn.calls.all { it.model == ImageModels.nanoBanana3.id && it.imageOutput == 1120 && it.input == 13 })
+        assertEquals(3, session.project.value.cost(root).calls)
     }
 
     @Test

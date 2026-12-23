@@ -6,6 +6,7 @@ import app.kaid.core.gemini.GeminiException
 import app.kaid.core.gemini.ImageEvent
 import app.kaid.core.gemini.ImageRequest
 import app.kaid.core.gemini.Part
+import app.kaid.core.gemini.TokenUsage
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -65,6 +66,8 @@ class GeminiClientTest {
         assertEquals("c2lnbmF0dXJl", result.images.single().signature)
         assertEquals(2 to 2, Generator.imageSize(result.images.single().bytes))
         assertEquals("test-key", lastKey.get())
+        // The last chunk's usage: the prompt, the image, and the thoughts billed as text.
+        assertEquals(TokenUsage(input = 13, textOutput = 1647, imageOutput = 1120), result.usage)
     }
 
     @Test
@@ -73,6 +76,7 @@ class GeminiClientTest {
         val e = assertFailsWith<GeminiException.NoImage> { client().generate(ImageRequest("m", emptyList())) }
         assertEquals("IMAGE_SAFETY", e.reason)
         assertEquals("I can't draw that.", e.text)
+        assertNull(e.usage)
     }
 
     @Test

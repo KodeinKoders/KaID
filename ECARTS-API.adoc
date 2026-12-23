@@ -180,6 +180,24 @@ Aucun appel n'est gratuit pour NB3, qui n'a pas de palier gratuit.
 Les jetons de réflexion sont facturés en plus.
 Le palier 1 de NB3 permet 100 requêtes par minute et 1 000 par jour.
 
+KaID calcule le coût de chaque appel à partir de ses jetons, et non de ces prix par image.
+Chaque morceau de la réponse porte un `usageMetadata` cumulé : le dernier est celui de l'appel.
+`promptTokenCount` est l'entrée, `candidatesTokensDetails` sépare l'image (modalité `IMAGE`) du texte, et `thoughtsTokenCount` est compté comme du texte en sortie.
+Une réponse qui ne sépare pas ses jetons est comptée comme de l'image, le plus cher.
+Les prix par million de jetons, au palier standard, sont ceux de la page de Google en décembre 2026 (`ImageModel.price`) :
+
+[cols="1,1,1,1"]
+|===
+|Modèle |Entrée |Texte et réflexion |Image
+
+|NB3 |1,50 $ |7,50 $ |30 $
+|NB2.1 |1,50 $ |7,50 $ |30 $
+|NB2 Lite |0,25 $ |1,50 $ |30 $
+|===
+
+Une image 1K fait 1 120 jetons (0,0336 $), ce que la réponse enregistrée de NB3 confirme.
+Un appel sans image (`NoImage`) a été facturé : KaID le garde avec son étape, sauf si l'étape disparaît parce que tous ses appels ont échoué.
+
 == Points non vérifiés
 
 * `store: false`, qui désactiverait le stockage des requêtes par Google pour les nouveaux projets payants, n'a pas été essayé.

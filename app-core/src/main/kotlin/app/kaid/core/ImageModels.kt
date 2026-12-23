@@ -20,6 +20,7 @@ public enum class Tool {
  * @property transparent Whether it can draw on a transparent background (a PNG with an alpha channel).
  * @property maxReferences How many images it can be given with a prompt (the references, and the images of the context).
  * @property tools The tools that it offers.
+ * @property price What its tokens cost.
  */
 public data class ImageModel(
     val id: String,
@@ -30,10 +31,17 @@ public data class ImageModel(
     val transparent: Boolean,
     val maxReferences: Int,
     val tools: Set<Tool>,
+    val price: Price,
     val aspectRatios: List<String> = ImageModels.aspectRatios,
 ) {
     public fun offers(tool: Tool): Boolean = tool in tools
 }
+
+/**
+ * What the tokens of a model cost, in US dollars for a million, at the standard tier of the Gemini API (Google's pricing page, December 2026):
+ * those that are sent (text or images), those that the model writes or thinks, and those of the images it draws.
+ */
+public data class Price(val input: Double, val textOutput: Double, val imageOutput: Double)
 
 /** The models that KaID offers: the Nano Banana models of the Gemini API that make images. */
 public object ImageModels {
@@ -76,6 +84,7 @@ public object ImageModels {
         transparent = true,
         maxReferences = 14,
         tools = Tool.entries.toSet(),
+        price = Price(input = 1.50, textOutput = 7.50, imageOutput = 30.00),
     )
 
     public val nanoBanana21: ImageModel = ImageModel(
@@ -87,6 +96,7 @@ public object ImageModels {
         transparent = false,
         maxReferences = 14,
         tools = setOf(Tool.Variation, Tool.MaskEdit),
+        price = Price(input = 1.50, textOutput = 7.50, imageOutput = 30.00),
     )
 
     public val nanoBanana2Lite: ImageModel = ImageModel(
@@ -98,6 +108,7 @@ public object ImageModels {
         transparent = false,
         maxReferences = 3,
         tools = setOf(Tool.Variation, Tool.MaskEdit),
+        price = Price(input = 0.25, textOutput = 1.50, imageOutput = 30.00),
     )
 
     public val all: List<ImageModel> = listOf(nanoBanana3, nanoBanana21, nanoBanana2Lite)
