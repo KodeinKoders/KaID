@@ -47,6 +47,7 @@ Rename, duplicate or delete a node from its right-click menu; an image of a stri
 
 Every tool is set up in the project's window, from the bar of the actions over the image: the composer under the strip takes what it needs, and ⌘↩ in its field runs it.
 The right panel keeps its tabs, and no tool opens a window of its own.
+Its parameters are the tool's: those the tool sets are greyed, with the value it takes (Nano Banana 3 and the image's format for the layers, the objects and an upscale, whose size is chosen there).
 Escape, a second click on the tool, or another image goes back to a variation.
 
 * *Edit with a mask*: the image in the centre becomes the mask's canvas.

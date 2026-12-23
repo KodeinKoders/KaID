@@ -319,6 +319,7 @@ internal fun <T> ChoiceRow(
                         .border(1.dp, if (chosen) KaidColors.Accent else colors.control, shape)
                         .hoverable(source)
                         .clickable(source, null, enabled = enabled, role = Role.RadioButton) { onSelect(option) }
+                        .semantics { this.selected = chosen }
                         .padding(horizontal = padding),
                     contentAlignment = Alignment.Center,
                 ) {

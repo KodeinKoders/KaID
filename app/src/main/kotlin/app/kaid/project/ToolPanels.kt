@@ -52,9 +52,6 @@ import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 
-/** The upscaling's targets: the longer side of each size. */
-internal val UpscaleSides = mapOf("2K" to 2048, "4K" to 4096, "8K" to 8192)
-
 /**
  * Writes each of [images] (layers, objects) as a PNG file of a folder that the user chooses, named after [names] and numbered in their order
  * ("01 Arrière-plan.png"…): layers keep their stacking, the background first, objects the order of their list.

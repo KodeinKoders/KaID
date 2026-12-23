@@ -229,6 +229,11 @@ internal interface Strings {
     val maskEditorTitle: String
     val maskEditText: String
     val backToVariation: String
+    fun paramsOfTool(tool: String): String
+    val setByTool: String
+    val formatOfImage: String
+    val upscaleSizes: String
+    val noReferencesForTool: String
     fun maskEditorSubtitle(node: String, model: String): String
     val brush: String
     val rectangle: String
@@ -612,6 +617,11 @@ internal object French : Strings {
     override val maskEditorTitle = "Éditer avec un masque"
     override val maskEditText = "Dessine la zone sur l'image, puis dis ce qui doit y changer."
     override val backToVariation = "Revenir à une variation"
+    override fun paramsOfTool(tool: String) = "Paramètres de « $tool » : ce qui est grisé est fixé par l'outil."
+    override val setByTool = "Fixé par l'outil"
+    override val formatOfImage = "L'outil garde le format de l'image"
+    override val upscaleSizes = "Plus grande que l'image seulement, et 8K depuis une image d'au moins 2K"
+    override val noReferencesForTool = "Cet outil n'en envoie pas : elles restent pour la prochaine variation."
     override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
     override val brush = "Pinceau"
     override val rectangle = "Rectangle"
@@ -993,6 +1003,11 @@ internal object English : Strings {
     override val maskEditorTitle = "Edit with a mask"
     override val maskEditText = "Draw the zone on the image, then say what should change in it."
     override val backToVariation = "Back to a variation"
+    override fun paramsOfTool(tool: String) = "Parameters of “$tool”: what is greyed is set by the tool."
+    override val setByTool = "Set by the tool"
+    override val formatOfImage = "The tool keeps the format of the image"
+    override val upscaleSizes = "Larger than the image only, and 8K from an image of 2K at least"
+    override val noReferencesForTool = "This tool sends none: they stay for the next variation."
     override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"
     override val brush = "Brush"
     override val rectangle = "Rectangle"

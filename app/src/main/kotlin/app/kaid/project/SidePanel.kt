@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +85,18 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
         VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 when (ui.tab) {
-                    SideTab.Params -> ParamsTab(ui.params, onChange = { ui.params = it }, store = store)
+                    SideTab.Params -> {
+                        // The parameters of the action set up: those it fixes greyed, with the value its call takes.
+                        val action = ui.actionOn(selection)
+                        val setup = ui.toolParams(action, selection?.image)
+                        if (action != null) {
+                            Text(strings.paramsOfTool(toolTitle(action.tool, strings)), color = colors.muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 12.dp))
+                        }
+                        ParamsTab(
+                            setup.params, onChange = { ui.changeToolParams(action, setup.params, it) }, store = store,
+                            fixed = setup.fixed, disabledSizes = setup.disabledSizes,
+                        )
+                    }
                     SideTab.Thoughts -> ThoughtsTab(selection, ui, store, calls)
                     SideTab.Info -> InfoTab(project, selection, store)
                 }
@@ -123,12 +135,21 @@ private fun Tabs(ui: ProjectUi) {
  * transparency, which a model offers or not; and, with the project's [store], the reference images.
  */
 @Composable
-internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Boolean = false, store: ProjectStore? = null) {
+internal fun ParamsTab(
+    params: Params,
+    onChange: (Params) -> Unit,
+    compact: Boolean = false,
+    store: ProjectStore? = null,
+    fixed: Set<Param> = emptySet(),
+    disabledSizes: Set<String>? = null,
+) {
     val colors = Kaid.colors
     val s = strings
     val model = ImageModels.of(params.model)
+    // What the action fixes is greyed, and cannot be chosen.
+    fun shade(param: Param) = Modifier.alpha(if (param in fixed) 0.45f else 1f)
     FieldLabel(s.model)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(shade(Param.Model), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (candidate in ImageModels.all) {
             val selected = candidate.id == model.id
             val shape = RoundedCornerShape(4.dp)
@@ -138,7 +159,7 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
                     .height(32.dp)
                     .background(if (selected) colors.selection else colors.background, shape)
                     .border(1.dp, if (selected) KaidColors.Accent else colors.control, shape)
-                    .clickable { onChange(params.forModel(candidate)) }
+                    .clickable(enabled = Param.Model !in fixed) { onChange(params.forModel(candidate)) }
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -159,7 +180,7 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
         Pills(
             listOf(false, true), portrait,
             onSelect = { high ->
-                if (high != portrait) {
+                if (high != portrait && Param.Format !in fixed) {
                     portrait = high
                     // The same shape the other way round; 21:9, which has no high one, becomes the nearest, 9:16.
                     val other = ImageModels.flipped(params.aspectRatio).takeIf { it in model.aspectRatios }
@@ -168,39 +189,66 @@ internal fun ParamsTab(params: Params, onChange: (Params) -> Unit, compact: Bool
                 }
             },
             label = { if (it) s.portrait else s.landscape },
-            modifier = Modifier.padding(bottom = 6.dp),
+            modifier = shade(Param.Format).padding(bottom = 6.dp),
         )
     }
     ChoiceRow(
         shown, params.aspectRatio, { onChange(params.copy(aspectRatio = it)) }, Modifier.fillMaxWidth(),
         fill = true, minWidth = 0.dp, padding = 0.dp,
-        disabled = shown.filter { it !in model.aspectRatios }.toSet(), disabledHint = s.noSuchFormat,
+        disabled = if (Param.Format in fixed) shown.toSet() else shown.filter { it !in model.aspectRatios }.toSet(),
+        disabledHint = if (Param.Format in fixed) s.formatOfImage else s.noSuchFormat,
     )
     Spacer(Modifier.height(14.dp))
     FieldLabel(s.resolution)
     val sizes = listOf("1K", "2K", "4K", "8K")
     ChoiceRow(
         sizes, params.imageSize, { onChange(params.copy(imageSize = it)) }, fill = true, height = 28.dp,
-        disabled = sizes.filter { it !in model.sizes }.toSet(), disabledHint = s.modelRequired(ImageModels.nanoBanana3.label),
+        disabled = when {
+            Param.Size in fixed -> sizes.toSet()
+            disabledSizes != null -> disabledSizes
+            else -> sizes.filter { it !in model.sizes }.toSet()
+        },
+        disabledHint = when {
+            Param.Size in fixed -> s.setByTool
+            disabledSizes != null -> s.upscaleSizes
+            else -> s.modelRequired(ImageModels.nanoBanana3.label)
+        },
     )
     if (model.thinkingLevels.isNotEmpty()) {
         Spacer(Modifier.height(14.dp))
         FieldLabel(s.thinkingLevel)
-        ChoiceRow(model.thinkingLevels, params.thinkingLevel, { onChange(params.copy(thinkingLevel = it)) }, fill = true, height = 28.dp)
+        ChoiceRow(
+            model.thinkingLevels, params.thinkingLevel, { onChange(params.copy(thinkingLevel = it)) }, fill = true, height = 28.dp,
+            disabled = if (Param.Thinking in fixed) model.thinkingLevels.toSet() else emptySet(), disabledHint = s.setByTool,
+        )
     }
     Spacer(Modifier.height(18.dp))
-    ToggleRow(
-        s.showThoughts, s.showThoughtsSub, params.includeThoughts, { onChange(params.copy(includeThoughts = it)) },
-        extra = if (params.includeThoughts && params.thinkingLevel != "high") s.thoughtsOnlyHigh else null,
-    )
+    Box(shade(Param.Thoughts)) {
+        ToggleRow(
+            s.showThoughts, s.showThoughtsSub, params.includeThoughts, { onChange(params.copy(includeThoughts = it)) },
+            enabled = Param.Thoughts !in fixed,
+            extra = if (Param.Thoughts !in fixed && params.includeThoughts && params.thinkingLevel != "high") s.thoughtsOnlyHigh else null,
+        )
+    }
     Spacer(Modifier.height(12.dp))
-    ToggleRow(
-        s.transparentBackground, s.transparentSub, params.transparent, { onChange(params.copy(transparent = it)) }, enabled = model.transparent,
-        extra = if (model.transparent) null else s.modelRequired(ImageModels.nanoBanana3.label),
-    )
+    Box(shade(Param.Transparent)) {
+        ToggleRow(
+            s.transparentBackground, s.transparentSub, params.transparent, { onChange(params.copy(transparent = it)) },
+            enabled = model.transparent && Param.Transparent !in fixed,
+            extra = if (model.transparent || Param.Transparent in fixed) null else s.modelRequired(ImageModels.nanoBanana3.label),
+        )
+    }
     if (store != null) {
         Spacer(Modifier.height(18.dp))
-        References(params, onChange, store)
+        if (Param.References in fixed) {
+            // The action sends no reference: those chosen stay for the next variation.
+            Column(shade(Param.References)) {
+                FieldLabel(s.references)
+                Text(s.noReferencesForTool, color = colors.muted, fontSize = 12.sp)
+            }
+        } else {
+            References(params, onChange, store)
+        }
     }
 }
 

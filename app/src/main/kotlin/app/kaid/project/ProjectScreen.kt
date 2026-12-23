@@ -276,6 +276,7 @@ internal class WindowImageActions(private val ui: ProjectUi) : ImageActions {
         // The composer sets it up: a variation is its own, the others are set up in it (and a mask on the stage). The mask's keys are its tools':
         // its prompt does not take the focus.
         ui.action = if (tool == Tool.Variation) null else ImageAction(tool, ImageRef(node.id, image.id))
+        ui.upscaleTarget = null
         if (tool != Tool.MaskEdit) ui.focusPrompt++
     }
 

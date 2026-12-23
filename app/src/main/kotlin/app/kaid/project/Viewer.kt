@@ -143,7 +143,7 @@ internal fun Viewer(
                 Box(Modifier.weight(1f).fillMaxWidth().background(colors.stage), contentAlignment = Alignment.Center) { app.kaid.ui.Spinner(28.dp) }
             } else {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
-                val params = ui.maskParams()
+                val params = ui.toolParams(maskAction, selection.image).params
                 app.kaid.mask.MaskStage(
                     editor, params, ui.segmentationThinking, { ui.segmentationThinking = it },
                     onFindObject = { x, y -> app.kaid.mask.findObject(editor, ui, maskAction.ref, params, x, y, scope) },

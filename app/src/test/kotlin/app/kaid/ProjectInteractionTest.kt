@@ -25,6 +25,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.test.onRoot
@@ -98,6 +99,11 @@ class ProjectInteractionTest {
         // A save that was on its way may still write while the folder goes: it is a temporary one, what is left of it does not matter.
         runCatching { folder.parent.deleteRecursively() }
     }
+
+    /** The choice of a ChoiceRow that is chosen: its cell says it is selected. */
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertIsSelectedChoice() = assert(
+        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isSelected()) or androidx.compose.ui.test.isSelected(),
+    )
 
     private fun screen(test: androidx.compose.ui.test.ComposeUiTest) = test.setContent {
         KaidTheme(dark = true) {
@@ -610,15 +616,15 @@ class ProjectInteractionTest {
 
     @Test
     // A window as big as the renders': the tool's panel is on the right of the stage.
-    fun theThinkingLevelOfASegmentationIsChosenInTheComposer() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun theThinkingLevelOfASegmentationIsChosenInTheRightPanel() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         screen(this)
         onNodeWithText(French.segment).performClick()
         waitForIdle()
-        // In the composer, beside the panel's own.
-        val composer = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.ACTION_COMPOSER))
-        onNode(hasText(French.thinkingLevel) and composer).assertExists()
-        onNode(hasText("high") and composer).performClick()
+        // The panel's, which shows the segmentation's own level, minimal by default.
+        onNodeWithText(French.thinkingLevel).assertExists()
+        onNodeWithText("minimal").assertIsSelectedChoice()
+        onNodeWithText("high").performClick()
         waitForIdle()
         assertEquals("high", ui.segmentationThinking)
         bodies.clear()
@@ -626,6 +632,42 @@ class ProjectInteractionTest {
         waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
         assertTrue(bodies.single().contains("\"thinkingLevel\":\"HIGH\""))
         assertEquals("high", session.project.value[sample.strip]!!.frames.last().params.thinkingLevel)
+    }
+
+    @Test
+    // The window as big as the renders'.
+    fun theRightPanelShowsTheParametersOfTheToolAndGreysThoseItSets() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        ui.params = ui.params.copy(thinkingLevel = "minimal")
+        screen(this)
+        onNodeWithText("high").assertIsEnabled()
+        // The layers think at the highest, on Nano Banana 3, with no reference: greyed, with what the call takes.
+        onNodeWithText(French.layers).performClick()
+        waitForIdle()
+        onNodeWithText(French.paramsOfTool(French.layersTitle)).assertExists()
+        onNodeWithText("high").assertIsNotEnabled()
+        onNodeWithText("high").assertIsSelectedChoice()
+        onNodeWithText(French.noReferencesForTool).assertExists()
+        assertEquals("minimal", ui.params.thinkingLevel, "The panel's level stays for the variations")
+        // An upscale: its size is chosen in the panel, among those that enlarge the image (1920 × 1080: 2K and 4K).
+        onNodeWithText(French.upscale).performClick()
+        waitForIdle()
+        onNodeWithText(French.paramsOfTool(French.upscaleTitle)).assertExists()
+        onNodeWithText(French.runUpscale("2K")).assertExists()
+        onNodeWithText("1K").assertIsNotEnabled()
+        onNodeWithText("8K").assertIsNotEnabled()
+        onNodeWithText("4K").performClick()
+        waitForIdle()
+        assertEquals("4K", ui.upscaleTarget)
+        bodies.clear()
+        onNodeWithText(French.runUpscale("4K")).performClick()
+        waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
+        assertTrue(bodies.single().contains("\"imageSize\":\"4K\""), bodies.single().takeLast(300))
+        // Back to a variation, the panel is the panel's again.
+        waitForIdle()
+        assertEquals(null, ui.action)
+        onNodeWithText(French.paramsOfTool(French.upscaleTitle)).assertDoesNotExist()
+        onNodeWithText("high").assertIsEnabled()
     }
 
     @Test

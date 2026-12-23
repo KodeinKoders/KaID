@@ -241,13 +241,15 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
     val source = selection.image ?: return
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var details by remember(action) { mutableStateOf("") }
-    val (title, text) = when (action.tool) {
-        app.kaid.core.Tool.MaskEdit -> s.maskEditorTitle to s.maskEditText
-        app.kaid.core.Tool.Layers -> s.layersTitle to s.layersText
-        app.kaid.core.Tool.Segmentation -> s.segmentationTitle to s.segmentationText
-        else -> s.upscaleTitle to s.upscaleText
+    val title = toolTitle(action.tool, s)
+    val text = when (action.tool) {
+        app.kaid.core.Tool.MaskEdit -> s.maskEditText
+        app.kaid.core.Tool.Layers -> s.layersText
+        app.kaid.core.Tool.Segmentation -> s.segmentationText
+        else -> s.upscaleText
     }
-    val nb3 = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3)
+    // Its parameters are the right panel's, as the action sets them (toolParams).
+    val setup = ui.toolParams(action, source)
     // Once it runs, the composer is a variation's again, from the new frame that the call makes.
     fun started(placed: app.kaid.core.Placement.Target?) {
         placed ?: return
@@ -297,28 +299,21 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
                         val mask = editor ?: return@PromptField
                         val prompt = ui.prompt
                         scope.launch {
-                            if (app.kaid.mask.applyMask(mask, ui, action.ref, ui.maskParams(), prompt, ui.versions)) ui.prompt = ""
+                            if (app.kaid.mask.applyMask(mask, ui, action.ref, setup.params, prompt, ui.versions)) ui.prompt = ""
                         }
                     },
                 )
             }
             app.kaid.core.Tool.Layers, app.kaid.core.Tool.Segmentation -> {
                 val layers = action.tool == app.kaid.core.Tool.Layers
-                if (!layers) {
-                    // Its own level, minimal by default, rather than the panel's: the layers keep the highest (they draw what is hidden).
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(s.thinkingLevel, color = colors.muted, fontSize = 12.sp)
-                        app.kaid.ui.ChoiceRow(app.kaid.core.ImageModels.nanoBanana3.thinkingLevels, ui.segmentationThinking, { ui.segmentationThinking = it }, height = 26.dp)
-                    }
-                    Text(s.segmentationHint, color = colors.faint, fontSize = 11.sp)
-                }
+                if (!layers) Text(s.segmentationHint, color = colors.faint, fontSize = 11.sp)
                 PromptField(
                     details, { details = it }, s.instructionsPlaceholder, s.run, enabled = true, focus = focus,
                     onRun = {
                         val request = if (layers) {
-                            app.kaid.core.Action.Layers(action.ref.node, source.id, details.trim(), nb3)
+                            app.kaid.core.Action.Layers(action.ref.node, source.id, details.trim(), setup.params)
                         } else {
-                            app.kaid.core.Action.Segmentation(action.ref.node, source.id, details.trim(), nb3.copy(thinkingLevel = ui.segmentationThinking))
+                            app.kaid.core.Action.Segmentation(action.ref.node, source.id, details.trim(), setup.params)
                         }
                         started(ui.session.start(request, 1, title = if (layers) s.layersFrame else s.objectsFrame))
                     },
@@ -326,23 +321,18 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
             }
             else -> {
                 val longer = maxOf(source.width, source.height)
-                var target by remember(action) { mutableStateOf(UpscaleSides.entries.firstOrNull { it.value > longer }?.key ?: "4K") }
-                val disabled = buildSet {
-                    // 8K from an image under 2K would invent too much: the API refuses it (the deviations' file says why).
-                    if (longer < 2048) add("8K")
-                    UpscaleSides.forEach { (k, v) -> if (v <= longer) add(k) }
-                }
+                // Its size is chosen in the right panel.
+                val target = setup.params.imageSize
+                val disabled = setup.disabledSizes.orEmpty()
                 val factor = (UpscaleSides[target] ?: 4096).toDouble() / longer
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(s.targetSize, color = colors.muted, fontSize = 12.sp)
-                    app.kaid.ui.ChoiceRow(UpscaleSides.keys.toList(), target, { target = it }, height = 28.dp, disabled = disabled, disabledHint = s.upscale8kNeeds2k)
                     Text(
                         s.upscaleNote(source.width, source.height, (source.width * factor).toInt(), (source.height * factor).toInt()),
                         color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     KaidButton(
                         s.runUpscale(target),
-                        onClick = { started(ui.session.start(app.kaid.core.Action.Upscale(action.ref.node, source.id, nb3.copy(imageSize = target)), 1)) },
+                        onClick = { started(ui.session.start(app.kaid.core.Action.Upscale(action.ref.node, source.id, setup.params), 1)) },
                         primary = true, enabled = target !in disabled, height = 30.dp,
                     )
                 }
@@ -350,6 +340,15 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
             }
         }
     }
+}
+
+/** The name of [tool], over its composer and its parameters. */
+internal fun toolTitle(tool: app.kaid.core.Tool, s: Strings): String = when (tool) {
+    app.kaid.core.Tool.Variation -> s.variation
+    app.kaid.core.Tool.MaskEdit -> s.maskEditorTitle
+    app.kaid.core.Tool.Layers -> s.layersTitle
+    app.kaid.core.Tool.Segmentation -> s.segmentationTitle
+    app.kaid.core.Tool.Upscaling -> s.upscaleTitle
 }
 
 /** The tag of the composer of an action, for the tests. */

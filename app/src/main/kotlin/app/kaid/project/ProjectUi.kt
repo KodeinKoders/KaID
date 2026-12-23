@@ -172,6 +172,9 @@ internal class ProjectUi(val session: ProjectSession) {
      */
     var action by mutableStateOf<ImageAction?>(null)
 
+    /** The size that an upscale ([action]) makes, chosen in the right panel; null for the first that enlarges the image ([toolParams]). */
+    var upscaleTarget by mutableStateOf<String?>(null)
+
     /** The mask of the mask edit ([action]), once its image is decoded: drawn on the stage, sent by the composer. */
     var mask by mutableStateOf<app.kaid.mask.MaskEditorState?>(null)
 
@@ -185,9 +188,6 @@ internal class ProjectUi(val session: ProjectSession) {
         if (selection.node.id != action.ref.node || image.id != action.ref.image) return null
         return action.takeIf { ImageModels.of(params.model).offers(it.tool) }
     }
-
-    /** The parameters of a mask edit: the panel's, for its model. */
-    fun maskParams(): Params = params.forModel(ImageModels.of(params.model))
 
     /** The mask of [selection]'s mask edit, once it is decoded. */
     fun maskOn(selection: Resolved?): app.kaid.mask.MaskEditorState? = mask.takeIf { actionOn(selection)?.tool == app.kaid.core.Tool.MaskEdit }
