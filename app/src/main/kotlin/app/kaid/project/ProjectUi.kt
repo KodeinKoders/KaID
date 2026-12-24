@@ -8,6 +8,7 @@ import app.kaid.core.Action
 import app.kaid.core.Frame
 import app.kaid.core.Image
 import app.kaid.core.ImageId
+import app.kaid.core.Formats
 import app.kaid.core.ImageModels
 import app.kaid.core.Node
 import app.kaid.core.NodeId
@@ -245,6 +246,26 @@ internal class ProjectUi(val session: ProjectSession) {
         expanded = expanded + project.ancestors(n.id).map { it.id }
         // The node's parameters, but the files of the prompt being written, which stay with it.
         lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)).copy(files = params.files) }
+    }
+
+    /**
+     * Gives the panel the format of the image of [selection], so that a variation keeps it unless the user chooses another: the format it was
+     * asked at, when it is of it (an API's format within [ASKED_FORMAT] that is the nearest to it, as the API rounds the sides of its images; a
+     * custom one within [Formats.SAME_FORMAT]); else the one of its pixels ([formatOf]), written as a custom format when the API has none such (a
+     * 63:88 card of 800 × 1120 with a bleed of 40 pixels, 880 × 1200, is 11:15). Nothing changes for a format that the model does not have.
+     */
+    fun takeFormatOf(selection: Resolved) {
+        val image = selection.image ?: return
+        val asked = (image.params ?: selection.frame?.params ?: selection.turnOf(image)?.params)?.aspectRatio
+        val value = asked?.let(Formats::valueOf)
+        val ofTheApi = asked != null && value != null && !Formats.isCustom(asked) &&
+            kotlin.math.abs(image.width.toDouble() / image.height / value - 1) <= ASKED_FORMAT &&
+            formatOf(image.width, image.height, nearestOnly = true) == asked
+        val format = if (ofTheApi) asked else formatOf(image.width, image.height, listOfNotNull(asked, params.aspectRatio, customFormat))
+        if (format == params.aspectRatio) return
+        if (format !in ImageModels.of(params.model).aspectRatios && !Formats.isCustom(format)) return
+        params = params.copy(aspectRatio = format)
+        if (Formats.isCustom(format)) customFormat = format
     }
 
     private fun lastParams(node: Node): Params? = node.frames.lastOrNull()?.params ?: node.turns.lastOrNull()?.params
@@ -529,6 +550,9 @@ internal fun Project.continuationOf(node: Node, image: Image?): app.kaid.core.Co
 
 /** The custom format that the panel offers until the user writes one: a poker card, 63 × 88 mm. */
 internal const val DEFAULT_CUSTOM_FORMAT: String = "63:88"
+
+/** How far an image may be from the API's format it was asked at and still be of it: the API rounds its sides (NB2 Lite's 1:8 is 352 × 2928). */
+private const val ASKED_FORMAT = 0.04
 
 /**
  * How an outpainting makes the frame of an image bigger: by [horizontal] and [vertical], in percents of the image's sides or in its [pixels], the

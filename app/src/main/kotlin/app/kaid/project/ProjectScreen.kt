@@ -84,6 +84,8 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
         if (ui.node == null && !ui.drafting) ui.select(project.roots.firstOrNull()?.id, project) else ui.ensureSelection(project)
     }
     val selection = ui.resolve(project)
+    // The panel's format follows the image shown, when another is (a click, the keys, the first image of a new frame).
+    LaunchedEffect(selection?.image?.id) { selection?.let(ui::takeFormatOf) }
     // The action set up on an image lasts while that image is selected and the panel's model offers it; a mask edit decodes its image first.
     val action = ui.actionOn(selection)
     LaunchedEffect(action) {

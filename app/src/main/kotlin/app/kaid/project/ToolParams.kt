@@ -45,16 +45,17 @@ internal fun upscaleDefault(longer: Int): String = UpscaleSides.entries.firstOrN
 
 /**
  * The format of an image of [width] × [height], which a mask edit, the layers, the objects keep: a format of the models that it is of; else the
- * first custom format of [custom] that it is of (the panel's, the last one written); else its own proportion, `53:74`.
+ * first custom format of [custom] that it is of (the panel's, the last one written); else its own proportion, `53:74`. With [nearestOnly], the
+ * format of the models that is the nearest, whatever its distance.
  */
-internal fun formatOf(width: Int, height: Int, custom: List<String> = emptyList()): String {
+internal fun formatOf(width: Int, height: Int, custom: List<String> = emptyList(), nearestOnly: Boolean = false): String {
     if (width <= 0 || height <= 0) return ImageModels.DEFAULT_ASPECT_RATIO
     val ratio = width.toDouble() / height
     val nearest = (ImageModels.shapes + ImageModels.shapes.map(ImageModels::flipped)).distinct().minBy { shape ->
         val (w, h) = shape.split(':').map(String::toDouble)
         abs(ln(w / h / ratio))
     }
-    if (Formats.matches(width, height, nearest)) return nearest
+    if (nearestOnly || Formats.matches(width, height, nearest)) return nearest
     custom.firstOrNull { Formats.isCustom(it) && Formats.matches(width, height, it) }?.let { return it }
     tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
     val d = gcd(width, height)

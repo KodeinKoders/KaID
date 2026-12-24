@@ -775,6 +775,45 @@ class ProjectInteractionTest {
         assertEquals(plan, frame.outpaint)
         assertEquals(plan.width to plan.height, frame.versions.single().let { it.width to it.height })
         assertEquals(null, ui.action)
+        // The panel takes the format of the image shown: the new frame's, then, back on the strip's first image, its own.
+        waitForIdle()
+        assertEquals("1:1", ui.params.aspectRatio)
+        val strip = session.project.value[sample.strip]!!
+        ui.select(strip.id)
+        ui.selectFrame(strip.frames.first().id)
+        waitForIdle()
+        val first = ui.resolve(session.project.value)!!.image!!
+        assertEquals(app.kaid.project.formatOf(first.width, first.height), ui.params.aspectRatio)
+    }
+
+    @Test
+    fun thePanelTakesTheFormatOfTheImageShownWrittenAsACustomOneWhenTheApiHasNone() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        // An image of 880 × 1200, a 63:88 card with a bleed: 11:15.
+        val bytes = java.io.ByteArrayOutputStream().also {
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(880, 1200, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", it)
+        }.toByteArray()
+        val file = kotlinx.coroutines.runBlocking { session.writeFile(bytes) }
+        val card = app.kaid.core.Image(app.kaid.core.ImageId.random(), file, 880, 1200)
+        // NB2 Lite's 1:8, 3.8 % off: of the format it was asked at.
+        val tall = app.kaid.core.Image(app.kaid.core.ImageId.random(), file, 352, 2928)
+        val root = session.project.value.roots.first().id
+        session.update { project ->
+            project.copy(nodes = project.nodes.map { node ->
+                if (node.id != root) node else node.copy(turns = node.turns + app.kaid.core.Turn(app.kaid.core.StepId.random(), "a card", app.kaid.core.Params(aspectRatio = "63:88"), 1, listOf(card)) +
+                    app.kaid.core.Turn(app.kaid.core.StepId.random(), "a ribbon", app.kaid.core.Params(aspectRatio = "1:8"), 1, listOf(tall)))
+            })
+        }
+        ui.select(root)
+        ui.params = ui.params.copy(aspectRatio = "63:88")
+        screen(this)
+        ui.selectRootImage(card.id)
+        waitForIdle()
+        assertEquals("11:15", ui.params.aspectRatio)
+        assertEquals("11:15", ui.customFormat)
+        ui.selectRootImage(tall.id)
+        waitForIdle()
+        assertEquals("1:8", ui.params.aspectRatio)
+        assertEquals("11:15", ui.customFormat, "the custom format written stays")
     }
 
     @Test
