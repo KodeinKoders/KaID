@@ -182,6 +182,24 @@ class GeneratorTest {
     }
 
     @Test
+    fun anOutpaintingSendsItsCanvasAndItsMaskToNanoBanana3() {
+        val photo = Image(ImageId.random(), png(864, 1152), 864, 1152)
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", Params(), 1, listOf(photo)))
+        val plan = Outpainting.plan(864, 1152, 648, 0, Anchor.Left)!!
+        val composition = Outpainting.compose(java.nio.file.Files.readAllBytes(store.image(photo.file)), plan)
+        val request = generator.request(project, Action.Outpaint(root, photo.id, "a beach", Params(aspectRatio = "16:9", imageSize = "4K"), plan, composition))
+        assertNull(request.aspectRatio)
+        assertEquals("2K", request.imageSize)
+        val parts = request.contents.single().parts
+        assertEquals(listOf("BASE_IMAGE", "MASK"), parts.take(2).map { (it as Part.Blob).referenceType })
+        assertEquals(1512 to 1152, Generator.imageSize((parts[0] as Part.Blob).bytes))
+        assertEquals("${Generator.OUTPAINT_INSTRUCTION}\n\na beach", (parts.last() as Part.Text).text)
+        // Only Nano Banana 3 takes a mask.
+        val lite = runCatching { generator.request(project, Action.Outpaint(root, photo.id, "", Params(model = ImageModels.nanoBanana2Lite.id), plan, composition)) }
+        assertTrue(lite.isFailure)
+    }
+
+    @Test
     fun aTextThatIsNotUtf8GoesAllTheSame() {
         // "café" in Latin-1: its é is not UTF-8.
         val latin = PromptFile(store.writeImage(byteArrayOf(0x63, 0x61, 0x66, 0xE9.toByte()), "csv"), "menu.csv", "text/csv")

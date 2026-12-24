@@ -85,6 +85,16 @@ internal fun ProjectUi.toolParams(action: ImageAction?, source: Image?): ToolPar
             nb3Tool + Param.Thinking + Param.Transparent,
         )
         Tool.Segmentation -> ToolParams(nb3.copy(thinkingLevel = segmentationThinking, transparent = true), nb3Tool + Param.Transparent)
+        Tool.Outpaint -> {
+            // Nano Banana 3 (the only one with a mask), at the format and the size of the new frame; with the prompt's files.
+            val plan = outpaint.plan(source.width, source.height)
+            val frame = plan?.let { formatOf(it.width, it.height, listOf(params.aspectRatio, customFormat)) } ?: own
+            val size = plan?.let { Formats.sizeOf(it.width, it.height) } ?: params.imageSize
+            ToolParams(
+                params.forModel(ImageModels.nanoBanana3).copy(aspectRatio = frame, imageSize = size, transparent = false),
+                setOf(Param.Model, Param.Format, Param.Size, Param.Transparent),
+            )
+        }
         else -> {
             val longer = maxOf(source.width, source.height)
             ToolParams(
@@ -112,5 +122,10 @@ internal fun ProjectUi.changeToolParams(action: ImageAction?, before: Params, af
             params = params.copy(imageSize = after.imageSize, includeThoughts = after.includeThoughts)
         }
         Tool.Upscaling -> upscaleTarget = after.imageSize
+        // The level and the thoughts are the panel's, when its model takes that level.
+        Tool.Outpaint -> params = params.copy(
+            includeThoughts = after.includeThoughts,
+            thinkingLevel = after.thinkingLevel?.takeIf { it in ImageModels.of(params.model).thinkingLevels } ?: params.thinkingLevel,
+        )
     }
 }

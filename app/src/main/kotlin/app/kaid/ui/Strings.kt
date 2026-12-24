@@ -302,6 +302,19 @@ internal interface Strings {
     fun layersOf(number: Int): String
     fun objectsOf(number: Int): String
     val upscaleTitle: String
+    val outpaint: String
+    val outpaintText: String
+    val outpaintFrame: String
+    val outpaintHorizontal: String
+    val outpaintVertical: String
+    val outpaintAnchor: String
+    val outpaintToFormat: String
+    fun outpaintSize(width: Int, height: Int, newWidth: Int, newHeight: Int): String
+    fun outpaintSent(width: Int, height: Int): String
+    val outpaintNothing: String
+    val outpaintTooElongated: String
+    val outpaintPlaceholder: String
+    fun runOutpaint(versions: Int): String
     val upscaleText: String
     val before: String
     val after: String
@@ -420,6 +433,7 @@ internal object French : Strings {
         Operation.Layers -> "Couches"
         Operation.Segmentation -> "Segmentation"
         Operation.Upscaling -> "Upscaling"
+        Operation.Outpaint -> "Extension du cadre"
         Operation.Import -> "Import"
     }
 
@@ -704,6 +718,19 @@ internal object French : Strings {
     override fun layersOf(number: Int) = "Couches de l'image $number"
     override fun objectsOf(number: Int) = "Objets de l'image $number"
     override val upscaleTitle = "Upscaling"
+    override val outpaint = "Étendre le cadre"
+    override val outpaintText = "Le modèle dessine ce qui est hors du cadre ; l'image reste telle qu'elle est"
+    override val outpaintFrame = "Cadre étendu"
+    override val outpaintHorizontal = "Largeur"
+    override val outpaintVertical = "Hauteur"
+    override val outpaintAnchor = "Place de l'image dans le nouveau cadre"
+    override val outpaintToFormat = "Jusqu'au format"
+    override fun outpaintSize(width: Int, height: Int, newWidth: Int, newHeight: Int) = "$width × $height → $newWidth × $newHeight"
+    override fun outpaintSent(width: Int, height: Int) = "envoyé en $width × $height : une image de base fait 2K au plus"
+    override val outpaintNothing = "Ajoute de la largeur ou de la hauteur"
+    override val outpaintTooElongated = "Plus allongé que 8:1 : l'API ne le prend pas"
+    override val outpaintPlaceholder = "Ce qu'il y a hors du cadre (facultatif)"
+    override fun runOutpaint(versions: Int) = if (versions == 1) "Étendre" else "Étendre · $versions versions"
     override val upscaleText = "Agrandit l'image sans prompt, jusqu'en 8K."
     override val before = "Avant"
     override val after = "Après"
@@ -824,6 +851,7 @@ internal object English : Strings {
         Operation.Layers -> "Layers"
         Operation.Segmentation -> "Segmentation"
         Operation.Upscaling -> "Upscaling"
+        Operation.Outpaint -> "Frame extension"
         Operation.Import -> "Import"
     }
 
@@ -1104,6 +1132,19 @@ internal object English : Strings {
     override fun layersOf(number: Int) = "Layers of image $number"
     override fun objectsOf(number: Int) = "Objects of image $number"
     override val upscaleTitle = "Upscaling"
+    override val outpaint = "Extend the frame"
+    override val outpaintText = "The model draws what is out of the frame; the image stays as it is"
+    override val outpaintFrame = "Extended frame"
+    override val outpaintHorizontal = "Width"
+    override val outpaintVertical = "Height"
+    override val outpaintAnchor = "Place of the image in the new frame"
+    override val outpaintToFormat = "Up to the format"
+    override fun outpaintSize(width: Int, height: Int, newWidth: Int, newHeight: Int) = "$width × $height → $newWidth × $newHeight"
+    override fun outpaintSent(width: Int, height: Int) = "sent at $width × $height: a base image is 2K at most"
+    override val outpaintNothing = "Add some width or height"
+    override val outpaintTooElongated = "More elongated than 8:1: the API does not take it"
+    override val outpaintPlaceholder = "What is out of the frame (optional)"
+    override fun runOutpaint(versions: Int) = if (versions == 1) "Extend" else "Extend · $versions versions"
     override val upscaleText = "Enlarges the image without a prompt, up to 8K."
     override val before = "Before"
     override val after = "After"

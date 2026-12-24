@@ -175,6 +175,7 @@ public class ProjectSession(
                     prompt = action.prompt,
                     params = action.params,
                     mask = mask,
+                    outpaint = (action as? Action.Outpaint)?.plan,
                     count = count,
                     createdAt = now,
                 )
@@ -250,7 +251,7 @@ public class ProjectSession(
         val job = scope.launch {
             var failure: Throwable? = null
             try {
-                val result = withRetries(id) { generator.generate(request) { thought -> appendThought(id, thought) } }
+                val result = withRetries(id) { generator.generate(request, action) { thought -> appendThought(id, thought) } }
                 val images = result.images.map { it.copy(params = params) }
                 update { project ->
                     val added = when (action.operation) {

@@ -210,7 +210,7 @@ class ScreensRenderTest {
     @Test
     fun theToolsInTheComposer() {
         warm()
-        for (tool in listOf(app.kaid.core.Tool.Segmentation, app.kaid.core.Tool.Upscaling, app.kaid.core.Tool.Layers)) {
+        for (tool in listOf(app.kaid.core.Tool.Segmentation, app.kaid.core.Tool.Upscaling, app.kaid.core.Tool.Layers, app.kaid.core.Tool.Outpaint)) {
             val ui = ui()
             ui.select(sample.strip)
             val image = ui.resolve(session.project.value)!!.image!!

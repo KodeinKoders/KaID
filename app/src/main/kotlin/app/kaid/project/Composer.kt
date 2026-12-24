@@ -224,6 +224,7 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
         app.kaid.core.Tool.MaskEdit -> s.maskEditText
         app.kaid.core.Tool.Layers -> s.layersText
         app.kaid.core.Tool.Segmentation -> s.segmentationText
+        app.kaid.core.Tool.Outpaint -> s.outpaintText
         else -> s.upscaleText
     }
     // Its parameters are the right panel's, as the action sets them (toolParams).
@@ -286,6 +287,44 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
                     },
                 )
             }
+            app.kaid.core.Tool.Outpaint -> {
+                OutpaintSettings(ui, source)
+                val outpaint = ui.outpaint.plan(source.width, source.height)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.parallelVersions, color = colors.muted, fontSize = 12.sp)
+                    Pills(listOf(1, 2, 3, 4), ui.versions, onSelect = { ui.versions = it })
+                    Spacer(Modifier.width(4.dp))
+                    // The new frame, and the size it is sent at when it is over the 2K of a base image.
+                    val added = ui.outpaint.added(source.width, source.height)
+                    val note = when {
+                        outpaint != null -> {
+                            val (w, h) = added!!
+                            val size = s.outpaintSize(source.width, source.height, source.width + w, source.height + h)
+                            if (outpaint.imageWidth != source.width) "$size, ${s.outpaintSent(outpaint.width, outpaint.height)}" else size
+                        }
+                        added == null || added.first + added.second == 0 -> s.outpaintNothing
+                        else -> s.outpaintTooElongated
+                    }
+                    Text(note, color = if (outpaint == null) colors.warning else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                PromptField(
+                    ui.prompt, { ui.prompt = it }, s.outpaintPlaceholder, s.runOutpaint(ui.versions),
+                    enabled = outpaint != null,
+                    focus = focus,
+                    files = ui,
+                    onRun = {
+                        val plan = outpaint ?: return@PromptField
+                        val prompt = ui.prompt
+                        scope.launch {
+                            if (ui.outpaint(action.ref, source, plan, setup.params, prompt, s.outpaintFrame)) {
+                                ui.prompt = ""
+                                ui.params = ui.params.copy(files = emptyList())
+                                ui.action = null
+                            }
+                        }
+                    },
+                )
+            }
             app.kaid.core.Tool.Layers, app.kaid.core.Tool.Segmentation -> {
                 val layers = action.tool == app.kaid.core.Tool.Layers
                 if (!layers) Text(s.segmentationHint, color = colors.faint, fontSize = 11.sp)
@@ -331,6 +370,7 @@ internal fun toolTitle(tool: app.kaid.core.Tool, s: Strings): String = when (too
     app.kaid.core.Tool.Layers -> s.layersTitle
     app.kaid.core.Tool.Segmentation -> s.segmentationTitle
     app.kaid.core.Tool.Upscaling -> s.upscaleTitle
+    app.kaid.core.Tool.Outpaint -> s.outpaint
 }
 
 /** The tag of the composer of an action, for the tests. */

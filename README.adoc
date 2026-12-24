@@ -36,7 +36,7 @@ A file that the chosen model does not read is in red, and the prompt waits: neit
 The files of a prompt weigh 64 MB at most.
 * Besides the API's fourteen formats, the panel takes a *custom* one: a width and a height (63 × 88 for a poker card, only their proportion counts), or one of its common formats.
 The image is drawn at that exact format, not cut out of a bigger one; its first image is 2K at most, the images made from it go up to 4K, and an upscale that doubles it keeps it (1K to 2K, 2K to 4K).
-* From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a progression of images, each made from the one before, drawn as a line, with the history of the strip as the model's context.
+* From an image, a *variation*, an *edit with a mask*, *layers*, *objects*, an *upscale* or an *extended frame* starts a *strip*: a progression of images, each made from the one before, drawn as a line, with the history of the strip as the model's context.
 A click on an image of a discussion shows it as the first image of its strip, or of a strip to come, which the first call from it makes; the line of every strip starts with the image it comes from.
 * Each image of a strip can have up to four *versions*, made in parallel.
 *Generate N new versions* makes the selected image again, from the same image and with the same history, with the parameters as they are now: its Infos tab says them for each version.
@@ -66,6 +66,7 @@ A right-click on a layer of the list exports it, shows it alone or deletes it.
 The buttons under the list export the layers that are shown, as a layered SVG or as numbered PNGs in a folder.
 * *Segmentation* cuts the objects of an image out, at the thinking level chosen in the composer (minimal by default, also the one of the mask's object tool), each on a transparent background, the same way: each object a version, those shown exported as numbered PNGs by the button under their list, one used as a mask from its menu.
 * *Upscaling* enlarges an image to 2K, 4K or 8K: a new image of the strip, compared in the centre with the one it enlarged by a slider.
+* *Extend the frame* makes the frame of an image bigger, by a width and a height in percents or pixels, or up to a format, the image at one of nine places, and the model draws what is out of it, with a prompt or none: the image itself stays as it was, pixel for pixel (Nano Banana 3 only).
 
 === While the model works
 

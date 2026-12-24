@@ -111,7 +111,11 @@ public object Formats {
         sizes.filter { patchesOf(it) <= MASK_PATCHES && canvasSize(ratio, it) != null }
 
     /** The size, of those that the call takes, that a canvas of [width] × [height] is billed as: 1K up to its patches, 2K above. */
-    public fun sizeOfCanvas(width: Int, height: Int): String = if ((width / PATCH) * (height / PATCH) <= patchesOf("1K")) "1K" else "2K"
+    public fun sizeOfCanvas(width: Int, height: Int): String = sizeOf(width, height)
+
+    /** The size that a base image of [width] × [height] is billed as: 1K up to 1K's patches, 2K above (a base image is 2K at most). */
+    public fun sizeOf(width: Int, height: Int): String =
+        if (((width + PATCH - 1) / PATCH) * ((height + PATCH - 1) / PATCH) <= patchesOf("1K")) "1K" else "2K"
 
     /** A blank canvas of [width] × [height], grey, as a PNG. */
     public fun canvas(width: Int, height: Int): ByteArray = plain(width, height, Color(128, 128, 128))

@@ -7,6 +7,7 @@ public enum class Tool {
     Layers,
     Segmentation,
     Upscaling,
+    Outpaint,
 }
 
 /**

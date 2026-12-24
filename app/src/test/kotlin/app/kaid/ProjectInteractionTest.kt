@@ -729,6 +729,55 @@ class ProjectInteractionTest {
     }
 
     @Test
+    fun anOutpaintingShowsItsFrameOnTheStageAndDrawsWhatIsOutOfIt() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.strip)
+        ui.params = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3)
+        screen(this)
+        val source = ui.resolve(session.project.value)!!.image!!
+        onNodeWithText(French.outpaint).performClick()
+        waitForIdle()
+        onNode(androidx.compose.ui.test.hasTestTag(app.kaid.project.OUTPAINT_STAGE)).assertExists()
+        // Half its width again, by default: the new frame, and its format greyed in the panel.
+        onNodeWithText(French.outpaintSize(source.width, source.height, source.width * 3 / 2, source.height)).assertExists()
+        // In pixels, the amounts follow.
+        onNodeWithText("px").performClick()
+        waitForIdle()
+        assertEquals((source.width / 2).toString(), ui.outpaint.horizontal)
+        // Up to a square, from a wide image: added to its height only.
+        onNodeWithText(French.outpaintToFormat).performClick()
+        waitForIdle()
+        // The panel has a 1:1 too, greyed: the menu's is the last one.
+        onAllNodesWithText("1:1").onLast().performClick()
+        waitForIdle()
+        assertEquals("0", ui.outpaint.horizontal)
+        assertEquals((source.width - source.height).toString(), ui.outpaint.vertical)
+        onNodeWithContentDescription("anchor-Bottom").performClick()
+        waitForIdle()
+        assertEquals(app.kaid.core.Anchor.Bottom, ui.outpaint.anchor)
+        val plan = ui.outpaint.plan(source.width, source.height)!!
+        assertEquals(plan.height - plan.imageHeight, plan.y, "the image at the bottom of the frame")
+        // Nothing added: it waits.
+        onNode(androidx.compose.ui.test.hasTestTag(app.kaid.project.OUTPAINT_HEIGHT)).performTextReplacement("0")
+        waitForIdle()
+        onNodeWithText(French.outpaintNothing).assertExists()
+        onNode(androidx.compose.ui.test.hasTestTag(app.kaid.project.OUTPAINT_HEIGHT)).performTextReplacement((source.width - source.height).toString())
+        waitForIdle()
+        // Run with no prompt: the canvas and its mask, no format; the frame keeps its plan, the image is its size.
+        val field = onNode(hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.ACTION_COMPOSER)) and hasText(French.outpaintPlaceholder))
+        field.performClick()
+        bodies.clear()
+        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
+        waitForIdle()
+        val body = bodies.single()
+        assertTrue(!body.contains("aspectRatio") && body.contains("BASE_IMAGE") && body.contains("\"MASK\""), body.takeLast(400))
+        val frame = session.project.value.nodes.flatMap { it.frames }.single { it.operation == app.kaid.core.Operation.Outpaint }
+        assertEquals(plan, frame.outpaint)
+        assertEquals(plan.width to plan.height, frame.versions.single().let { it.width to it.height })
+        assertEquals(null, ui.action)
+    }
+
+    @Test
     fun aCustomFormatIsWrittenInThePanelAndAFirstImageIsDrawnOverItsCanvas() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.params = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3).copy(aspectRatio = "3:4", imageSize = "4K")

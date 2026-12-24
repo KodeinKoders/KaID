@@ -61,6 +61,9 @@ public enum class Operation {
     /** An image enlarged, with no prompt. */
     @SerialName("upscaling") Upscaling,
 
+    /** An image whose frame was made bigger, what is out of it drawn by the model. */
+    @SerialName("outpaint") Outpaint,
+
     /** An image that the user brought (by dropping it on the tree), not made by a model. */
     @SerialName("import") Import,
 }
@@ -193,7 +196,8 @@ public data class Turn(
  * @property title A short name, which the film strip shows (the prompt's start, until the user renames it).
  * @property retained The version that the strip goes on from ([versions]' index): the one that the film strip shows. While no version has a
  *   continuation it is the first one, and it can change.
- * @property mask The mask that the call was given (a file of the project's `images` folder), for [Operation.MaskEdit].
+ * @property outpaint The frame of an [Operation.Outpaint]: the canvas and where the image is on it, to make the step again.
+ * @property mask The mask that the call was given (a file of the project's `images` folder), for [Operation.MaskEdit] and [Operation.Outpaint].
  * @property count How many versions were asked: those that are not yet in [versions] are coming, or failed.
  * @property calls The calls that it made, and what they were billed: none in a project of a KaID that did not keep them.
  */
@@ -207,6 +211,7 @@ public data class Frame(
     val versions: List<Image> = emptyList(),
     val retained: Int = 0,
     val mask: String? = null,
+    val outpaint: OutpaintPlan? = null,
     val count: Int = 1,
     val createdAt: Long = 0,
     val calls: List<CallUsage> = emptyList(),

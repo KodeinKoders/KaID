@@ -152,6 +152,13 @@ internal fun Viewer(
             }
             return@Column
         }
+        // An outpainting shows its new frame on the stage, in place of the image and its line.
+        val outpaintAction = ui.actionOn(selection)?.takeIf { it.tool == Tool.Outpaint }
+        val outpaintSource = selection.image
+        if (outpaintAction != null && outpaintSource != null) {
+            OutpaintStage(outpaintSource, ui.outpaint.plan(outpaintSource.width, outpaintSource.height), store, Modifier.weight(1f))
+            return@Column
+        }
         val rootImage = selection.image.takeIf { selection.node.isRoot }
         val shownFrom = if (selection.node.isRoot) null else ui.stripShownFrom(project)
         when {
@@ -205,6 +212,7 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
             Triple(Tool.Layers, s.layers, Icons.Layers),
             Triple(Tool.Segmentation, s.segment, Icons.Segment),
             Triple(Tool.Upscaling, s.upscale, Icons.Upscale),
+            Triple(Tool.Outpaint, s.outpaint, Icons.Outpaint),
         )
         for ((tool, label, icon) in tools) {
             val offered = model.offers(tool)

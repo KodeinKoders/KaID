@@ -109,6 +109,7 @@ internal object Icons {
     val File = IconPath("M5 2.5h6.5L15 6v11.5H5z", "M11.5 2.5V6H15")
     val Picture = IconPath("M3.5 4.5h13v11h-13z", "M3.5 13l4-4 3 3 2-2 4 4", circle(13f, 7.5f, 1.2f))
     val Upscale = IconPath("M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5")
+    val Outpaint = IconPath("M7.5 7.5h5v5h-5z", "M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4")
     val Brush = IconPath("M15.5 4.5l-7 7M8.5 11.5c-2 0-3.5 1.5-3.5 3.5 0 .8-.4 1.5-1 2 2.5 0 5.5-.5 5.5-3.5M12 8l2 2")
     val Rectangle = IconPath("M4 5h12v10H4z")
     val Ellipse = IconPath("M10 4c3.5 0 6 2.7 6 6s-2.5 6-6 6-6-2.7-6-6 2.5-6 6-6z")

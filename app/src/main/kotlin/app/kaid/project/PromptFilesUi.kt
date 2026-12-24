@@ -50,7 +50,8 @@ import java.nio.file.StandardCopyOption
 private val logger = LoggerFactory.getLogger("app.kaid.project.PromptFiles")
 
 /** Whether the composer of [action] gives files with its prompt: a new prompt, a variation, a mask edit; the layers, the objects, an upscale do not. */
-internal fun takesFiles(action: ImageAction?): Boolean = action == null || action.tool == Tool.Variation || action.tool == Tool.MaskEdit
+internal fun takesFiles(action: ImageAction?): Boolean =
+    action == null || action.tool == Tool.Variation || action.tool == Tool.MaskEdit || action.tool == Tool.Outpaint
 
 /**
  * Copies [paths] in the project's folder, off the window's thread (a video is big), and gives them to the next prompt: the composer's files, which

@@ -189,6 +189,38 @@ class LiveApiTest {
     }
 
     /**
+     * An outpainting: a 3:4 image made 16:9-ish by adding to its right, with no prompt; the image stays as it was, and a variation goes on from
+     * the outpainted one (its image is not the model's any more, but goes with the model's signature).
+     */
+    @Test
+    fun anOutpainting() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        val root = session.start(Action.Generate("A Breton lighthouse on a cliff at dusk, flat illustration", nb3.copy(aspectRatio = "3:4")), 1)!!
+        settle()
+        val first = images(root.node).single()
+        val plan = Outpainting.plan(first.width, first.height, first.width * 3 / 4, 0, Anchor.Left)!!
+        val composition = Outpainting.compose(Files.readAllBytes(store.image(first.file)), plan)
+        val out = session.start(Action.Outpaint(root.node, first.id, "", nb3, plan, composition), 1, title = "outpaint")!!
+        settle()
+        val wide = images(out.node).last()
+        println("Outpaint of ${first.width}×${first.height}: plan $plan, image ${wide.width}×${wide.height}")
+        assertTrue(wide.width == plan.width && wide.height == plan.height, "The image is the frame's size")
+        // The image is as it was, where the model kept it.
+        val before = ImageIO.read(store.image(first.file).toFile())
+        val after = ImageIO.read(store.image(wide.file).toFile())
+        var diff = 0L
+        for (y in 0 until before.height step 4) for (x in 0 until before.width - plan.band step 4) {
+            val a = before.getRGB(x, y)
+            val b = after.getRGB(x, y)
+            diff += kotlin.math.abs((a shr 8 and 0xff) - (b shr 8 and 0xff))
+        }
+        println("Outpaint: mean difference in the image ${diff.toDouble() / ((before.height / 4) * ((before.width - plan.band) / 4))}")
+        val next = session.start(Action.Variation(out.node, wide.id, "The same at night", nb3.copy(aspectRatio = "16:9")), 1)!!
+        settle()
+        println("Variation after the outpaint: ${images(next.node).last()}")
+    }
+
+    /**
      * The formats of Flash-Lite that Google's guide does not list: a common portrait one (2:3) and the newest, very tall or very wide (1:4,
      * 1:8, 4:1, 8:1). Each must be accepted, and the image must have that format.
      */

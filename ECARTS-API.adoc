@@ -276,6 +276,19 @@ Ce n'est donc pas une affaire de grille, et KaID envoie l'image telle quelle.
 Pour une carte, l'upscale exact est celui qui double : 1K vers 2K, 2K vers 4K.
 La règle exacte de l'arrondi n'est pas connue : elle est déduite de sept appels.
 
+
+=== Étendre le cadre passe par l'édition au masque
+
+L'API n'a pas d'outil pour dessiner hors du cadre d'une image (_outpainting_).
+KaID le fait avec l'édition au masque de Nano Banana 3, qui rend exactement les dimensions de son image de base : l'image posée sur une toile grise du nouveau cadre, et un masque blanc sur la toile neuve et sur une bande de l'image le long des côtés où elle la touche (3 % de son petit côté, 16 pixels au moins).
+Une consigne (`Generator.OUTPAINT_INSTRUCTION`) dit que le blanc est hors de l'image et qu'il faut y prolonger la scène, et l'invite de l'utilisateur, facultative, dit ce qu'il y a.
+Le nouveau cadre est ramené au budget d'une image de base (2K) quand il le dépasse, l'image avec lui.
+
+Le modèle garde presque intact ce qui est hors du masque (une différence moyenne de 0,3 à 0,8 sur 255), mais pas au pixel près.
+KaID repose donc les pixels de l'image sur le résultat, fondus dans la bande (`Outpainting.recompose`) : l'image reste telle qu'elle était, la couture est dessinée par le modèle, et elle ne se voit pas.
+Une toile grise vaut une toile où l'image est étirée et floutée : le modèle ne s'en sert pas.
+L'image recomposée garde la signature du modèle, et une variation qui part d'elle est acceptée (essayé le 24 décembre 2026 : 864 × 1152 étendu à 1512 × 1152, puis une variation en 16:9).
+
 === Les pensées n'arrivent qu'au niveau `high`
 
 Un appel réel le montre : avec `includeThoughts: true`, NB3 ne renvoie aucune pensée aux niveaux `minimal` et `medium`, alors que ses jetons de réflexion sont facturés.

@@ -91,6 +91,9 @@ internal class ProjectUi(val session: ProjectSession) {
     /** The thinking level of a segmentation, in its panel and in the mask editor's object tool: minimal, or what the user chose last (the settings keep it). */
     var segmentationThinking by mutableStateOf("minimal")
 
+    /** How the outpainting being set up makes the frame bigger: kept from one image to the next, while the window is open. */
+    var outpaint by mutableStateOf(OutpaintSetup())
+
     /** The last custom format written in the panel (`63:88`), which its "Personnalisé" chooses again: kept in the settings. */
     var customFormat by mutableStateOf(DEFAULT_CUSTOM_FORMAT)
 
@@ -436,10 +439,22 @@ internal class ProjectUi(val session: ProjectSession) {
     }
 
     /** Starts [action], [count] times in parallel, from the image of the selection, and selects where it went; false if it could not start. */
-    fun start(action: Action, count: Int = 1, mask: String? = null): Boolean {
-        val target = session.start(action, count, mask = mask) ?: return false
+    fun start(action: Action, count: Int = 1, mask: String? = null, title: String? = null): Boolean {
+        val target = session.start(action, count, mask = mask, title = title) ?: return false
         selectTarget(target)
         return true
+    }
+
+    /**
+     * Starts the outpainting of [ref] by [plan] with [prompt], in [versions] parallel: its base image and mask made off the UI thread, the mask
+     * written in the project for the frame to keep.
+     */
+    suspend fun outpaint(ref: ImageRef, source: Image, plan: app.kaid.core.OutpaintPlan, params: Params, prompt: String, title: String): Boolean {
+        val composition = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            app.kaid.core.Outpainting.compose(java.nio.file.Files.readAllBytes(session.store.image(source.file)), plan)
+        }
+        val name = session.writeFile(composition.mask)
+        return start(Action.Outpaint(ref.node, ref.image, prompt.trim(), params, plan, composition), versions, mask = name, title = title)
     }
 }
 
@@ -470,6 +485,14 @@ internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, 
                 Action.MaskEdit(source, image.id, frame.prompt, params, mask, base)
             }
         }
+        app.kaid.core.Operation.Outpaint -> {
+            val plan = frame.outpaint ?: return null
+            // The same frame, from the same image.
+            val composition = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                app.kaid.core.Outpainting.compose(java.nio.file.Files.readAllBytes(store.image(image.file)), plan)
+            }
+            Action.Outpaint(source, image.id, frame.prompt, params, plan, composition)
+        }
         else -> null
     }
 }
@@ -477,7 +500,7 @@ internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, 
 /** Whether the frame can be made again into new versions ([actionAgain]). */
 internal val Frame.canBeMadeAgain: Boolean
     get() = operation == app.kaid.core.Operation.Variation || operation == app.kaid.core.Operation.Upscaling ||
-        (operation == app.kaid.core.Operation.MaskEdit && mask != null)
+        (operation == app.kaid.core.Operation.MaskEdit && mask != null) || (operation == app.kaid.core.Operation.Outpaint && outpaint != null)
 
 /** The selection, found in the project. */
 internal data class Resolved(
@@ -506,3 +529,43 @@ internal fun Project.continuationOf(node: Node, image: Image?): app.kaid.core.Co
 
 /** The custom format that the panel offers until the user writes one: a poker card, 63 × 88 mm. */
 internal const val DEFAULT_CUSTOM_FORMAT: String = "63:88"
+
+/**
+ * How an outpainting makes the frame of an image bigger: by [horizontal] and [vertical], in percents of the image's sides or in its [pixels], the
+ * image at [anchor] in the new frame. The texts are as they are typed.
+ */
+internal data class OutpaintSetup(
+    val pixels: Boolean = false,
+    val horizontal: String = "50",
+    val vertical: String = "0",
+    val anchor: app.kaid.core.Anchor = app.kaid.core.Anchor.Center,
+) {
+    /** The pixels added to the width and the height of an image of [width] × [height]; null for a text that is not a number, or is negative. */
+    fun added(width: Int, height: Int): Pair<Int, Int>? {
+        fun amount(text: String, side: Int): Int? {
+            val value = text.trim().replace(',', '.').ifEmpty { "0" }.toDoubleOrNull()?.takeIf { it >= 0 && it.isFinite() } ?: return null
+            return if (pixels) value.toInt() else (side * value / 100).roundToIntSafely()
+        }
+        return (amount(horizontal, width) ?: return null) to (amount(vertical, height) ?: return null)
+    }
+
+    /** The frame of an image of [width] × [height] made bigger by these: null when nothing is added, or when it would be too elongated. */
+    fun plan(width: Int, height: Int): app.kaid.core.OutpaintPlan? =
+        added(width, height)?.let { (w, h) -> app.kaid.core.Outpainting.plan(width, height, w, h, anchor) }
+
+    /**
+     * These made to bring an image of [width] × [height] to the format [ratio] (an API's or a custom one), by adding to one side only, in pixels:
+     * the image stays whole. Themselves when it is already of that format.
+     */
+    fun toFormat(width: Int, height: Int, ratio: String): OutpaintSetup {
+        val value = app.kaid.core.Formats.valueOf(ratio) ?: return this
+        val current = width.toDouble() / height
+        return if (value > current) {
+            copy(pixels = true, horizontal = (height * value - width).roundToIntSafely().coerceAtLeast(0).toString(), vertical = "0")
+        } else {
+            copy(pixels = true, horizontal = "0", vertical = (width / value - height).roundToIntSafely().coerceAtLeast(0).toString())
+        }
+    }
+}
+
+private fun Double.roundToIntSafely(): Int = if (this.isNaN()) 0 else kotlin.math.round(this).coerceIn(0.0, 1e6).toInt()

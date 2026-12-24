@@ -74,6 +74,21 @@ public sealed interface Action {
         override val operation: Operation get() = Operation.Segmentation
     }
 
+    /**
+     * The frame of the image made bigger ([plan]), what is out of it drawn by the model, with [prompt] (what to imagine there, or nothing): the
+     * [composition]'s base image and mask go to the model, its image goes back over the model's ([Outpainting]).
+     */
+    public class Outpaint(
+        public val node: NodeId,
+        public val source: ImageId,
+        override val prompt: String,
+        override val params: Params,
+        public val plan: OutpaintPlan,
+        public val composition: Outpainting.Composition,
+    ) : Action {
+        override val operation: Operation get() = Operation.Outpaint
+    }
+
     /** The image enlarged to [Params.imageSize], with no prompt. */
     public data class Upscale(val node: NodeId, val source: ImageId, override val params: Params) : Action {
         override val prompt: String get() = ""
@@ -99,6 +114,7 @@ public val Action.start: Pair<NodeId, ImageId>?
         is Action.Layers -> node to source
         is Action.Segmentation -> node to source
         is Action.Upscale -> node to source
+        is Action.Outpaint -> node to source
     }
 
 /** What a call gave: its images, and what it was billed ([CallUsage], null when the answer did not say). */
@@ -126,10 +142,13 @@ public class Generator(
      * Makes the call [request] (built by [request] before the action changed the tree: a version that becomes a node of its own is not where it was
      * any more), and returns its images, written in the project's folder but not yet in its tree.
      */
-    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> = generate(request, onThought).images
+    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> = generate(request, onThought = onThought).images
 
-    /** Makes [request], as [call], and says what it was billed: the images it gave, and its [CallUsage] when the answer said it. */
-    public suspend fun generate(request: ImageRequest, onThought: (String) -> Unit = {}): GeneratedCall {
+    /**
+     * Makes [request], as [call], and says what it was billed: the images it gave, and its [CallUsage] when the answer said it. The images of an
+     * outpainting ([action]) are written with the image back over them ([Outpainting.recompose]).
+     */
+    public suspend fun generate(request: ImageRequest, action: Action? = null, onThought: (String) -> Unit = {}): GeneratedCall {
         val result = client.generate(request) { event -> if (event is ImageEvent.Thought) onThought(event.text) }
         val now = System.currentTimeMillis()
         val thoughts = if (keepThoughts() && request.includeThoughts) {
@@ -137,7 +156,12 @@ public class Generator(
         } else {
             emptyList()
         }
-        val images = result.images.map { generated ->
+        val images = result.images.map { drawn ->
+            val generated = if (action is Action.Outpaint) {
+                GeneratedImage(Outpainting.recompose(drawn.bytes, action.composition.image, action.plan), "image/png", drawn.signature, drawn.caption)
+            } else {
+                drawn
+            }
             write(generated).copy(
                 createdAt = now,
                 thoughts = thoughts,
@@ -249,6 +273,18 @@ public class Generator(
                     // The level the user chose for the objects (minimal unless asked otherwise): cutting out what is there needs little thought.
                     transparent = true,
                     contents = listOf(Content("user", parts)),
+                )
+            }
+            is Action.Outpaint -> {
+                if (model.id != ImageModels.nanoBanana3.id) throw IllegalArgumentException("Only Nano Banana 3 takes a mask to draw out of an image")
+                val canvas = Part.Blob("image/png", action.composition.base, referenceType = "BASE_IMAGE")
+                val mask = Part.Blob("image/png", action.composition.mask, referenceType = "MASK")
+                val text = if (action.prompt.isBlank()) OUTPAINT_INSTRUCTION else "$OUTPAINT_INSTRUCTION\n\n${action.prompt}"
+                base.copy(
+                    aspectRatio = null,
+                    imageSize = Formats.sizeOf(action.plan.width, action.plan.height),
+                    transparent = false,
+                    contents = listOf(Content("user", listOf(canvas, mask) + files + Part.Text(text))),
                 )
             }
             is Action.Upscale -> {
@@ -457,6 +493,15 @@ public class Generator(
             "The image that is uniformly grey is a blank canvas, and the one that is all white is its mask: they only give the picture its " +
                 "exact size and format. Draw the picture asked below over the whole canvas, edge to edge: nothing of the grey canvas remains, " +
                 "and there is no border, margin or frame that the prompt does not ask for."
+
+        /**
+         * Said before the prompt of an outpainting ([Outpainting]): the new area is out of the picture, and the model draws it as what the picture
+         * did not show, from its edges.
+         */
+        internal const val OUTPAINT_INSTRUCTION: String =
+            "The white area of the mask is outside the original picture: extend the scene into it, as if the camera saw more, continuing what is " +
+                "at the edges of the picture (its perspective, its light, its colours, its style), with no border, frame or seam. Keep the black " +
+                "area as it is."
 
         /** Said with an image that the user brought, so that the model takes it as the one to work on. */
         internal const val CURRENT_IMAGE: String = "This is the current image."
