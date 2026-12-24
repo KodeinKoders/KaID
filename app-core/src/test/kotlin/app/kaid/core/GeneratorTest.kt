@@ -50,16 +50,17 @@ class GeneratorTest {
     }
 
     @Test
-    fun aNewPromptOfARootGoesWithThePromptsBeforeItButNotTheirImages() {
+    fun aNewPromptOfARootGoesWithThePromptsBeforeItAndTheirFilesButNotTheirImages() {
         val reference = store.writeImage(ByteArray(10) { 2 })
         val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse at dusk", Params(files = listOf(PromptFile(reference, "phare.png", "image/png"))), 2, listOf(image(), image())))
         val project = one.addTurn(root, Turn(StepId.random(), "with a storm", Params(), 1, listOf(image())))
         val contents = generator.request(project, Action.Generate("the same in winter", Params(), root)).contents
         assertEquals(listOf("user", "model", "user", "model", "user"), contents.map { it.role })
-        assertEquals(listOf("a lighthouse at dusk", "with a storm", "the same in winter"), contents.filter { it.role == "user" }.map { (it.parts.single() as Part.Text).text })
-        // Each answer stands for the images, which stay home with their signatures; the files of a prompt before do not go either.
+        assertEquals(listOf("a lighthouse at dusk", "with a storm", "the same in winter"), contents.filter { it.role == "user" }.map { (it.parts.last() as Part.Text).text })
+        // Each answer stands for the images, which stay home with their signatures; the files of a prompt before go with it.
         contents.filter { it.role == "model" }.forEach { assertEquals(Generator.PREVIOUS_IMAGE, (it.parts.single() as Part.Text).text) }
-        assertTrue(contents.none { content -> content.parts.any { it is Part.Blob } })
+        assertEquals(listOf("image/png"), contents.flatMap { it.parts }.filterIsInstance<Part.Blob>().map { it.mimeType })
+        assertTrue(contents.first().parts.first() is Part.Blob)
     }
 
     @Test
@@ -97,6 +98,26 @@ class GeneratorTest {
         // Nano Banana 2.1 hears the sound; Nano Banana 3 would be billed for it without hearing it.
         assertEquals(listOf("audio/wav", "application/pdf"), types(ImageModels.nanoBanana21))
         assertEquals(listOf("application/pdf"), types(ImageModels.nanoBanana3))
+    }
+
+    @Test
+    fun theFilesOfTheHistoryGoWithinTheLimitsTheNearestFirstAndANameStandsForThoseThatDoNot() {
+        fun images(count: Int, prefix: String) = (1..count).map { PromptFile(store.writeImage(byteArrayOf(it.toByte()), "png"), "$prefix$it.png", "image/png") }
+        val sound = PromptFile(store.writeImage(byteArrayOf(9), "wav"), "consigne.wav", "audio/wav")
+        // 10 images, then 5 and a sound, then the new prompt with 1: the 10 of the oldest prompt do not fit in the 14 of a call.
+        val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a character", Params(files = images(10, "old")), 1, listOf(image())))
+        val project = one.addTurn(root, Turn(StepId.random(), "give him these features", Params(files = images(5, "portrait") + sound), 1, listOf(image())))
+        val contents = generator.request(project, Action.Generate("in winter", Params(files = images(1, "new")), root)).contents
+        val users = contents.filter { it.role == "user" }
+        // The oldest prompt goes, its files named in their place.
+        assertEquals((1..10).map { "[file: old$it.png]" } + "a character", users[0].parts.map { (it as Part.Text).text })
+        // The nearest one goes with its images; Nano Banana 3 does not hear the sound, which is named.
+        assertEquals(5, users[1].parts.count { it is Part.Blob })
+        assertTrue(users[1].parts.any { it is Part.Text && it.text == "[file: consigne.wav]" })
+        assertEquals(1, users[2].parts.count { it is Part.Blob })
+        // Nano Banana 2.1 hears it.
+        val withSound = generator.request(project, Action.Generate("in winter", Params(model = ImageModels.nanoBanana21.id), root)).contents
+        assertTrue(withSound.flatMap { it.parts }.any { it is Part.Blob && it.mimeType == "audio/wav" })
     }
 
     @Test

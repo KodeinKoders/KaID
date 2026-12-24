@@ -181,7 +181,8 @@ public class Generator(
         )
         return when (action) {
             is Action.Generate -> base.copy(
-                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }) + Content("user", files + Part.Text(action.prompt)),
+                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }, model, images, bytes) +
+                    Content("user", files + Part.Text(action.prompt)),
             )
             is Action.Variation -> base.copy(
                 // The output keeps the format of the image, unless the user chose another one than its own.
@@ -233,16 +234,45 @@ public class Generator(
     }
 
     /**
-     * The prompts of [root] before a new one, without their images nor their files: each the user's prompt, then the model's answer as a text
-     * that stands for its image ([PREVIOUS_IMAGE]). The model reads what the discussion asked; the images, heavy with their signatures, stay home.
+     * The prompts of [root] before a new one, with their files but without their images: each the user's prompt, then the model's answer as a
+     * text that stands for its image ([PREVIOUS_IMAGE]). The model reads what the discussion asked, and what was given with it ("give him the
+     * features of this character" and the portrait); the images, heavy with their signatures, stay home.
+     *
+     * The files go within the limits of a call, with [extraImages] and [extraBytes] the new prompt's own: those of the nearest prompts first, and
+     * none of a prompt older than one whose files did not fit. A file that does not go (over the limits, one that [model] does not read, one that
+     * is not there any more) is named in its place ([FILE_LEFT]), so that its prompt still makes sense. The text weighs nothing: every prompt goes.
      *
      * The answer tells the model that a prompt was answered: without it, Nano Banana 2 Lite answers every prompt of the history in one image (see
      * `ECARTS-API.adoc`). A model's text needs no thought signature.
      */
-    internal fun promptHistory(project: Project, root: NodeId?, again: String? = null): List<Content> {
+    internal fun promptHistory(
+        project: Project,
+        root: NodeId?,
+        again: String? = null,
+        model: ImageModel = ImageModels.default,
+        extraImages: Int = 0,
+        extraBytes: Long = 0,
+    ): List<Content> {
         val node = root?.let { project[it] }?.takeIf { it.isRoot } ?: return emptyList()
-        return historyOf(node, again).flatMap { turn ->
-            listOf(Content("user", listOf(Part.Text(turn.prompt))), Content("model", listOf(Part.Text(PREVIOUS_IMAGE))))
+        val turns = historyOf(node, again)
+        // The files that can go of each prompt, then those that do, from the nearest prompt back.
+        val readable = turns.map { turn -> turn.params.files.filter { model.takes(it) && Files.isRegularFile(store.image(it.file)) } }
+        val sent = arrayOfNulls<List<PromptFile>>(turns.size)
+        var images = extraImages
+        var bytes = extraBytes
+        for (i in turns.indices.reversed()) {
+            val files = readable[i]
+            val count = files.count { it.isImage }
+            val size = files.sumOf { size(it.file) }
+            if (images + count > MAX_IMAGES || bytes + size > MAX_BYTES) break
+            images += count
+            bytes += size
+            sent[i] = files
+        }
+        return turns.flatMapIndexed { i, turn ->
+            val going = sent[i].orEmpty()
+            val parts = turn.params.files.map { file -> if (file in going) part(file) else Part.Text(FILE_LEFT.format(file.name)) }
+            listOf(Content("user", parts + Part.Text(turn.prompt)), Content("model", listOf(Part.Text(PREVIOUS_IMAGE))))
         }
     }
 
@@ -356,6 +386,9 @@ public class Generator(
          * keep two exchanges of 2K images, whose signatures weigh 20 MB each, and about ten of 1K images (see ECARTS-API.adoc).
          */
         public const val MAX_BYTES: Long = 64L * 1024 * 1024
+
+        /** What stands for a file of a prompt of a root's history that does not go with it ([promptHistory]): its name. */
+        internal const val FILE_LEFT: String = "[file: %s]"
 
         /** The model's answer to a prompt of a root's history: the image that it made, which is not sent ([promptHistory]). */
         internal const val PREVIOUS_IMAGE: String = "[image]"

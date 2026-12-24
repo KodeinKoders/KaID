@@ -26,7 +26,7 @@ toc::[]
 
 * A *project* is a folder.
 It holds *discussions*: a prompt, then the images that answer it, from one to four at once, each from its own call.
-A new prompt of a discussion goes with the prompts before it, but not their images: "the same in winter" knows what scene it is about.
+A new prompt of a discussion goes with the prompts before it and their files, but not their images: "the same in winter" knows what scene it is about, and "give him the features of this character" keeps its portrait.
 *Generate N new images* makes its last prompt again, as many times as chosen, with the parameters as they are now, and the same history; the conversation does not say the prompt again, only what the new images were made with.
 * The *+* of the tree starts a discussion in the window itself: write its first prompt in the composer.
 The right panel holds the parameters of every call.

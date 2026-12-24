@@ -475,7 +475,7 @@ internal object French : Strings {
     override fun independentCalls(count: Int) = "$count appels indépendants, lancés en parallèle, même prompt et mêmes paramètres"
     override val singleCallNoContext = "Un seul appel, sans contexte : seul le prompt compte"
     override fun previousPrompts(count: Int) =
-        if (count == 1) "Contexte : le prompt précédent, sans son image" else "Contexte : les $count prompts précédents, sans leurs images"
+        if (count == 1) "Contexte : le prompt précédent et ses pièces jointes, sans son image" else "Contexte : les $count prompts précédents et leurs pièces jointes, sans leurs images"
     override fun parallelCalls(count: Int) = "$count appels en parallèle"
     override fun contextRootHistory(count: Int) =
         if (count == 1) "Le prompt, après le précédent (sans image)" else "Le prompt, après les $count précédents (sans images)"
@@ -865,7 +865,7 @@ internal object English : Strings {
     override fun independentCalls(count: Int) = "$count independent calls, in parallel, same prompt and same parameters"
     override val singleCallNoContext = "One call, without context: only the prompt counts"
     override fun previousPrompts(count: Int) =
-        if (count == 1) "Context: the previous prompt, without its image" else "Context: the $count previous prompts, without their images"
+        if (count == 1) "Context: the previous prompt and its files, without its image" else "Context: the $count previous prompts and their files, without their images"
     override fun parallelCalls(count: Int) = "$count calls in parallel"
     override fun contextRootHistory(count: Int) =
         if (count == 1) "The prompt, after the previous one (no image)" else "The prompt, after the $count previous ones (no images)"
