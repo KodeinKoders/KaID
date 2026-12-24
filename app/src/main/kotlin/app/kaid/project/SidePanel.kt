@@ -90,12 +90,12 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
                         val action = ui.actionOn(selection)
                         val setup = ui.toolParams(action, selection?.image)
                         ParamsTab(
-                            setup.params, onChange = { ui.changeToolParams(action, setup.params, it) }, store = store,
+                            setup.params, onChange = { ui.changeToolParams(action, setup.params, it) },
                             fixed = setup.fixed, disabledSizes = setup.disabledSizes,
                         )
                     }
                     SideTab.Thoughts -> ThoughtsTab(selection, ui, store, calls)
-                    SideTab.Info -> InfoTab(project, selection, store)
+                    SideTab.Info -> InfoTab(project, selection, ui)
                 }
             }
         }
@@ -136,7 +136,6 @@ internal fun ParamsTab(
     params: Params,
     onChange: (Params) -> Unit,
     compact: Boolean = false,
-    store: ProjectStore? = null,
     fixed: Set<Param> = emptySet(),
     disabledSizes: Set<String>? = null,
 ) {
@@ -235,76 +234,6 @@ internal fun ParamsTab(
             extra = if (model.transparent || Param.Transparent in fixed) null else s.modelRequired(ImageModels.nanoBanana3.label),
         )
     }
-    if (store != null) {
-        Spacer(Modifier.height(18.dp))
-        if (Param.References in fixed) {
-            // The action sends no reference: those chosen stay for the next variation.
-            Column(shade(Param.References)) {
-                FieldLabel(s.references)
-                Text(s.noReferencesForTool, color = colors.muted, fontSize = 12.sp)
-            }
-        } else {
-            References(params, onChange, store)
-        }
-    }
-}
-
-/**
- * The reference images of the next call, as many as its model takes: dropped on the window, or browsed. They are imported in the project's
- * folder as soon as they are chosen.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun References(params: Params, onChange: (Params) -> Unit, store: ProjectStore) {
-    val colors = Kaid.colors
-    val s = strings
-    val max = ImageModels.of(params.model).maxReferences
-    Row(verticalAlignment = Alignment.Bottom) {
-        FieldLabel(s.references)
-        Spacer(Modifier.weight(1f))
-        Text(s.referencesCount(params.references.size, max), color = colors.muted, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
-    }
-    if (params.references.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (reference in params.references) {
-                Box(Modifier.size(56.dp)) {
-                    ProjectImage(
-                        store.image(reference), Modifier.fillMaxSize().border(1.dp, colors.control, RoundedCornerShape(4.dp)), maxSize = 160,
-                        contentScale = ContentScale.Crop,
-                    )
-                    IconButton(
-                        Icons.Close, s.removeReference, onClick = { onChange(params.copy(references = params.references - reference)) },
-                        modifier = Modifier.align(Alignment.TopEnd).background(colors.panel, RoundedCornerShape(5.dp)), size = 20.dp, iconSize = 10.dp,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-    }
-    if (params.references.size < max) {
-        Box(
-            Modifier.fillMaxWidth().height(44.dp).dashedBorder(colors.control, 1.dp)
-                .clickable { onChange(addReferences(store, params, chooseFiles(s.references))) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(s.dropReferences, color = colors.muted, fontSize = 12.sp)
-        }
-    }
-}
-
-/** [params] with the images of [files] as references, imported in the project's folder, as many as its model takes. */
-internal fun addReferences(store: ProjectStore, params: Params, files: List<Path>): Params {
-    val max = ImageModels.of(params.model).maxReferences
-    val room = (max - params.references.size).coerceAtLeast(0)
-    val names = files.take(room).mapNotNull { file ->
-        try {
-            store.importImage(file)
-        } catch (e: Exception) {
-            logger.warn("Cannot import the reference {}", file, e)
-            null
-        }
-    }
-    return params.copy(references = params.references + names)
 }
 
 /** The thoughts of the selected image (a layer, an object: those of its call), or those that come while it is drawn. */
@@ -355,9 +284,9 @@ internal fun ThoughtList(thoughts: List<app.kaid.core.Thought>, store: ProjectSt
     }
 }
 
-/** What the selected image is: its kind, its model, its format and size, its context, when it was made, and its prompt. */
+/** What the selected image is: its kind, its model, its format and size, its context, when it was made, its prompt and the files given with it. */
 @Composable
-private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore) {
+private fun InfoTab(project: Project, selection: Resolved?, ui: ProjectUi) {
     val colors = Kaid.colors
     val s = strings
     val image = selection?.image ?: selection?.node?.thumbnail
@@ -401,6 +330,11 @@ private fun InfoTab(project: Project, selection: Resolved?, store: ProjectStore)
             Box(Modifier.fillMaxWidth().background(colors.background, RoundedCornerShape(4.dp)).padding(10.dp)) {
                 SelectionContainer { Text(prompt, color = colors.text, fontSize = 12.sp) }
             }
+        }
+        if (params.files.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            FieldLabel(s.promptFiles)
+            PromptFilesList(params.files, ui)
         }
         image.caption?.takeIf { it.isNotBlank() }?.let { caption ->
             Spacer(Modifier.height(6.dp))

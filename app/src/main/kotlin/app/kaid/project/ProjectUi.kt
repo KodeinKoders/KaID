@@ -35,8 +35,8 @@ internal class ProjectUi(val session: ProjectSession) {
         private set
 
     init {
-        // The references of the panel are files of the project's folder before a call names them.
-        session.held = { params.references.toSet() }
+        // The files of the prompt being written are files of the project's folder before a call names them.
+        session.held = { params.files.map { it.file }.toSet() }
     }
 
     /**
@@ -192,6 +192,9 @@ internal class ProjectUi(val session: ProjectSession) {
     /** The mask of [selection]'s mask edit, once it is decoded. */
     fun maskOn(selection: Resolved?): app.kaid.mask.MaskEditorState? = mask.takeIf { actionOn(selection)?.tool == app.kaid.core.Tool.MaskEdit }
 
+    /** Whether files are dragged over the window: the prompt that would take them says so. */
+    var draggingFiles by mutableStateOf(false)
+
     /** A short message at the bottom of the window (copied, exported…). */
     var toast by mutableStateOf<String?>(null)
 
@@ -213,7 +216,8 @@ internal class ProjectUi(val session: ProjectSession) {
         action = null
         val n = node?.let { project[it] } ?: return
         expanded = expanded + project.ancestors(n.id).map { it.id }
-        lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)) }
+        // The node's parameters, but the files of the prompt being written, which stay with it.
+        lastParams(n)?.let { params = it.forModel(ImageModels.of(it.model)).copy(files = params.files) }
     }
 
     private fun lastParams(node: Node): Params? = node.frames.lastOrNull()?.params ?: node.turns.lastOrNull()?.params
@@ -359,6 +363,7 @@ internal class ProjectUi(val session: ProjectSession) {
         if (newDiscussion) {
             val target = session.start(Action.Generate(text, params), parallel) ?: return false
             prompt = ""
+            params = params.copy(files = emptyList())
             selectTarget(target)
             return true
         }
@@ -374,7 +379,9 @@ internal class ProjectUi(val session: ProjectSession) {
             val image = selection.image ?: return false
             session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
         } ?: return false
+        // The files went with this prompt: the next one starts without.
         prompt = ""
+        params = params.copy(files = emptyList())
         selectTarget(target)
         return true
     }
@@ -386,7 +393,8 @@ internal class ProjectUi(val session: ProjectSession) {
     fun generateAgain(project: Project): Boolean {
         val root = resolve(project)?.node?.takeIf { it.isRoot } ?: return false
         val last = root.turns.lastOrNull { it.prompt.isNotBlank() } ?: return false
-        val target = session.start(Action.Generate(last.prompt, params, root.id, again = true), parallel) ?: return false
+        // With the files it had, not those of the prompt being written.
+        val target = session.start(Action.Generate(last.prompt, params.copy(files = last.params.files), root.id, again = true), parallel) ?: return false
         selectTarget(target)
         return true
     }
@@ -411,11 +419,13 @@ internal class ProjectUi(val session: ProjectSession) {
 }
 
 /**
- * What makes the frame [frameIndex] of [node] again with [params], from the image it was made from: null for a frame that cannot be (layers or
+ * What makes the frame [frameIndex] of [node] again with [panel], from the image it was made from: null for a frame that cannot be (layers or
  * objects, made at once by one call; an image brought).
  */
-internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, params: Params, store: app.kaid.core.ProjectStore): Action? {
+internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, panel: Params, store: app.kaid.core.ProjectStore): Action? {
     val frame = node.frames.getOrNull(frameIndex) ?: return null
+    // The panel's parameters, with the files that the frame's prompt had (an upscale had none).
+    val params = panel.copy(files = frame.params.files)
     val (source, image) = sourceRefOf(project, node, frameIndex) ?: return null
     return when (frame.operation) {
         app.kaid.core.Operation.Variation -> Action.Variation(source, image.id, frame.prompt, params)

@@ -8,7 +8,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 
 /** A parameter of the right panel, that an action may fix. */
-internal enum class Param { Model, Format, Size, Thinking, Thoughts, Transparent, References }
+internal enum class Param { Model, Format, Size, Thinking, Thoughts, Transparent }
 
 /**
  * The parameters of the action set up, as the right panel shows them and as its call takes them: [params], of which those in [fixed] are the
@@ -45,14 +45,15 @@ internal fun nearestRatio(width: Int, height: Int): String {
 /**
  * The parameters of [action] on [source] ([Generator.request][app.kaid.core.Generator.request] says what each sends): a variation takes the
  * panel's; a mask edit too, but keeps the image's format; the layers, the objects and an upscale are Nano Banana 3's, keep the image's format and
- * take no reference. The layers think at the highest and have no transparent background (each layer has its own), the objects think at their own
+ * take no file. The layers think at the highest and have no transparent background (each layer has its own), the objects think at their own
  * level ([ProjectUi.segmentationThinking]) on a transparent background, an upscale only has its size ([ProjectUi.upscaleTarget]).
  */
 internal fun ProjectUi.toolParams(action: ImageAction?, source: Image?): ToolParams {
     if (action == null || source == null || action.tool == Tool.Variation) return ToolParams(params)
     val own = nearestRatio(source.width, source.height)
-    val nb3 = params.forModel(ImageModels.nanoBanana3).copy(aspectRatio = own, references = emptyList())
-    val nb3Tool = setOf(Param.Model, Param.Format, Param.References)
+    // The prompt's files do not go with them.
+    val nb3 = params.forModel(ImageModels.nanoBanana3).copy(aspectRatio = own, files = emptyList())
+    val nb3Tool = setOf(Param.Model, Param.Format)
     return when (action.tool) {
         Tool.MaskEdit -> ToolParams(params.forModel(ImageModels.of(params.model)).copy(aspectRatio = own), setOf(Param.Format))
         Tool.Layers -> ToolParams(
@@ -79,7 +80,7 @@ internal fun ProjectUi.changeToolParams(action: ImageAction?, before: Params, af
     when (action?.tool) {
         null, Tool.Variation -> params = after
         // The format is the image's: the panel's stays for the variations.
-        Tool.MaskEdit -> params = after.copy(aspectRatio = params.aspectRatio).forModel(ImageModels.of(after.model))
+        Tool.MaskEdit -> params = after.copy(aspectRatio = params.aspectRatio, files = params.files).forModel(ImageModels.of(after.model))
         Tool.Layers -> params = params.copy(imageSize = after.imageSize, includeThoughts = after.includeThoughts)
         Tool.Segmentation -> {
             if (after.thinkingLevel != before.thinkingLevel) after.thinkingLevel?.let { segmentationThinking = it }

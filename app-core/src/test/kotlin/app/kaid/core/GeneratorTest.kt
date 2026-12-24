@@ -52,14 +52,50 @@ class GeneratorTest {
     @Test
     fun aNewPromptOfARootGoesWithThePromptsBeforeItButNotTheirImages() {
         val reference = store.writeImage(ByteArray(10) { 2 })
-        val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse at dusk", Params(references = listOf(reference)), 2, listOf(image(), image())))
+        val (one, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse at dusk", Params(files = listOf(PromptFile(reference, "phare.png", "image/png"))), 2, listOf(image(), image())))
         val project = one.addTurn(root, Turn(StepId.random(), "with a storm", Params(), 1, listOf(image())))
         val contents = generator.request(project, Action.Generate("the same in winter", Params(), root)).contents
         assertEquals(listOf("user", "model", "user", "model", "user"), contents.map { it.role })
         assertEquals(listOf("a lighthouse at dusk", "with a storm", "the same in winter"), contents.filter { it.role == "user" }.map { (it.parts.single() as Part.Text).text })
-        // Each answer stands for the images, which stay home with their signatures; the references of a prompt before do not go either.
+        // Each answer stands for the images, which stay home with their signatures; the files of a prompt before do not go either.
         contents.filter { it.role == "model" }.forEach { assertEquals(Generator.PREVIOUS_IMAGE, (it.parts.single() as Part.Text).text) }
         assertTrue(contents.none { content -> content.parts.any { it is Part.Blob } })
+    }
+
+    @Test
+    fun theFilesOfAPromptGoBeforeItATextAsTextTheOthersAsDataOfTheirType() {
+        fun file(bytes: ByteArray, name: String) = PromptFile(store.writeImage(bytes, name.substringAfterLast('.')), name, mimeTypeOf(name))
+        val notes = file("Un phare breton, ciel d'orage".toByteArray(), "notes.md")
+        val pdf = file(byteArrayOf(1, 2, 3), "brief.pdf")
+        val photo = file(ByteArray(10) { 2 }, "photo.jpg")
+        val params = Params(files = listOf(notes, pdf, photo))
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", Params(), 1, listOf(image())))
+        val parts = generator.request(project, Action.Generate("the same at night", params, root)).contents.last().parts
+        assertEquals(4, parts.size)
+        assertEquals("File \"notes.md\":\nUn phare breton, ciel d'orage", (parts[0] as Part.Text).text)
+        assertEquals("application/pdf", (parts[1] as Part.Blob).mimeType)
+        assertEquals("image/jpeg", (parts[2] as Part.Blob).mimeType)
+        assertEquals("the same at night", (parts[3] as Part.Text).text)
+        // From an image, the same after the context; and they are in the context of the calls after them.
+        val image = project.node(root).turns.single().images.single()
+        val variation = generator.request(project, Action.Variation(root, image.id, "with a moon", params)).contents.last().parts
+        assertEquals(listOf("File \"notes.md\":\nUn phare breton, ciel d'orage", "with a moon"), variation.filterIsInstance<Part.Text>().map { it.text })
+        val (withFiles, root2) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", params, 1, listOf(image())))
+        val first = withFiles.node(root2).turns.single().images.single()
+        val context = generator.request(withFiles, Action.Variation(root2, first.id, "with a moon", Params())).contents.first().parts
+        assertEquals(listOf("application/pdf", "image/jpeg"), context.filterIsInstance<Part.Blob>().map { it.mimeType })
+    }
+
+    @Test
+    fun theModelsTakeTheFilesThatTheyRead() {
+        val sound = PromptFile("a.wav", "a.wav", "audio/wav")
+        val video = PromptFile("a.mp4", "a.mp4", "video/mp4")
+        val pdf = PromptFile("a.pdf", "a.pdf", "application/pdf")
+        val code = PromptFile("a.kt", "a.kt", mimeTypeOf("a.kt"))
+        val gif = PromptFile("a.gif", "a.gif", mimeTypeOf("a.gif"))
+        assertEquals(listOf(true, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana21::takes))
+        assertEquals(listOf(false, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana3::takes))
+        assertEquals(listOf(false, false, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana2Lite::takes))
     }
 
     @Test

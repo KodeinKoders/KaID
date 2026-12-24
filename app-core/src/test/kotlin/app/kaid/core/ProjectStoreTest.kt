@@ -7,6 +7,7 @@ import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -42,7 +43,7 @@ class ProjectStoreTest {
         val shown = Image(ImageId("i"), image, 1, 1, signature = signature)
         val project = Project(
             nodes = listOf(
-                Node(root, NodeKind.Root, turns = listOf(Turn(StepId("t"), "p", Params(references = listOf(turnReference)), 1, listOf(shown)))),
+                Node(root, NodeKind.Root, turns = listOf(Turn(StepId("t"), "p", Params(files = listOf(PromptFile(turnReference, "notes.pdf", "application/pdf"))), 1, listOf(shown)))),
                 Node(
                     NodeId("s"), NodeKind.Strip, parent = root, origin = shown.id,
                     frames = listOf(Frame(StepId("f"), Operation.MaskEdit, "m", "m", Params(references = listOf(frameReference)), listOf(shown), mask = mask)),
@@ -54,5 +55,30 @@ class ProjectStoreTest {
             assertTrue(store.image(name).exists(), "$name is kept")
         }
         assertFalse(store.image(orphan).exists(), "A file that nothing names is deleted")
+    }
+
+    @Test
+    fun theReferenceImagesOfAnOlderProjectAreFilesOfTheirPrompts() {
+        val root = NodeId("r")
+        val shown = Image(ImageId("i"), "i.png", 1, 1, params = Params(references = listOf("v.png")))
+        store.save(
+            Project(nodes = listOf(Node(root, NodeKind.Root, turns = listOf(Turn(StepId("t"), "p", Params(references = listOf("a.jpg")), 1, listOf(shown)))))),
+        )
+        val turn = store.load().node(root).turns.single()
+        assertEquals(listOf(PromptFile("a.jpg", "a.jpg", "image/jpeg")), turn.params.files)
+        assertTrue(turn.params.references.isEmpty())
+        assertEquals(listOf(PromptFile("v.png", "v.png", "image/png")), turn.images.single().params?.files)
+    }
+
+    @Test
+    fun aFileGivenWithAPromptIsCopiedWithItsNameAndType() {
+        val source = Files.createTempFile("brief", ".pdf")
+        Files.write(source, byteArrayOf(9, 9))
+        val file = store.importFile(source)
+        assertEquals(source.fileName.toString(), file.name)
+        assertEquals("application/pdf", file.mimeType)
+        assertTrue(file.file.endsWith(".pdf"))
+        assertTrue(store.image(file.file).exists())
+        Files.delete(source)
     }
 }

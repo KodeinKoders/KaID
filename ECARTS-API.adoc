@@ -49,7 +49,7 @@ C'est un comportement « au mieux », moins fiable que celui de NB3.
 L'éditeur de masque le dit dans son info-bulle.
 
 L'édition par masque est un appel sur un seul tour, car l'API n'accepte qu'une image `BASE_IMAGE` par tour.
-Le contexte de la branche n'est donc pas envoyé : seuls l'image, le masque, les références et le prompt le sont.
+Le contexte de la branche n'est donc pas envoyé : seuls l'image, le masque, les fichiers du prompt et le prompt le sont.
 
 Le « 2K patch budget » de la doc n'est ni une longueur de côté ni tout à fait un nombre de pixels : c'est un nombre de patchs de 32×32 pixels, `⌈largeur/32⌉ × ⌈hauteur/32⌉ ≤ 4096` (2048² / 32²).
 Les appels réels le montrent : 2720×1530 passe (85×48 = 4080 patchs), 2730×1536 est refusé (86×48 = 4128), avec un message qui propose une taille plus petite, souvent plus petite que nécessaire.
@@ -109,7 +109,7 @@ L'image de départ est toujours envoyée, quel que soit son poids.
 === L'historique d'une discussion part sans ses images
 
 La spécification envoie chaque prompt d'une discussion seul.
-À la demande de l'utilisateur, KaID envoie avec un nouveau prompt ceux qui le précèdent dans la discussion, sans leurs images ni leurs images de référence (`Generator.promptHistory`) : ainsi « la même scène, mais en hiver » sait de quelle scène il s'agit.
+À la demande de l'utilisateur, KaID envoie avec un nouveau prompt ceux qui le précèdent dans la discussion, sans leurs images ni leurs fichiers (`Generator.promptHistory`) : ainsi « la même scène, mais en hiver » sait de quelle scène il s'agit.
 
 Des appels réels, au format 1K, ont départagé deux façons de le faire.
 
@@ -124,6 +124,48 @@ Un prompt refait à la suite de lui-même n'est dit qu'une fois dans l'historiqu
 Le prompt seul (« la même scène, mais en hiver, sous la neige ») a donné une place enneigée sans phare ; avec l'historique, le phare du premier prompt, sous la neige.
 Le texte ne pèse rien : tout l'historique part, sans rognage.
 Le tour garde le nombre de prompts envoyés avec lui (`Turn.history`), que l'onglet Infos affiche.
+
+=== Les fichiers du prompt remplacent les images de référence
+
+La spécification donne au prompt des images de référence, réglées dans le panneau de droite.
+À la demande de l'utilisateur, KaID les remplace par les fichiers du prompt : des images, mais aussi des textes, des PDF, des sons, des vidéos, ajoutés dans le compositeur (un bouton, ou un glisser-déposer) et envoyés avec ce prompt seul.
+Pour l'API, rien ne change pour une image : elle part en `inlineData`, sans marquage, dans le message du prompt, avant son texte, comme partait une référence.
+Les références des anciens projets deviennent les fichiers de leur prompt au chargement (`Params.migrated`).
+
+Un texte (Markdown, CSV, JSON, code…) part comme une partie texte, précédée de son nom (`Generator.part`) : tout modèle lit du texte.
+Les autres fichiers partent en `inlineData`, de leur type (`mimeTypeOf`).
+
+Des appels réels, au format 1K (`LiveApiTest.theFilesThatEachModelTakes`), ont envoyé à chaque modèle un PDF, un WAV, un MP3 et une vidéo MP4 (une image blanche, avec la consigne dite à voix haute), qui portaient tous la même consigne : « dessine un vélo rouge devant une maison bleue ».
+L'API a tout accepté, sans erreur, et facturé chaque appel ; les images disent ce que chaque modèle a lu.
+
+[cols="2,1,2,2"]
+|===
+| Modèle | PDF | Son (WAV, MP3) | Vidéo avec son
+
+| NB3
+| lu
+| ignoré : 9 jetons d'entrée, le son n'est pas compté
+| les images seules : il a dessiné « 00:00 »
+
+| NB2.1
+| lu
+| lu
+| lu
+
+| NB2 Lite
+| lu
+| facturé (74 jetons) mais pas suivi
+| pas suivi
+|===
+
+KaID ne laisse partir un fichier que vers un modèle qui le lit (`ImageModel.fileTypes`) : un fichier que le modèle prendrait sans le lire coûterait sans servir.
+Le compositeur montre en rouge ce que le modèle du panneau ne lit pas, et attend qu'on le retire ou qu'on change de modèle.
+NB3 prend la vidéo, dont il voit les images, pas le son.
+Un GIF n'est pas un type d'image de l'API : il n'est pas envoyé.
+Chaque cas n'a été vu qu'une fois.
+
+Les images du prompt comptent dans les 14 images d'un appel, et tous ses fichiers dans les 64 Mo (`Generator.trimContext`).
+Les couches, la segmentation et l'upscale n'envoient pas de fichier : leurs requêtes n'en ont jamais eu.
 
 === Les formats sont plus nombreux que ceux de la spécification
 

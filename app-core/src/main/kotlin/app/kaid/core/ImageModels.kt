@@ -18,7 +18,9 @@ public enum class Tool {
  * @property sizes The values of `imageConfig.imageSize` that it accepts, the smallest first.
  * @property thinkingLevels The values of `thinkingConfig.thinkingLevel` that it accepts; empty for one that does not take a level.
  * @property transparent Whether it can draw on a transparent background (a PNG with an alpha channel).
- * @property maxReferences How many images it can be given with a prompt (the references, and the images of the context).
+ * @property maxReferences How many images it can be given with a prompt (the prompt's, and the images of the context).
+ * @property fileTypes The types of the files, other than texts, that it reads with a prompt (a type, or the start of one): what it would take but
+ *   ignore is not one of them (see `ECARTS-API.adoc`).
  * @property tools The tools that it offers.
  * @property price What its tokens cost.
  */
@@ -33,8 +35,12 @@ public data class ImageModel(
     val tools: Set<Tool>,
     val price: Price,
     val aspectRatios: List<String> = ImageModels.aspectRatios,
+    val fileTypes: Set<String> = ImageModels.imageTypes + "application/pdf",
 ) {
     public fun offers(tool: Tool): Boolean = tool in tools
+
+    /** Whether it reads [file] with a prompt: a text, or a file of its [fileTypes]. */
+    public fun takes(file: PromptFile): Boolean = file.isText || fileTypes.any { file.mimeType == it || (it.endsWith("/") && file.mimeType.startsWith(it)) }
 }
 
 /**
@@ -63,6 +69,9 @@ public object ImageModels {
      */
     public val shapes: List<String> = listOf("1:1", "5:4", "4:3", "3:2", "16:9", "21:9", "4:1", "8:1")
 
+    /** The types of the images that the models read (the API's: no GIF). Before the models, which name them. */
+    public val imageTypes: Set<String> = setOf("image/png", "image/jpeg", "image/webp", "image/heic", "image/heif")
+
     /** [ratio] the other way round: `9:16` for `16:9`. */
     public fun flipped(ratio: String): String = ratio.split(':').let { (w, h) -> "$h:$w" }
 
@@ -85,6 +94,8 @@ public object ImageModels {
         maxReferences = 14,
         tools = Tool.entries.toSet(),
         price = Price(input = 1.50, textOutput = 7.50, imageOutput = 30.00),
+        // It takes a sound, but does not hear it; it sees a video, without its sound.
+        fileTypes = imageTypes + "application/pdf" + "video/",
     )
 
     public val nanoBanana21: ImageModel = ImageModel(
@@ -97,6 +108,7 @@ public object ImageModels {
         maxReferences = 14,
         tools = setOf(Tool.Variation, Tool.MaskEdit),
         price = Price(input = 1.50, textOutput = 7.50, imageOutput = 30.00),
+        fileTypes = imageTypes + "application/pdf" + "audio/" + "video/",
     )
 
     public val nanoBanana2Lite: ImageModel = ImageModel(

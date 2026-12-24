@@ -38,6 +38,7 @@ import app.kaid.mask.MaskEditorState
 import app.kaid.mask.MaskModel
 import app.kaid.project.ProjectScreen
 import app.kaid.project.ProjectUi
+import app.kaid.project.attachFiles
 import app.kaid.ui.French
 import app.kaid.ui.KaidTheme
 import app.kaid.ui.LocalStrings
@@ -636,17 +637,66 @@ class ProjectInteractionTest {
 
     @Test
     // The window as big as the renders'.
+    fun theFilesOfAPromptGoWithItThenLeaveTheComposerAndOpenFromItsBubble() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.root)
+        ui.params = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3)
+        screen(this)
+        val folder = java.nio.file.Files.createTempDirectory("kaid-files")
+        val notes = folder.resolve("notes.md").also { java.nio.file.Files.writeString(it, "Un phare breton, granit rose") }
+        val brief = folder.resolve("brief.pdf").also { java.nio.file.Files.write(it, byteArrayOf(1, 2, 3)) }
+        val sound = folder.resolve("consigne.wav").also { java.nio.file.Files.write(it, byteArrayOf(4)) }
+        kotlinx.coroutines.runBlocking { ui.attachFiles(listOf(notes, brief, sound)) }
+        waitForIdle()
+        for (name in listOf("notes.md", "brief.pdf", "consigne.wav")) onNodeWithText(name).assertExists()
+        // Copied in the project, under their names.
+        assertEquals(listOf("notes.md", "brief.pdf", "consigne.wav"), ui.params.files.map { it.name })
+        assertTrue(ui.params.files.all { sample.store.image(it.file).toFile().exists() })
+        // Nano Banana 3 does not hear a sound: the prompt waits until it leaves.
+        onNodeWithText(French.filesNotTaken(app.kaid.core.ImageModels.nanoBanana3.label)).assertExists()
+        val field = onAllNodes(hasSetTextAction()).onFirst()
+        field.performTextInput("Le même en hiver")
+        bodies.clear()
+        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        waitForIdle()
+        assertTrue(bodies.isEmpty())
+        onNodeWithContentDescription(French.removeFile("consigne.wav")).performClick()
+        waitForIdle()
+        onNodeWithText(French.filesNotTaken(app.kaid.core.ImageModels.nanoBanana3.label)).assertDoesNotExist()
+        val turns = session.project.value[sample.root]!!.turns.size
+        // The cross took the focus: back in the field.
+        onNode(hasSetTextAction() and hasText("Le même en hiver", substring = true)).performClick()
+        onNode(hasSetTextAction() and hasText("Le même en hiver", substring = true)).performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        waitUntil(timeoutMillis = 10_000) { session.project.value[sample.root]!!.turns.size == turns + 1 && session.calls.value.isEmpty() }
+        waitForIdle()
+        // The text as text, the PDF as data, before the prompt.
+        val body = bodies.single()
+        assertTrue(body.contains("notes.md") && body.contains("Un phare breton, granit rose"), body.take(600))
+        assertTrue(body.contains("application/pdf"), body.take(600))
+        // They went with this prompt: the turn keeps them, the composer is empty, its bubble lists them.
+        assertEquals(listOf("notes.md", "brief.pdf"), session.project.value[sample.root]!!.turns.last().params.files.map { it.name })
+        assertTrue(ui.params.files.isEmpty())
+        onNodeWithText("notes.md").assertExists()
+        // The layers, the objects, an upscale take no file: their composer has no clip.
+        onNodeWithContentDescription(French.attachFiles).assertExists()
+        ui.select(sample.strip)
+        waitForIdle()
+        onNodeWithText(French.layers).performClick()
+        waitForIdle()
+        onNodeWithContentDescription(French.attachFiles).assertDoesNotExist()
+    }
+
+    @Test
+    // The window as big as the renders'.
     fun theRightPanelShowsTheParametersOfTheToolAndGreysThoseItSets() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
         ui.params = ui.params.copy(thinkingLevel = "minimal")
         screen(this)
         onNodeWithText("high").assertIsEnabled()
-        // The layers think at the highest, on Nano Banana 3, with no reference: greyed, with what the call takes.
+        // The layers think at the highest, on Nano Banana 3: greyed, with what the call takes.
         onNodeWithText(French.layers).performClick()
         waitForIdle()
         onNodeWithText("high").assertIsNotEnabled()
         onNodeWithText("high").assertIsSelectedChoice()
-        onNodeWithText(French.noReferencesForTool).assertExists()
         assertEquals("minimal", ui.params.thinkingLevel, "The panel's level stays for the variations")
         // An upscale: its size is chosen in the panel, among those that enlarge the image (1920 × 1080: 2K and 4K).
         onNodeWithText(French.upscale).performClick()

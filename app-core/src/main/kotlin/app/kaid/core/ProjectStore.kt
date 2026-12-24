@@ -29,7 +29,7 @@ public class ProjectStore(public val folder: Path) {
      * the calls do not go on after a launch.
      */
     public fun load(): Project {
-        var project = file.load()
+        var project = file.load().migrated()
         project.nodes.forEach { node ->
             node.turns.filter { it.images.isEmpty() }.forEach { project = project.abandon(it.id) }
             node.frames.filter { it.versions.isEmpty() }.forEach { project = project.abandon(it.id) }
@@ -65,10 +65,11 @@ public class ProjectStore(public val folder: Path) {
         return name
     }
 
-    /** Copies the file [source] (a reference that the user dropped) into `images/`, and returns its name. */
-    public fun importImage(source: Path): String {
-        val extension = source.extension.lowercase().ifEmpty { "png" }
-        return writeImage(Files.readAllBytes(source), extension)
+    /** Copies the file [source] (a file that the user gave with a prompt) into `images/`, with its extension, and returns its name. */
+    public fun importFile(source: Path): PromptFile {
+        val extension = source.extension.lowercase().ifEmpty { "bin" }
+        val name = source.fileName.toString()
+        return PromptFile(writeImage(Files.readAllBytes(source), extension), name, mimeTypeOf(name))
     }
 
     /**

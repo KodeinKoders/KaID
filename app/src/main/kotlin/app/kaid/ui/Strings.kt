@@ -149,11 +149,7 @@ internal interface Strings {
     val transparentBackground: String
     val transparentSub: String
     fun modelRequired(model: String): String
-    val references: String
-    fun referencesCount(count: Int, max: Int): String
-    val dropReferences: String
     val browse: String
-    val removeReference: String
     val thoughtsEnabled: String
     val thoughtsDisabled: String
     val thoughtsHidden: String
@@ -229,11 +225,18 @@ internal interface Strings {
     val maskEditorTitle: String
     val maskEditText: String
     val backToVariation: String
+    val attachFiles: String
+    val dropFiles: String
+    val promptFiles: String
+    fun openFile(name: String): String
+    fun removeFile(name: String): String
+    fun cannotOpenFile(name: String): String
+    fun fileNotTaken(model: String): String
+    fun filesNotTaken(model: String): String
+    fun tooManyImages(model: String, max: Int): String
     val setByTool: String
     val formatOfImage: String
     val upscaleSizes: String
-    val noReferencesForTool: String
-    fun maskEditorSubtitle(node: String, model: String): String
     val brush: String
     val rectangle: String
     val ellipse: String
@@ -254,8 +257,6 @@ internal interface Strings {
     val newSelection: String
     val deleteSelection: String
     val showHide: String
-    val binaryMaskSent: String
-    val binaryMaskExplained: String
     fun baseImageOk(width: Int, height: Int): String
     fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int): String
     fun baseImageTooSmall(width: Int, height: Int): String
@@ -295,7 +296,6 @@ internal interface Strings {
     val before: String
     val after: String
     val compare: String
-    val targetSize: String
     fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int): String
     val upscale8kNeeds2k: String
     fun runUpscale(target: String): String
@@ -534,11 +534,7 @@ internal object French : Strings {
     override val transparentBackground = "Fond transparent"
     override val transparentSub = "background : transparent (PNG RGBA)"
     override fun modelRequired(model: String) = "$model requis"
-    override val references = "Images de référence"
-    override fun referencesCount(count: Int, max: Int) = "$count sur $max maximum"
-    override val dropReferences = "Glisser des images ici, ou parcourir"
     override val browse = "Parcourir…"
-    override val removeReference = "Retirer cette image"
     override val thoughtsEnabled = "activé pour ce nœud"
     override val thoughtsDisabled = "désactivé"
     override val thoughtsHidden = "Les pensées sont masquées. Active « Afficher les pensées » dans l'onglet Paramètres avant de lancer une génération."
@@ -616,11 +612,18 @@ internal object French : Strings {
     override val maskEditorTitle = "Éditer avec un masque"
     override val maskEditText = "Dessine la zone sur l'image, puis dis ce qui doit y changer."
     override val backToVariation = "Revenir à une variation"
+    override val attachFiles = "Ajouter des fichiers au prompt"
+    override val dropFiles = "Dépose les fichiers ici : ils partiront avec le prompt"
+    override val promptFiles = "Fichiers"
+    override fun openFile(name: String) = "Ouvrir « $name »"
+    override fun removeFile(name: String) = "Retirer « $name »"
+    override fun cannotOpenFile(name: String) = "Impossible d'ouvrir « $name »"
+    override fun fileNotTaken(model: String) = "$model ne lit pas ce type de fichier"
+    override fun filesNotTaken(model: String) = "$model ne lit pas les fichiers en rouge : retire-les, ou choisis un autre modèle."
+    override fun tooManyImages(model: String, max: Int) = "$model prend au plus $max images avec un prompt."
     override val setByTool = "Fixé par l'outil"
     override val formatOfImage = "L'outil garde le format de l'image"
     override val upscaleSizes = "Plus grande que l'image seulement, et 8K depuis une image d'au moins 2K"
-    override val noReferencesForTool = "Cet outil n'en envoie pas : elles restent pour la prochaine variation."
-    override fun maskEditorSubtitle(node: String, model: String) = "Nœud « $node » · $model"
     override val brush = "Pinceau"
     override val rectangle = "Rectangle"
     override val ellipse = "Ellipse"
@@ -641,8 +644,6 @@ internal object French : Strings {
     override val newSelection = "Nouvelle sélection"
     override val deleteSelection = "Supprimer la sélection"
     override val showHide = "Masquer ou afficher"
-    override val binaryMaskSent = "Masque binaire envoyé au modèle"
-    override val binaryMaskExplained = "PNG sans perte aux dimensions exactes de l'image. Blanc : zone modifiée. Noir : zone conservée."
     override fun baseImageOk(width: Int, height: Int) = "Image de base, $width × $height : sous la limite de 2K des éditions par masque."
     override fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int) =
         "Image de base de $width × $height, au-delà de la limite de 2K des éditions par masque : elle sera envoyée en $toWidth × $toHeight."
@@ -682,7 +683,6 @@ internal object French : Strings {
     override val before = "Avant"
     override val after = "Après"
     override val compare = "Comparer"
-    override val targetSize = "Taille cible"
     override fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int) = "Source $fromW × $fromH vers environ $toW × $toH."
     override val upscale8kNeeds2k = "8K demande une image source d'au moins 2K."
     override fun runUpscale(target: String) = "Upscaler en $target"
@@ -921,11 +921,7 @@ internal object English : Strings {
     override val transparentBackground = "Transparent background"
     override val transparentSub = "background: transparent (PNG RGBA)"
     override fun modelRequired(model: String) = "$model required"
-    override val references = "Reference images"
-    override fun referencesCount(count: Int, max: Int) = "$count of $max at most"
-    override val dropReferences = "Drop images here, or browse"
     override val browse = "Browse…"
-    override val removeReference = "Remove this image"
     override val thoughtsEnabled = "on for this node"
     override val thoughtsDisabled = "off"
     override val thoughtsHidden = "The thoughts are hidden. Turn on “Show the thoughts” in the Parameters tab before a generation."
@@ -1001,11 +997,18 @@ internal object English : Strings {
     override val maskEditorTitle = "Edit with a mask"
     override val maskEditText = "Draw the zone on the image, then say what should change in it."
     override val backToVariation = "Back to a variation"
+    override val attachFiles = "Add files to the prompt"
+    override val dropFiles = "Drop the files here: they will go with the prompt"
+    override val promptFiles = "Files"
+    override fun openFile(name: String) = "Open “$name”"
+    override fun removeFile(name: String) = "Remove “$name”"
+    override fun cannotOpenFile(name: String) = "Cannot open “$name”"
+    override fun fileNotTaken(model: String) = "$model does not read this kind of file"
+    override fun filesNotTaken(model: String) = "$model does not read the files in red: remove them, or choose another model."
+    override fun tooManyImages(model: String, max: Int) = "$model takes $max images at most with a prompt."
     override val setByTool = "Set by the tool"
     override val formatOfImage = "The tool keeps the format of the image"
     override val upscaleSizes = "Larger than the image only, and 8K from an image of 2K at least"
-    override val noReferencesForTool = "This tool sends none: they stay for the next variation."
-    override fun maskEditorSubtitle(node: String, model: String) = "Node “$node” · $model"
     override val brush = "Brush"
     override val rectangle = "Rectangle"
     override val ellipse = "Ellipse"
@@ -1026,8 +1029,6 @@ internal object English : Strings {
     override val newSelection = "New selection"
     override val deleteSelection = "Delete the selection"
     override val showHide = "Hide or show"
-    override val binaryMaskSent = "Binary mask sent to the model"
-    override val binaryMaskExplained = "A lossless PNG of the image's exact size. White: the zone to change. Black: the zone to keep."
     override fun baseImageOk(width: Int, height: Int) = "Base image, $width × $height: within the 2K limit of mask edits."
     override fun baseImageTooBig(width: Int, height: Int, toWidth: Int, toHeight: Int) =
         "Base image of $width × $height, over the 2K limit of mask edits: it will be sent at $toWidth × $toHeight."
@@ -1067,7 +1068,6 @@ internal object English : Strings {
     override val before = "Before"
     override val after = "After"
     override val compare = "Compare"
-    override val targetSize = "Target size"
     override fun upscaleNote(fromW: Int, fromH: Int, toW: Int, toH: Int) = "Source $fromW × $fromH to about $toW × $toH."
     override val upscale8kNeeds2k = "8K needs a source image of 2K at least."
     override fun runUpscale(target: String) = "Upscale to $target"

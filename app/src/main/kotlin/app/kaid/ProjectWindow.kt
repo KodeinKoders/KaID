@@ -34,8 +34,8 @@ import app.kaid.core.ThemeChoice
 import app.kaid.core.WindowGeometry
 import app.kaid.project.NameDialog
 import app.kaid.project.ProjectScreen
-import app.kaid.project.SideTab
-import app.kaid.project.addReferences
+import app.kaid.project.attachFiles
+import app.kaid.project.takesFiles
 import app.kaid.project.chooseFolder
 import app.kaid.project.handleMaskKey
 import app.kaid.project.handleProjectKey
@@ -57,7 +57,10 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
 import java.awt.dnd.DropTarget
 import java.awt.dnd.DropTargetAdapter
+import java.awt.dnd.DropTargetDragEvent
 import java.awt.dnd.DropTargetDropEvent
+import java.awt.dnd.DropTargetEvent
+import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.file.Path
 
@@ -118,16 +121,36 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
         onKeyEvent = { event -> handleProjectKey(ui, event) },
     ) {
         LaunchedEffect(project.focusRequests) { if (project.focusRequests > 0) window.toFront() }
-        // Images dropped anywhere on the window become references of the next call (the panel's).
+        // Files dropped on the window go with the prompt being written, whose box says so while they are dragged; not while the composer's action
+        // takes none (the layers, the objects, an upscale).
+        val dropScope = androidx.compose.runtime.rememberCoroutineScope()
         DisposableEffect(window) {
+            fun takes(): Boolean = ui.newDiscussion || ui.resolve(ui.session.project.value).let { it != null && takesFiles(ui.actionOn(it)) }
             val target = DropTarget(window.contentPane, DnDConstants.ACTION_COPY, object : DropTargetAdapter() {
+                override fun dragEnter(event: DropTargetDragEvent) {
+                    if (event.isDataFlavorSupported(DataFlavor.javaFileListFlavor) && takes()) {
+                        event.acceptDrag(DnDConstants.ACTION_COPY)
+                        ui.draggingFiles = true
+                    } else {
+                        event.rejectDrag()
+                    }
+                }
+
+                override fun dragExit(event: DropTargetEvent) {
+                    ui.draggingFiles = false
+                }
+
                 override fun drop(event: DropTargetDropEvent) {
+                    ui.draggingFiles = false
+                    if (!takes()) {
+                        event.rejectDrop()
+                        return
+                    }
                     try {
                         event.acceptDrop(DnDConstants.ACTION_COPY)
                         @Suppress("UNCHECKED_CAST")
                         val files = event.transferable.getTransferData(DataFlavor.javaFileListFlavor) as List<File>
-                        ui.params = addReferences(ui.session.store, ui.params, files.map { it.toPath() })
-                        ui.tab = SideTab.Params
+                        dropScope.launch { ui.attachFiles(files.map { it.toPath() }) }
                         event.dropComplete(true)
                     } catch (e: Exception) {
                         logger.warn("Cannot take the dropped files", e)

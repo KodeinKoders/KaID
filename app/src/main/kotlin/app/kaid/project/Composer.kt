@@ -194,37 +194,15 @@ internal fun Composer(project: Project, selection: Resolved?, ui: ProjectUi, mod
         // The note of a cut (plan.note) is the tooltip of the scissors in the film, not here.
         val canRun = ui.prompt.isNotBlank() && (selection.node.isRoot || selection.image != null)
         val run = { ui.run(project) }
-        // The prompt's lines stop before the button, as wide as its label.
-        val density = LocalDensity.current
-        var buttonWidth by remember { mutableStateOf(180.dp) }
-        Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
-            TextInput(
-                ui.prompt,
-                { ui.prompt = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = when {
-                    plan.continuation == Continuation.RootTurn -> s.promptPlaceholderRoot
-                    plan.continuation == Continuation.RootChild -> s.promptPlaceholderChild
-                    else -> s.promptPlaceholderStrip
-                },
-                singleLine = false,
-                minLines = 3,
-                onSubmit = { if (canRun) run() },
-                borderless = true,
-                background = colors.field,
-                contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
-            )
-            KaidButton(
-                plan.button,
-                onClick = { run() },
-                primary = true,
-                enabled = canRun,
-                height = 30.dp,
-                shortcut = SUBMIT_SHORTCUT,
-                shortcutInLabel = true,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
-            )
-        }
+        PromptField(
+            ui.prompt, { ui.prompt = it },
+            placeholder = when {
+                plan.continuation == Continuation.RootTurn -> s.promptPlaceholderRoot
+                plan.continuation == Continuation.RootChild -> s.promptPlaceholderChild
+                else -> s.promptPlaceholderStrip
+            },
+            button = plan.button, enabled = canRun, focus = focus, onRun = { run() }, files = ui,
+        )
     }
 }
 
@@ -295,11 +273,15 @@ private fun ActionComposer(project: Project, selection: Resolved, ui: ProjectUi,
                     enabled = editor != null && !empty && ui.prompt.isNotBlank(),
                     focus = focus,
                     onFocused = { editor?.typing = it },
+                    files = ui,
                     onRun = {
                         val mask = editor ?: return@PromptField
                         val prompt = ui.prompt
                         scope.launch {
-                            if (app.kaid.mask.applyMask(mask, ui, action.ref, setup.params, prompt, ui.versions)) ui.prompt = ""
+                            if (app.kaid.mask.applyMask(mask, ui, action.ref, setup.params, prompt, ui.versions)) {
+                                ui.prompt = ""
+                                ui.params = ui.params.copy(files = emptyList())
+                            }
                         }
                     },
                 )
@@ -354,7 +336,11 @@ internal fun toolTitle(tool: app.kaid.core.Tool, s: Strings): String = when (too
 /** The tag of the composer of an action, for the tests. */
 internal const val ACTION_COMPOSER = "action-composer"
 
-/** A prompt in its box, with its button in the corner, which its lines stop before: ⌘↩ in the field is the button. */
+/**
+ * A prompt in its box, with its button in the corner, which its lines stop before: ⌘↩ in the field is the button. With [files], the prompt gives
+ * files to the model: they are listed over it ([ComposerFiles]), added by the clip beside the button or dropped on the window (the box says
+ * where they go while they are dragged), and the button waits while the model cannot take them.
+ */
 @Composable
 private fun PromptField(
     value: String,
@@ -365,33 +351,59 @@ private fun PromptField(
     focus: FocusRequester,
     onRun: () -> Unit,
     onFocused: (Boolean) -> Unit = {},
+    files: ProjectUi? = null,
 ) {
     val colors = Kaid.colors
+    val s = strings
     val density = LocalDensity.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var buttonWidth by remember { mutableStateOf(180.dp) }
-    Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
-        TextInput(
-            value,
-            onChange,
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocused(it.isFocused) },
-            placeholder = placeholder,
-            singleLine = false,
-            minLines = 3,
-            onSubmit = { if (enabled) onRun() },
-            borderless = true,
-            background = colors.field,
-            contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
-        )
-        KaidButton(
-            button,
-            onClick = onRun,
-            primary = true,
-            enabled = enabled,
-            height = 30.dp,
-            shortcut = SUBMIT_SHORTCUT,
-            shortcutInLabel = true,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
-        )
+    val blocked = files != null && filesProblem(files.params.files, app.kaid.core.ImageModels.of(files.params.model), s) != null
+    val ready = enabled && !blocked
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (files != null) ComposerFiles(files)
+        val dropping = files?.draggingFiles == true
+        val shape = RoundedCornerShape(6.dp)
+        Box(
+            Modifier.fillMaxWidth().background(colors.field, shape)
+                .border(if (dropping) 2.dp else 1.dp, if (dropping) app.kaid.ui.KaidColors.Accent else colors.control, shape),
+        ) {
+            TextInput(
+                value,
+                onChange,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { onFocused(it.isFocused) },
+                placeholder = placeholder,
+                singleLine = false,
+                minLines = 3,
+                onSubmit = { if (ready) onRun() },
+                borderless = true,
+                background = colors.field,
+                contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
+            )
+            Row(
+                Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (files != null) {
+                    app.kaid.ui.IconButton(
+                        Icons.Attach, s.attachFiles,
+                        onClick = {
+                            // The system's dialog, several files at once, of any kind.
+                            val chosen = chooseFiles(s.attachFiles, images = false)
+                            scope.launch { files.attachFiles(chosen) }
+                        },
+                        size = 30.dp, iconSize = 16.dp,
+                    )
+                }
+                KaidButton(button, onClick = onRun, primary = true, enabled = ready, height = 30.dp, shortcut = SUBMIT_SHORTCUT, shortcutInLabel = true)
+            }
+            if (dropping) {
+                Box(Modifier.matchParentSize().background(colors.field.copy(alpha = 0.9f), shape), contentAlignment = Alignment.Center) {
+                    Text(s.dropFiles, color = app.kaid.ui.KaidColors.Accent, fontSize = 13.sp)
+                }
+            }
+        }
     }
 }
 
@@ -418,32 +430,9 @@ private fun NewDiscussionComposer(project: Project, ui: ProjectUi, focus: FocusR
         }
         val canRun = ui.prompt.isNotBlank()
         val run = { ui.run(project) }
-        // The prompt's lines stop before the button, as wide as its label.
-        val density = LocalDensity.current
-        var buttonWidth by remember { mutableStateOf(180.dp) }
-        Box(Modifier.fillMaxWidth().background(colors.field, RoundedCornerShape(6.dp)).border(1.dp, colors.control, RoundedCornerShape(6.dp))) {
-            TextInput(
-                ui.prompt,
-                { ui.prompt = it },
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = s.newDiscussionPlaceholder,
-                singleLine = false,
-                minLines = 3,
-                onSubmit = { if (canRun) run() },
-                borderless = true,
-                background = colors.field,
-                contentPadding = PaddingValues(start = 14.dp, end = buttonWidth + 16.dp, top = 10.dp, bottom = 10.dp),
-            )
-            KaidButton(
-                s.generateImages(ui.parallel),
-                onClick = { run() },
-                primary = true,
-                enabled = canRun,
-                height = 30.dp,
-                shortcut = SUBMIT_SHORTCUT,
-                shortcutInLabel = true,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).onSizeChanged { buttonWidth = with(density) { it.width.toDp() } },
-            )
-        }
+        PromptField(
+            ui.prompt, { ui.prompt = it }, placeholder = s.newDiscussionPlaceholder, button = s.generateImages(ui.parallel),
+            enabled = canRun, focus = focus, onRun = { run() }, files = ui,
+        )
     }
 }

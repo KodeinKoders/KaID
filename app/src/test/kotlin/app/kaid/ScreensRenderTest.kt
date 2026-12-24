@@ -182,10 +182,24 @@ class ScreensRenderTest {
         warm()
         for (dark in listOf(true, false)) {
             val ui = ui()
-            ui.newDiscussionParams = { Params(thinkingLevel = "medium", references = listOf(sample.pastel.file, sample.dawn.file)) }
+            val files = listOf(
+                app.kaid.core.PromptFile(sample.pastel.file, "palette pastel.png", "image/png"),
+                app.kaid.core.PromptFile(sample.dawn.file, "aube.png", "image/png"),
+                app.kaid.core.PromptFile("brief.pdf", "Cahier des charges.pdf", "application/pdf"),
+            )
+            ui.newDiscussionParams = { Params(thinkingLevel = "medium", files = files) }
             ui.startNewDiscussion()
             ui.prompt = "Un phare breton au crépuscule, mer calme, lumière dorée"
             render("new-discussion-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            if (dark) {
+                // A sound, which Nano Banana 3 does not hear: in red, and the button waits.
+                ui.params = ui.params.copy(files = files + app.kaid.core.PromptFile("voix.wav", "consigne.wav", "audio/wav"))
+                render("new-discussion-file-not-taken-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+                // Files dragged over the window: the prompt says it takes them.
+                ui.params = ui.params.copy(files = files)
+                ui.draggingFiles = true
+                render("new-discussion-dropping-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            }
         }
     }
 

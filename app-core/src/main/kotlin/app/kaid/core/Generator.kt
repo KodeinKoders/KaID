@@ -165,7 +165,11 @@ public class Generator(
     public fun request(project: Project, action: Action): ImageRequest {
         val params = action.params
         val model = ImageModels.of(params.model)
-        val references = params.references.map { blob(it) }
+        // A file that is not there any more (deleted by hand) does not stop the call.
+        val given = params.files.filter { Files.isRegularFile(store.image(it.file)) }
+        val files = given.map(::part)
+        val images = given.count { it.isImage }
+        val bytes = given.sumOf { size(it.file) }
         val base = ImageRequest(
             model = model.id,
             contents = emptyList(),
@@ -177,11 +181,11 @@ public class Generator(
         )
         return when (action) {
             is Action.Generate -> base.copy(
-                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }) + Content("user", references + Part.Text(action.prompt)),
+                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }) + Content("user", files + Part.Text(action.prompt)),
             )
             is Action.Variation -> base.copy(
                 // The output keeps the format of the image, unless the user chose another one than its own.
-                contents = contextContents(project, action.node, action.source, references, action.prompt, references.size),
+                contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes),
             )
             is Action.MaskEdit -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
@@ -191,7 +195,7 @@ public class Generator(
                     ?: blob(source.file, referenceType = if (native) "BASE_IMAGE" else null)
                 val mask = Part.Blob("image/png", action.mask, referenceType = if (native) "MASK" else null)
                 val text = if (native) action.prompt else "$MASK_INSTRUCTION\n\n${action.prompt}"
-                base.copy(aspectRatio = null, contents = listOf(Content("user", listOf(image, mask) + references + Part.Text(text))))
+                base.copy(aspectRatio = null, contents = listOf(Content("user", listOf(image, mask) + files + Part.Text(text))))
             }
             is Action.Layers -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
@@ -229,7 +233,7 @@ public class Generator(
     }
 
     /**
-     * The prompts of [root] before a new one, without their images nor their references: each the user's prompt, then the model's answer as a text
+     * The prompts of [root] before a new one, without their images nor their files: each the user's prompt, then the model's answer as a text
      * that stands for its image ([PREVIOUS_IMAGE]). The model reads what the discussion asked; the images, heavy with their signatures, stay home.
      *
      * The answer tells the model that a prompt was answered: without it, Nano Banana 2 Lite answers every prompt of the history in one image (see
@@ -244,13 +248,21 @@ public class Generator(
 
     /**
      * The contents of a call that starts from the image [image] of [node]: the exchanges of its branch ([context]), as many as the limits of a call
-     * let through ([trimContext]), each the user's prompt then the model's image with its signature; then [references] and [prompt].
+     * let through ([trimContext]), each the user's prompt then the model's image with its signature; then [files] and [prompt].
      *
      * An image without a signature (one that the user brought, or one whose signature is lost) cannot be a model's answer: the API refuses it. The
      * context then starts from it, sent as the user's image.
      */
-    internal fun contextContents(project: Project, node: NodeId, image: ImageId, references: List<Part>, prompt: String, extraImages: Int): List<Content> {
-        val exchanges = trimContext(project.context(node, image), extraImages)
+    internal fun contextContents(
+        project: Project,
+        node: NodeId,
+        image: ImageId,
+        files: List<Part>,
+        prompt: String,
+        extraImages: Int,
+        extraBytes: Long = 0,
+    ): List<Content> {
+        val exchanges = trimContext(project.context(node, image), extraImages, extraBytes = extraBytes)
         val contents = ArrayList<Content>()
         exchanges.forEach { exchange ->
             val signature = exchange.output.signature?.let(::readSignature)
@@ -259,12 +271,12 @@ public class Generator(
                 contents.clear()
                 contents += Content("user", listOf(Part.Blob(output.mimeType, output.bytes), Part.Text(CURRENT_IMAGE)))
             } else {
-                val inputs = exchange.inputs.filter { Files.isRegularFile(store.image(it)) }.map { blob(it) }
+                val inputs = exchange.inputs.filter { Files.isRegularFile(store.image(it.file)) }.map(::part)
                 contents += Content("user", inputs + Part.Text(exchange.prompt.ifBlank { CURRENT_IMAGE }))
                 contents += Content("model", listOf(output))
             }
         }
-        contents += Content("user", references + Part.Text(prompt))
+        contents += Content("user", files + Part.Text(prompt))
         // The user's image that starts the context, and the prompt after it, are one message: the roles alternate.
         return contents.fold(emptyList()) { merged, content ->
             val previous = merged.lastOrNull()
@@ -274,16 +286,23 @@ public class Generator(
 
     /**
      * The last exchanges of [exchanges] that a call can take, the nearest ones: at most [MAX_IMAGES] images in all (with [extraImages], the call's
-     * own), and [MAX_BYTES] of images and signatures. The last exchange, the image that the call starts from, is always there.
+     * own), and [MAX_BYTES] of files and signatures (with [extraBytes], the call's own files). The last exchange, the image that the call starts
+     * from, is always there.
      */
-    internal fun trimContext(exchanges: List<Exchange>, extraImages: Int, maxImages: Int = MAX_IMAGES, maxBytes: Long = MAX_BYTES): List<Exchange> {
+    internal fun trimContext(
+        exchanges: List<Exchange>,
+        extraImages: Int,
+        maxImages: Int = MAX_IMAGES,
+        maxBytes: Long = MAX_BYTES,
+        extraBytes: Long = 0,
+    ): List<Exchange> {
         var images = extraImages
-        var bytes = 0L
+        var bytes = extraBytes
         var first = exchanges.size
         for (i in exchanges.indices.reversed()) {
             val exchange = exchanges[i]
-            val count = 1 + exchange.inputs.size
-            val size = size(exchange.output.file) + (exchange.output.signature?.let(::size) ?: 0L) + exchange.inputs.sumOf(::size)
+            val count = 1 + exchange.inputs.count { it.isImage }
+            val size = size(exchange.output.file) + (exchange.output.signature?.let(::size) ?: 0L) + exchange.inputs.sumOf { size(it.file) }
             if (first < exchanges.size && (images + count > maxImages || bytes + size > maxBytes)) break
             images += count
             bytes += size
@@ -306,14 +325,21 @@ public class Generator(
 
     private fun blob(file: String, signature: String? = null, referenceType: String? = null): Part.Blob {
         val path = store.image(file)
-        val mime = when (file.substringAfterLast('.').lowercase()) {
-            "jpg", "jpeg" -> "image/jpeg"
-            "webp" -> "image/webp"
-            "heic" -> "image/heic"
-            "heif" -> "image/heif"
-            else -> "image/png"
-        }
+        val mime = mimeTypeOf(file).takeIf { it.startsWith("image/") } ?: "image/png"
         return Part.Blob(mime, Files.readAllBytes(path), signature = signature, referenceType = referenceType)
+    }
+
+    /**
+     * A file of a prompt, as the model reads it: a text as a text part, which every model takes, under its name; any other file as data, of its
+     * type.
+     */
+    private fun part(file: PromptFile): Part {
+        val path = store.image(file.file)
+        return if (file.isText) {
+            Part.Text("File \"${file.name}\":\n${Files.readString(path)}")
+        } else {
+            Part.Blob(file.mimeType, Files.readAllBytes(path))
+        }
     }
 
     public companion object {

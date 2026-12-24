@@ -231,4 +231,43 @@ class LiveApiTest {
         println("Marked object: ${objects.map { "${it.width}×${it.height} ${it.caption}" }}")
         assertTrue(objects.isNotEmpty(), "The marked object was cut out")
     }
+
+    /**
+     * Which files each model takes with a prompt: those of the folder `KAID_LIVE_FILES` (a PDF, sounds, a video…), each with a prompt that asks to
+     * follow it, at 1K. What it answers is printed, and its image written beside the files, to see whether the model read the file.
+     */
+    @Test
+    fun theFilesThatEachModelTakes() = runBlocking {
+        val folder = System.getenv("KAID_LIVE_FILES")?.let(Path::of)
+        assumeTrue("KAID_LIVE_TESTS=1 and KAID_LIVE_FILES=<folder> call the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null && folder != null)
+        val client = GeminiClient({ key })
+        val files = Files.list(folder!!).use { list -> list.filter { it.fileName.toString().startsWith("probe.") }.sorted().toList() }
+        for (model in ImageModels.all) {
+            for (file in files) {
+                val mime = mimeTypeOf(file.fileName.toString())
+                val request = app.kaid.core.gemini.ImageRequest(
+                    model = model.id,
+                    contents = listOf(
+                        app.kaid.core.gemini.Content.user(
+                            app.kaid.core.gemini.Part.Blob(mime, Files.readAllBytes(file)),
+                            app.kaid.core.gemini.Part.Text("Follow the instruction of the attached file."),
+                        ),
+                    ),
+                    aspectRatio = "1:1",
+                    imageSize = "1K",
+                    thinkingLevel = model.thinkingLevels.firstOrNull(),
+                )
+                val answer = try {
+                    val result = client.generate(request)
+                    result.images.firstOrNull()?.let { image ->
+                        Files.write(folder.resolve("${model.id}-${file.fileName}.png"), image.bytes)
+                    }
+                    "OK, ${result.images.size} image(s), text: ${result.text?.take(120)}, usage: ${result.usage}"
+                } catch (e: app.kaid.core.gemini.GeminiException) {
+                    "${e::class.simpleName}: ${e.message?.take(300)}"
+                }
+                println("FILES ${model.id} $mime: $answer")
+            }
+        }
+    }
 }

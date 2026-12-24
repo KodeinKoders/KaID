@@ -153,7 +153,12 @@ internal class SampleProject(folder: Path) {
                 turns = listOf(
                     Turn(StepId("t1"), "Un phare breton au crépuscule, mer calme, lumière dorée", nb3, 3, listOf(dusk, dusk2, dusk3)),
                     Turn(StepId("t2"), "Un phare breton à l'aube, brume légère, lumière rose", nb3, 2, listOf(dawn, dawn2)),
-                    Turn(StepId("t3"), "Un phare breton sous la neige, style aquarelle", nb3, 3, listOf(snow)),
+                    // With files: an image and a brief, under its bubble.
+                    Turn(
+                        StepId("t3"), "Un phare breton sous la neige, style aquarelle",
+                        nb3.copy(files = listOf(app.kaid.core.PromptFile(pastel.file, "palette.png", "image/png"), app.kaid.core.PromptFile("brief.pdf", "Cahier des charges.pdf", "application/pdf"))),
+                        3, listOf(snow),
+                    ),
                 ),
             ),
             Node(

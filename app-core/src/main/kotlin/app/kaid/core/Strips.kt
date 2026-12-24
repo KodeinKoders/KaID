@@ -437,11 +437,11 @@ public fun Project.retain(node: NodeId, frameIndex: Int, versionIndex: Int): Pro
 }
 
 /**
- * One exchange of the context of a call: a prompt (with the images given with it) and the image that the model answered.
+ * One exchange of the context of a call: a prompt (with the files given with it) and the image that the model answered.
  *
- * @property inputs Files of the project given with the prompt, before it: the references, the mask.
+ * @property inputs Files of the project given with the prompt, before it: the prompt's files, the mask.
  */
-public data class Exchange(val prompt: String, val inputs: List<String>, val output: Image)
+public data class Exchange(val prompt: String, val inputs: List<PromptFile>, val output: Image)
 
 /**
  * The context of an action that starts from the image [image] of [node]: the history of the branch, the exchanges of the ancestor strips, then
@@ -451,7 +451,7 @@ public fun Project.context(node: NodeId, image: ImageId): List<Exchange> {
     val position = position(node, image) ?: return emptyList()
     if (position.node.isRoot) {
         val turn = position.node.turns[position.turnIndex]
-        return listOf(Exchange(turn.prompt, turn.params.references, position.image))
+        return listOf(Exchange(turn.prompt, turn.params.files, position.image))
     }
     val exchanges = ArrayList<Exchange>()
     // From the root down: each node's images up to the one that its child starts from.
@@ -460,13 +460,13 @@ public fun Project.context(node: NodeId, image: ImageId): List<Exchange> {
         val until = chain.getOrNull(i + 1)?.origin
         if (n.isRoot) {
             n.turns.forEach { turn ->
-                turn.images.firstOrNull { it.id == until }?.let { exchanges += Exchange(turn.prompt, turn.params.references, it) }
+                turn.images.firstOrNull { it.id == until }?.let { exchanges += Exchange(turn.prompt, turn.params.files, it) }
             }
         } else {
             val last = if (n.id == node) position.frameIndex else n.frames.lastIndex
             n.frames.take(last + 1).forEachIndexed { f, frame ->
                 val shown = if (n.id == node && f == position.frameIndex) position.image else frame.shown ?: return@forEachIndexed
-                exchanges += Exchange(frame.prompt, frame.params.references + listOfNotNull(frame.mask), shown)
+                exchanges += Exchange(frame.prompt, frame.params.files + listOfNotNull(frame.mask?.let(PromptFile::of)), shown)
             }
         }
     }

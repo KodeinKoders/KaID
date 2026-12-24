@@ -1013,7 +1013,7 @@ private fun RootConversation(project: Project, selection: Resolved, ui: ProjectU
                     if (again) {
                         Text(turnMeta(turn, strings), color = colors.muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 4.dp))
                     } else {
-                        PromptBubble(turn, Modifier.align(Alignment.End).padding(top = if (index == 0) 0.dp else 18.dp))
+                        PromptBubble(turn, ui, Modifier.align(Alignment.End).padding(top = if (index == 0) 0.dp else 18.dp))
                     }
                     val cells = turn.images.map { image -> number++; image to number } + List((turn.count - turn.images.size).coerceAtLeast(0)) { null }
                     ImageGrid(cells, turn, project, selection, ui, store)
@@ -1024,7 +1024,7 @@ private fun RootConversation(project: Project, selection: Resolved, ui: ProjectU
 }
 
 @Composable
-private fun PromptBubble(turn: Turn, modifier: Modifier) {
+private fun PromptBubble(turn: Turn, ui: ProjectUi, modifier: Modifier) {
     val colors = Kaid.colors
     val s = strings
     Column(
@@ -1035,6 +1035,8 @@ private fun PromptBubble(turn: Turn, modifier: Modifier) {
     ) {
         // A prompt can be selected and copied, a part of it as well as the whole.
         SelectionContainer { Text(turn.prompt, color = colors.text) }
+        // The files given with it, which open with a click.
+        PromptFilesList(turn.params.files, ui, Modifier.padding(top = 8.dp))
         Spacer(Modifier.height(4.dp))
         Text(turnMeta(turn, s), color = colors.muted, fontSize = 11.sp)
     }

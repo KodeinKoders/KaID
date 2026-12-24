@@ -130,7 +130,8 @@ public data class CallUsage(
  * @property thinkingLevel `thinkingConfig.thinkingLevel` (`minimal`, `high`…), null for the model's default.
  * @property includeThoughts `thinkingConfig.includeThoughts`: the summaries of the model's reasoning come with the image.
  * @property transparent A PNG with an alpha channel, on a transparent background (the models that can).
- * @property references The images given to the model with the prompt, files of the project's `references` folder.
+ * @property files The files given to the model with the prompt (images, texts, PDFs, sounds, videos), copied in the project's folder.
+ * @property references The images given with the prompt by the projects of before [files], which [migrated] makes files of the prompt.
  */
 @Serializable
 public data class Params(
@@ -140,8 +141,12 @@ public data class Params(
     val thinkingLevel: String? = null,
     val includeThoughts: Boolean = true,
     val transparent: Boolean = false,
+    val files: List<PromptFile> = emptyList(),
     val references: List<String> = emptyList(),
 ) {
+    /** These parameters with the [references] of an older project as [files]. */
+    public fun migrated(): Params = if (references.isEmpty()) this else copy(files = references.map(PromptFile::of) + files, references = emptyList())
+
     /** These parameters for [model]: a value that it does not offer is its first one ([ImageModel]), the default format for a format. */
     public fun forModel(model: ImageModel): Params = copy(
         model = model.id,
@@ -157,7 +162,6 @@ public data class Params(
             else -> model.thinkingLevels.first()
         },
         transparent = transparent && model.transparent,
-        references = references.take(model.maxReferences),
     )
 }
 
@@ -318,11 +322,13 @@ public data class Project(
         nodes.forEach { node ->
             node.turns.forEach { turn ->
                 turn.images.forEach(::image)
+                turn.params.files.forEach { add(it.file) }
                 addAll(turn.params.references)
             }
             node.frames.forEach { frame ->
                 frame.versions.forEach(::image)
                 frame.mask?.let(::add)
+                frame.params.files.forEach { add(it.file) }
                 addAll(frame.params.references)
             }
         }
