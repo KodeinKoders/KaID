@@ -87,6 +87,19 @@ class GeneratorTest {
     }
 
     @Test
+    fun theFilesOfTheContextOnlyGoToAModelThatReadsThem() {
+        val sound = PromptFile(store.writeImage(byteArrayOf(1, 2), "wav"), "consigne.wav", "audio/wav")
+        val pdf = PromptFile(store.writeImage(byteArrayOf(3), "pdf"), "brief.pdf", "application/pdf")
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", Params(files = listOf(sound, pdf)), 1, listOf(image())))
+        val first = project.node(root).turns.single().images.single()
+        fun types(model: ImageModel) = generator.request(project, Action.Variation(root, first.id, "with a moon", Params().forModel(model)))
+            .contents.flatMap { it.parts }.filterIsInstance<Part.Blob>().map { it.mimeType }.filter { !it.startsWith("image/") }
+        // Nano Banana 2.1 hears the sound; Nano Banana 3 would be billed for it without hearing it.
+        assertEquals(listOf("audio/wav", "application/pdf"), types(ImageModels.nanoBanana21))
+        assertEquals(listOf("application/pdf"), types(ImageModels.nanoBanana3))
+    }
+
+    @Test
     fun aTextThatIsNotUtf8GoesAllTheSame() {
         // "café" in Latin-1: its é is not UTF-8.
         val latin = PromptFile(store.writeImage(byteArrayOf(0x63, 0x61, 0x66, 0xE9.toByte()), "csv"), "menu.csv", "text/csv")

@@ -170,6 +170,7 @@ Chaque cas n'a été vu qu'une fois, sur des fichiers envoyés seuls : un texte 
 Un texte qui n'est pas en UTF-8 part avec ses lettres étranges remplacées.
 Les fichiers d'un prompt ne dépassent pas 64 Mo en tout : le compositeur attend sinon.
 
+Les fichiers des prompts du contexte d'une bande repartent avec eux, mais seulement vers un modèle qui les lit (`Generator.contextContents`) : un son joint pour NB2.1 ne part pas vers NB3, qui le facturerait sans l'entendre.
 Les images du prompt comptent dans les 14 images d'un appel, et tous ses fichiers dans les 64 Mo (`Generator.trimContext`).
 Les couches, la segmentation et l'upscale n'envoient pas de fichier : leurs requêtes n'en ont jamais eu.
 

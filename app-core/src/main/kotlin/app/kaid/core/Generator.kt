@@ -185,7 +185,7 @@ public class Generator(
             )
             is Action.Variation -> base.copy(
                 // The output keeps the format of the image, unless the user chose another one than its own.
-                contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes),
+                contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes, model),
             )
             is Action.MaskEdit -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
@@ -248,7 +248,9 @@ public class Generator(
 
     /**
      * The contents of a call that starts from the image [image] of [node]: the exchanges of its branch ([context]), as many as the limits of a call
-     * let through ([trimContext]), each the user's prompt then the model's image with its signature; then [files] and [prompt].
+     * let through ([trimContext]), each the user's prompt then the model's image with its signature; then [files] and [prompt]. The files given
+     * with the prompts of the context go with them when [model] reads them: a sound given to a model that hears it does not go to one that would
+     * be billed for it without hearing it.
      *
      * An image without a signature (one that the user brought, or one whose signature is lost) cannot be a model's answer: the API refuses it. The
      * context then starts from it, sent as the user's image.
@@ -261,8 +263,10 @@ public class Generator(
         prompt: String,
         extraImages: Int,
         extraBytes: Long = 0,
+        model: ImageModel = ImageModels.default,
     ): List<Content> {
-        val exchanges = trimContext(project.context(node, image), extraImages, extraBytes = extraBytes)
+        val context = project.context(node, image).map { exchange -> exchange.copy(inputs = exchange.inputs.filter(model::takes)) }
+        val exchanges = trimContext(context, extraImages, extraBytes = extraBytes)
         val contents = ArrayList<Content>()
         exchanges.forEach { exchange ->
             val signature = exchange.output.signature?.let(::readSignature)
