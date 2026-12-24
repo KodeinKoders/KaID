@@ -88,12 +88,19 @@ public object Outpainting {
         return OutpaintPlan(canvasWidth, canvasHeight, x, y, imageWidth, imageHeight)
     }
 
+    /** What the context of a later call says of an outpainting with [prompt]: its mask, without its canvas, would say nothing. */
+    internal fun historyPrompt(prompt: String): String {
+        val asked = "Extend the picture beyond its frame: draw what is out of it, the picture itself unchanged."
+        return if (prompt.isBlank()) asked else "$asked\n\n$prompt"
+    }
+
     /** What an outpainting sends and keeps: its base image, its mask, and the image as it is in the frame, which goes back over the model's. */
     public class Composition(public val base: ByteArray, public val mask: ByteArray, public val image: ByteArray)
 
     /** The base image, the mask and the image of the outpainting of [source] (an image's bytes) by [plan]. */
     public fun compose(source: ByteArray, plan: OutpaintPlan): Composition {
-        val picture = scaled(read(source), plan.imageWidth, plan.imageHeight)
+        // With its transparency, if it has any: over the grey for the model, over the model's image afterwards.
+        val picture = scaled(read(source), plan.imageWidth, plan.imageHeight, BufferedImage.TYPE_INT_ARGB)
         val base = BufferedImage(plan.width, plan.height, BufferedImage.TYPE_INT_RGB)
         base.createGraphics().apply {
             color = Color(128, 128, 128)
@@ -127,11 +134,11 @@ public object Outpainting {
                 val ox = plan.x + px
                 val oy = plan.y + py
                 if (ox !in 0 until plan.width || oy !in 0 until plan.height) continue
-                val o = plan.opacity(px, py)
-                if (o <= 0.0) continue
                 val mine = picture.getRGB(px, py)
+                val o = plan.opacity(px, py) * (mine ushr 24) / 255.0
+                if (o <= 0.0) continue
                 if (o >= 1.0) {
-                    out.setRGB(ox, oy, mine)
+                    out.setRGB(ox, oy, mine or (0xff shl 24))
                     continue
                 }
                 val theirs = out.getRGB(ox, oy)
@@ -144,9 +151,9 @@ public object Outpainting {
 
     private fun read(bytes: ByteArray): BufferedImage = ImageIO.read(ByteArrayInputStream(bytes)) ?: throw IllegalArgumentException("Not an image")
 
-    private fun scaled(image: BufferedImage, width: Int, height: Int): BufferedImage {
-        if (image.width == width && image.height == height && image.type == BufferedImage.TYPE_INT_RGB) return image
-        val out = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+    private fun scaled(image: BufferedImage, width: Int, height: Int, type: Int = BufferedImage.TYPE_INT_RGB): BufferedImage {
+        if (image.width == width && image.height == height && image.type == type) return image
+        val out = BufferedImage(width, height, type)
         out.createGraphics().apply {
             setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
             setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)

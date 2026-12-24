@@ -293,7 +293,7 @@ public class ProjectSession(
      * Makes [action] once and returns its images, without the tree: the mask editor's object tool, which turns the cutout
      * into a selection. Throws a [GeminiException].
      */
-    public suspend fun runOnce(action: Action): List<Image> = generator.call(generator.request(project.value, action))
+    public suspend fun runOnce(action: Action): List<Image> = generator.call(generator.request(project.value, action), action)
 
     /** Stops the call [id]: it is as if it had failed, without a notice. */
     public fun cancel(id: Long) {

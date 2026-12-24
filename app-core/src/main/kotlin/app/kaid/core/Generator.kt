@@ -136,13 +136,14 @@ public class Generator(
      * images, written in the project's folder but not yet in its tree. Throws a [app.kaid.core.gemini.GeminiException].
      */
     public suspend fun run(project: Project, action: Action, onThought: (String) -> Unit = {}): List<Image> =
-        call(request(project, action), onThought)
+        call(request(project, action), action, onThought)
 
     /**
      * Makes the call [request] (built by [request] before the action changed the tree: a version that becomes a node of its own is not where it was
      * any more), and returns its images, written in the project's folder but not yet in its tree.
      */
-    public suspend fun call(request: ImageRequest, onThought: (String) -> Unit = {}): List<Image> = generate(request, onThought = onThought).images
+    public suspend fun call(request: ImageRequest, action: Action? = null, onThought: (String) -> Unit = {}): List<Image> =
+        generate(request, action, onThought).images
 
     /**
      * Makes [request], as [call], and says what it was billed: the images it gave, and its [CallUsage] when the answer said it. The images of an

@@ -66,7 +66,7 @@ A right-click on a layer of the list exports it, shows it alone or deletes it.
 The buttons under the list export the layers that are shown, as a layered SVG or as numbered PNGs in a folder.
 * *Segmentation* cuts the objects of an image out, at the thinking level chosen in the composer (minimal by default, also the one of the mask's object tool), each on a transparent background, the same way: each object a version, those shown exported as numbered PNGs by the button under their list, one used as a mask from its menu.
 * *Upscaling* enlarges an image to 2K, 4K or 8K: a new image of the strip, compared in the centre with the one it enlarged by a slider.
-* *Extend the frame* makes the frame of an image bigger, by a width and a height in percents or pixels, or up to a format, the image at one of nine places, and the model draws what is out of it, with a prompt or none: the image itself stays as it was, pixel for pixel (Nano Banana 3 only).
+* *Extend the frame* makes the frame of an image bigger, by a width and a height in percents or pixels, or up to a format, the image at one of nine places, and the model draws what is out of it, with a prompt or none: the image itself stays as it was, pixel for pixel, unless the new frame is over 2K, the most of an image that the model works on: then it is brought down with it (Nano Banana 3 only).
 
 === While the model works
 

@@ -466,7 +466,12 @@ public fun Project.context(node: NodeId, image: ImageId): List<Exchange> {
             val last = if (n.id == node) position.frameIndex else n.frames.lastIndex
             n.frames.take(last + 1).forEachIndexed { f, frame ->
                 val shown = if (n.id == node && f == position.frameIndex) position.image else frame.shown ?: return@forEachIndexed
-                exchanges += Exchange(frame.prompt, frame.params.files + listOfNotNull(frame.mask?.let(PromptFile::of)), shown)
+                exchanges += if (frame.operation == Operation.Outpaint) {
+                    // Its mask without its canvas says nothing: what was asked is said in words.
+                    Exchange(Outpainting.historyPrompt(frame.prompt), frame.params.files, shown)
+                } else {
+                    Exchange(frame.prompt, frame.params.files + listOfNotNull(frame.mask?.let(PromptFile::of)), shown)
+                }
             }
         }
     }

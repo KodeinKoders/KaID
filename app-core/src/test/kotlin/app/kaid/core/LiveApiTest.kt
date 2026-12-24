@@ -198,12 +198,29 @@ class LiveApiTest {
         val root = session.start(Action.Generate("A Breton lighthouse on a cliff at dusk, flat illustration", nb3.copy(aspectRatio = "3:4")), 1)!!
         settle()
         val first = images(root.node).single()
-        val plan = Outpainting.plan(first.width, first.height, first.width * 3 / 4, 0, Anchor.Left)!!
+        // 864 + 50 %: a frame whose width is not in whole patches.
+        val plan = Outpainting.plan(first.width, first.height, first.width / 2, 0, Anchor.Left)!!
         val composition = Outpainting.compose(Files.readAllBytes(store.image(first.file)), plan)
+        // The model's own image, before KaID puts the image back over it: its size, and how far it kept the image.
+        val raw = GeminiClient({ key }).generate(generator.request(session.project.value, Action.Outpaint(root.node, first.id, "", nb3, plan, composition)))
+            .images.single()
+        val drawn = ImageIO.read(java.io.ByteArrayInputStream(raw.bytes))
+        if (keep) Files.write(folder.resolve("outpaint-raw.png"), raw.bytes)
+        val original = ImageIO.read(java.io.ByteArrayInputStream(composition.image))
+        val (kl, kt, kr, kb) = plan.kept.toList()
+        var rawDiff = 0L
+        var count = 0
+        if (drawn.width == plan.width && drawn.height == plan.height) {
+            for (y in kt until kb step 4) for (x in kl until kr step 4) {
+                rawDiff += kotlin.math.abs((original.getRGB(x - plan.x, y - plan.y) shr 8 and 0xff) - (drawn.getRGB(x, y) shr 8 and 0xff))
+                count++
+            }
+        }
+        println("Outpaint raw: plan ${plan.width}×${plan.height}, model ${drawn.width}×${drawn.height}, mean difference in the kept area ${if (count > 0) rawDiff.toDouble() / count else -1.0}")
         val out = session.start(Action.Outpaint(root.node, first.id, "", nb3, plan, composition), 1, title = "outpaint")!!
         settle()
         val wide = images(out.node).last()
-        println("Outpaint of ${first.width}×${first.height}: plan $plan, image ${wide.width}×${wide.height}")
+        println("Outpaint of ${first.width}×${first.height}: plan $plan, band ${plan.band}, image ${wide.width}×${wide.height}")
         assertTrue(wide.width == plan.width && wide.height == plan.height, "The image is the frame's size")
         // The image is as it was, where the model kept it.
         val before = ImageIO.read(store.image(first.file).toFile())

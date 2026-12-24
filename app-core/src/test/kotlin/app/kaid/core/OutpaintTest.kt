@@ -64,4 +64,26 @@ class OutpaintTest {
         // A model's image of another size is brought to the frame's.
         assertEquals(900 to 600, read(Outpainting.recompose(png(450, 300, Color.BLUE), composition.image, plan)).let { it.width to it.height })
     }
+
+    @Test
+    fun whereTheImageIsTransparentTheModelsImageShows() {
+        // A layer: red on its left half, transparent on its right half.
+        val layer = BufferedImage(600, 600, BufferedImage.TYPE_INT_ARGB)
+        layer.createGraphics().apply { color = Color.RED; fillRect(0, 0, 300, 600); dispose() }
+        val bytes = ByteArrayOutputStream().also { ImageIO.write(layer, "png", it) }.toByteArray()
+        val plan = Outpainting.plan(600, 600, 300, 0, Anchor.Left)!!
+        val composition = Outpainting.compose(bytes, plan)
+        assertEquals(Color(128, 128, 128).rgb, read(composition.base).getRGB(450, 300), "the model sees it over the grey")
+        val out = read(Outpainting.recompose(png(900, 600, Color.BLUE), composition.image, plan))
+        assertEquals(Color.RED.rgb, out.getRGB(100, 300) or (0xff shl 24))
+        assertEquals(Color.BLUE.rgb, out.getRGB(450, 300) or (0xff shl 24))
+    }
+
+    @Test
+    fun theContextOfALaterCallSaysWhatWasAskedNotTheMask() {
+        val image = Image(ImageId.random(), "a.png", 1296, 1152)
+        val frame = Frame(StepId.random(), Operation.Outpaint, "", "a beach", Params(), listOf(image), mask = "m.png", outpaint = OutpaintPlan(1296, 1152, 0, 0, 864, 1152))
+        val exchange = Exchange(Outpainting.historyPrompt(frame.prompt), frame.params.files, image)
+        assertTrue(exchange.prompt.startsWith("Extend the picture") && exchange.prompt.endsWith("a beach"))
+    }
 }

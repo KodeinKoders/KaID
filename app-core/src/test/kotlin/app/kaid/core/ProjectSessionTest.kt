@@ -78,6 +78,38 @@ class ProjectSessionTest {
     }
 
     @Test
+    fun anOutpaintingPutsTheImageBackOverTheModelsInEachOfItsVersions() {
+        val root = session.start(Action.Generate("a lighthouse", Params()), count = 1)!!.node
+        waitForCalls()
+        val source = session.project.value[root]!!.rootImages.single()
+        // The model answers all blue.
+        val blue = java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB).apply {
+            createGraphics().apply { color = java.awt.Color.BLUE; fillRect(0, 0, 4, 4); dispose() }
+        }
+        val bluePng = java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(blue, "png", it) }.toByteArray()
+        val blueSse = sse.replace(Regex("\"data\": \"iVBOR[^\"]+\""), "\"data\": \"${java.util.Base64.getEncoder().encodeToString(bluePng)}\"")
+        byRequest = { body -> 200 to if ("MASK" in body) blueSse else sse }
+        val plan = Outpainting.plan(source.width, source.height, source.width, 0, Anchor.Left)!!
+        val composition = Outpainting.compose(java.nio.file.Files.readAllBytes(store.image(source.file)), plan)
+        val target = session.start(Action.Outpaint(root, source.id, "", Params(), plan, composition), count = 1)!!
+        waitForCalls()
+        fun versions() = session.project.value[target.node]!!.frames.single().versions
+        val frame = session.project.value[target.node]!!.frames.single()
+        assertEquals(plan, frame.outpaint)
+        assertTrue(session.addVersions(frame.id, Action.Outpaint(root, source.id, "", Params(), plan, composition), 1))
+        waitForCalls()
+        assertEquals(2, versions().size)
+        val image = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(composition.image))
+        for (version in versions()) {
+            val out = javax.imageio.ImageIO.read(store.image(version.file).toFile())
+            assertEquals(plan.width to plan.height, out.width to out.height)
+            // The image, as it was, inside its band; the model's blue in the new area.
+            assertEquals(image.getRGB(plan.imageWidth / 2, plan.imageHeight / 2), out.getRGB(plan.x + plan.imageWidth / 2, plan.y + plan.imageHeight / 2))
+            assertEquals(java.awt.Color.BLUE.rgb, out.getRGB(plan.width - 1, plan.height / 2))
+        }
+    }
+
+    @Test
     fun aNewDiscussionGetsItsImagesAsTheyCome() {
         val root = session.start(Action.Generate("a lighthouse", Params()), count = 3)!!.node
         waitForCalls()
