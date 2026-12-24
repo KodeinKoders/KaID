@@ -216,6 +216,11 @@ class ScreensRenderTest {
             val image = ui.resolve(session.project.value)!!.image!!
             ui.action = app.kaid.project.ImageAction(tool, app.kaid.project.ImageRef(sample.strip, image.id))
             render("composer-${tool.name.lowercase()}-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            if (tool == app.kaid.core.Tool.Outpaint) {
+                // Nothing added: the image alone, not a checkerboard over the whole stage.
+                ui.outpaint = ui.outpaint.copy(horizontal = "0", vertical = "0")
+                render("composer-outpaint-nothing-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+            }
         }
     }
 

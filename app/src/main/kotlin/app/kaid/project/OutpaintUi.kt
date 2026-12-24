@@ -61,18 +61,17 @@ import kotlin.math.roundToInt
 internal fun OutpaintStage(source: Image, plan: OutpaintPlan?, store: ProjectStore, modifier: Modifier) {
     val colors = Kaid.colors
     Box(modifier.fillMaxWidth().background(colors.stage).padding(24.dp).testTag(OUTPAINT_STAGE), contentAlignment = Alignment.Center) {
-        if (plan == null) {
-            ProjectImage(store.image(source.file), Modifier.fillMaxSize(), maxSize = 1600)
-            return@Box
-        }
+        // Nothing added: the image alone, laid out as in a frame of its own size (its checkerboard on it only, not on the whole stage).
+        val frame = plan ?: OutpaintPlan(source.width, source.height, 0, 0, source.width, source.height)
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             // The frame, as big as the stage lets it be.
-            val ratio = plan.width.toFloat() / plan.height
+            val ratio = frame.width.toFloat() / frame.height
             val frameWidth = minOf(maxWidth.value, maxHeight.value * ratio)
             val frameHeight = frameWidth / ratio
-            val scale = frameWidth / plan.width
-            Box(Modifier.size(frameWidth.dp, frameHeight.dp).clipToBounds().border(1.dp, KaidColors.Accent)) {
-                Canvas(Modifier.fillMaxSize()) {
+            val scale = frameWidth / frame.width
+            val outline = if (plan != null) Modifier.border(1.dp, KaidColors.Accent) else Modifier
+            Box(Modifier.size(frameWidth.dp, frameHeight.dp).clipToBounds().then(outline)) {
+                if (plan != null) Canvas(Modifier.fillMaxSize()) {
                     drawRect(Color(0x33808080))
                     // Hatched: what the model will draw.
                     val step = 14.dp.toPx()
@@ -84,7 +83,7 @@ internal fun OutpaintStage(source: Image, plan: OutpaintPlan?, store: ProjectSto
                 }
                 ProjectImage(
                     store.image(source.file),
-                    Modifier.offset((plan.x * scale).dp, (plan.y * scale).dp).size((plan.imageWidth * scale).dp, (plan.imageHeight * scale).dp),
+                    Modifier.offset((frame.x * scale).dp, (frame.y * scale).dp).size((frame.imageWidth * scale).dp, (frame.imageHeight * scale).dp),
                     maxSize = 1600, contentScale = ContentScale.FillBounds,
                 )
             }
