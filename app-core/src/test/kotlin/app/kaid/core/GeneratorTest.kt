@@ -95,9 +95,9 @@ class GeneratorTest {
         val first = project.node(root).turns.single().images.single()
         fun types(model: ImageModel) = generator.request(project, Action.Variation(root, first.id, "with a moon", Params().forModel(model)))
             .contents.flatMap { it.parts }.filterIsInstance<Part.Blob>().map { it.mimeType }.filter { !it.startsWith("image/") }
-        // Nano Banana 2.1 hears the sound; Nano Banana 3 would be billed for it without hearing it.
-        assertEquals(listOf("audio/wav", "application/pdf"), types(ImageModels.nanoBanana21))
+        // No model hears the sound: it would be billed without being heard. The PDF goes.
         assertEquals(listOf("application/pdf"), types(ImageModels.nanoBanana3))
+        assertEquals(listOf("application/pdf"), types(ImageModels.nanoBanana2Lite))
     }
 
     @Test
@@ -115,9 +115,6 @@ class GeneratorTest {
         assertEquals(5, users[1].parts.count { it is Part.Blob })
         assertTrue(users[1].parts.any { it is Part.Text && it.text == "[file: consigne.wav]" })
         assertEquals(1, users[2].parts.count { it is Part.Blob })
-        // Nano Banana 2.1 hears it.
-        val withSound = generator.request(project, Action.Generate("in winter", Params(model = ImageModels.nanoBanana21.id), root)).contents
-        assertTrue(withSound.flatMap { it.parts }.any { it is Part.Blob && it.mimeType == "audio/wav" })
     }
 
     @Test
@@ -136,7 +133,6 @@ class GeneratorTest {
         val pdf = PromptFile("a.pdf", "a.pdf", "application/pdf")
         val code = PromptFile("a.kt", "a.kt", mimeTypeOf("a.kt"))
         val gif = PromptFile("a.gif", "a.gif", mimeTypeOf("a.gif"))
-        assertEquals(listOf(true, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana21::takes))
         assertEquals(listOf(false, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana3::takes))
         assertEquals(listOf(false, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana2Lite::takes))
     }
@@ -220,7 +216,18 @@ class GeneratorTest {
         assertEquals("1K", lite.imageSize)
         assertEquals("minimal", lite.thinkingLevel)
         assertEquals(false, lite.transparent)
-        assertEquals("4K", Params(imageSize = "4K").forModel(ImageModels.nanoBanana21).imageSize)
+    }
+
+    @Test
+    fun nanoBanana21IsNoLongerOfferedButTheImagesItMadeSaySoAndKeepTheirPrice() {
+        val id = "gemini-nano-banana-2.1"
+        assertTrue(ImageModels.all.none { it.id == id })
+        // No call goes to it: a node of an older project goes on with the default model.
+        assertEquals(ImageModels.nanoBanana3, ImageModels.of(id))
+        assertEquals(ImageModels.nanoBanana3.id, Params(model = id).forModel(ImageModels.of(id)).model)
+        // Its images say its name, and its calls keep their price.
+        assertEquals("Nano Banana 2.1", ImageModels.known(id).label)
+        assertEquals(0.0336, CallUsage(id, 0, 0, 1120, emptyList()).cost.dollars, 1e-9)
     }
 
     /** The sizes that the API asked for, when it refused bigger ones of each format (see ECARTS-API.adoc), and those it took. */

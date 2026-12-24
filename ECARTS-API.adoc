@@ -36,6 +36,17 @@ La clé de test les liste tous les trois avec `models.list`.
 
 == Écarts et ce que KaID en fait
 
+=== KaID ne propose plus NB2.1
+
+La spécification propose trois modèles ; KaID n'en garde que deux, NB3 et NB2 Lite (le choix de l'utilisateur).
+NB2.1 n'est ni moins cher ni plus rapide que NB3, qui fait tout ce qu'il fait : il n'y a plus de raison de le choisir.
+NB2 Lite reste, le plus rapide et le moins cher en jetons.
+
+Les projets plus anciens gardent ce que NB2.1 a fait : ses images disent son nom, et ses appels gardent leur prix (`ImageModels.retired`, `ImageModels.known`).
+Un appel qui partirait d'un de ses nœuds part avec NB3, le modèle par défaut (`ImageModels.of`), comme un réglage qui le choisissait.
+Ce que ce document dit de NB2.1 reste vrai de l'API, et explique ces projets.
+
+
 === Le masque n'est un champ de l'API que pour NB3
 
 NB3 reçoit le masque comme une image marquée `imageMetadata.referenceType: MASK`, à côté de l'image de base marquée `BASE_IMAGE`.
@@ -174,7 +185,8 @@ Chaque cas n'a été vu qu'une fois, sur des fichiers envoyés seuls : un texte 
 Un texte qui n'est pas en UTF-8 part avec ses lettres étranges remplacées.
 Les fichiers d'un prompt ne dépassent pas 64 Mo en tout : le compositeur attend sinon.
 
-Les fichiers des prompts du contexte d'une bande repartent avec eux, mais seulement vers un modèle qui les lit (`Generator.contextContents`) : un son joint pour NB2.1 ne part pas vers NB3, qui le facturerait sans l'entendre.
+Les fichiers des prompts du contexte d'une bande repartent avec eux, mais seulement vers un modèle qui les lit (`Generator.contextContents`) : un son joint pour NB2.1, dans un projet plus ancien, ne part pas vers NB3, qui le facturerait sans l'entendre.
+Depuis que KaID ne propose plus NB2.1, aucun de ses modèles n'entend un son : le compositeur le montre en rouge.
 Les images du prompt comptent dans les 14 images d'un appel, et tous ses fichiers dans les 64 Mo (`Generator.trimContext`).
 Les couches, la segmentation et l'upscale n'envoient pas de fichier : leurs requêtes n'en ont jamais eu.
 

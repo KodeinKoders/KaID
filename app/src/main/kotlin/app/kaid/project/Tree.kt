@@ -235,11 +235,11 @@ private fun TreeRowView(project: Project, row: TreeRow, order: List<NodeId>, ui:
                     }
                 }
                 val sub = if (node.isRoot) {
-                    listOf(s.prompts(node.turns.size), s.images(node.rootImages.size), model.short)
+                    listOf(s.prompts(node.turns.size), s.images(node.rootImages.size), ImageModels.known(node.model).short)
                 } else {
                     listOfNotNull(
                         if (node.frames.size == 1) s.operation(node.frames.first().operation) else s.images(node.frames.size),
-                        model.short,
+                        ImageModels.known(node.model).short,
                         originNumber(project, node)?.let { s.fromImage(it) },
                     )
                 }

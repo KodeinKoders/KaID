@@ -227,7 +227,7 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
         val shown = image ?: node.rootImages.lastOrNull()
         val params = shown?.params ?: selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params
         Text(
-            listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.of(params.model).label).joinToString(" · "),
+            listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.known(params.model).label).joinToString(" · "),
             color = colors.muted,
             fontSize = 12.sp,
         )
@@ -1045,7 +1045,7 @@ private fun PromptBubble(turn: Turn, ui: ProjectUi, modifier: Modifier) {
 /** What the images of [turn] were made with: the model, the format, the size, and how many calls. */
 private fun turnMeta(turn: Turn, s: app.kaid.ui.Strings): String =
     (
-        listOf(ImageModels.of(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
+        listOf(ImageModels.known(turn.params.model).label, turn.params.aspectRatio, turn.params.imageSize) +
             if (turn.count > 1) listOf(s.parallelCallsPreview(turn.count).removePrefix("× ")) else emptyList()
         ).joinToString(" · ")
 
@@ -1149,7 +1149,7 @@ internal fun GenerationPanel(calls: List<RunningCall>, ui: ProjectUi, modifier: 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spinner(18.dp)
             Spacer(Modifier.width(10.dp))
-            val model = call?.let { ImageModels.of(it.model).label } ?: ImageModels.of(ui.params.model).label
+            val model = call?.let { ImageModels.known(it.model).label } ?: ImageModels.of(ui.params.model).label
             // In a narrow panel (a tool's), the title goes on two lines, never the chronometer next to it.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(

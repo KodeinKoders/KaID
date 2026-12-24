@@ -178,8 +178,8 @@ internal class SampleProject(folder: Path) {
                 frames = listOf(Frame(StepId("f5"), Operation.Upscaling, "Upscale 4K", "", nb3, listOf(dusk2))),
             ),
             Node(
-                NodeId("root2"), NodeKind.Root, model = "gemini-nano-banana-2.1", name = "Logo KaTTY pastel",
-                turns = listOf(Turn(StepId("t4"), "Un logo de chat stylisé, palette pastel", Params(model = "gemini-nano-banana-2.1", aspectRatio = "16:9", imageSize = "2K"), 1, listOf(pastel))),
+                NodeId("root2"), NodeKind.Root, model = "gemini-3.1-flash-lite-image", name = "Logo KaTTY pastel",
+                turns = listOf(Turn(StepId("t4"), "Un logo de chat stylisé, palette pastel", Params(model = "gemini-3.1-flash-lite-image", aspectRatio = "16:9", imageSize = "1K"), 1, listOf(pastel))),
             ),
         ),
     ))

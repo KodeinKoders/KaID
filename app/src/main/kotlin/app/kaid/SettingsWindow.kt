@@ -204,7 +204,8 @@ private fun ModelsSection(settings: Settings, onChange: ((Settings) -> Settings)
     val s = strings
     SectionTitle(s.models, s.modelsText)
     for (model in ImageModels.all) {
-        val selected = settings.defaultModel == model.id
+        // A model that KaID no longer offers is the default one.
+        val selected = ImageModels.of(settings.defaultModel).id == model.id
         Column(
             Modifier.fillMaxWidth()
                 .background(if (selected) colors.selection else colors.background, RoundedCornerShape(6.dp))

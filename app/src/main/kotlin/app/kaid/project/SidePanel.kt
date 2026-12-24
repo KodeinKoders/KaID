@@ -307,7 +307,7 @@ private fun InfoTab(project: Project, selection: Resolved?, ui: ProjectUi) {
     }
     val rows = listOfNotNull(
         s.type to s.operation(frame?.operation ?: app.kaid.core.Operation.Generation),
-        s.model to ImageModels.of(params.model).label,
+        s.model to ImageModels.known(params.model).label,
         s.format to params.aspectRatio,
         s.size to "${image.width} × ${image.height}",
         s.context to when {

@@ -32,7 +32,7 @@ A new prompt of a discussion goes with the prompts before it and their files, bu
 The right panel holds the parameters of every call.
 * Files go with a prompt: images, but also texts, PDFs, sounds and videos, several at once, from the clip beside its button or dropped on the window.
 They are listed over the prompt, go with it alone, and stay listed under it (in the conversation, in the Infos tab), where a click opens them with the system's application.
-A file that the chosen model does not read is in red, and the prompt waits: Nano Banana 3 and Nano Banana 2 Lite do not hear sounds (they see a video's images, not its sound).
+A file that the chosen model does not read is in red, and the prompt waits: neither Nano Banana 3 nor Nano Banana 2 Lite hears sounds (they see a video's images, not its sound).
 The files of a prompt weigh 64 MB at most.
 * From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a progression of images, each made from the one before, drawn as a line, with the history of the strip as the model's context.
 A click on an image of a discussion shows it as the first image of its strip, or of a strip to come, which the first call from it makes; the line of every strip starts with the image it comes from.

@@ -167,7 +167,7 @@ class ScreensRenderTest {
             render("welcome-$t", 760, 560, dark) { WelcomeContent("", client, onStart = {}) }
             render("about-$t", 360, 412, dark) { AboutContent() }
             render("welcome-valid-$t", 760, 560, dark) {
-                WelcomeContent("AIzaSyFAKE", client, onStart = {}, initialTest = KeyTest.Valid(listOf("Nano Banana 3", "Nano Banana 2.1", "Nano Banana 2 Lite")))
+                WelcomeContent("AIzaSyFAKE", client, onStart = {}, initialTest = KeyTest.Valid(listOf("Nano Banana 3", "Nano Banana 2 Lite")))
             }
             for (section in SettingsSection.entries) {
                 render("settings-${section.name.lowercase()}-$t", 980, 680, dark) {
@@ -235,7 +235,7 @@ class ScreensRenderTest {
             render("mask-editor-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
             if (dark) {
                 // A smaller window, with a model that takes no mask: the composer at its tallest.
-                ui.params = ui.params.copy(model = app.kaid.core.ImageModels.nanoBanana21.id)
+                ui.params = ui.params.copy(model = app.kaid.core.ImageModels.nanoBanana2Lite.id)
                 render("mask-editor-small-dark", 1200, 760, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
             }
         }

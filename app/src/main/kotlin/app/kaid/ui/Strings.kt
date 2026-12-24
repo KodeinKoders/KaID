@@ -556,12 +556,10 @@ internal object French : Strings {
     override val costTooltip = "Coût des appels de ce nœud et de tout ce qui en part, aux prix actuels de Google"
     override fun modelHint(id: String) = when (id) {
         "gemini-nano-banana-3" -> "couches, objets, 8K"
-        "gemini-nano-banana-2.1" -> "rapide, jusqu'en 4K"
         else -> "le plus rapide"
     }
     override fun modelCapabilities(id: String) = when (id) {
         "gemini-nano-banana-3" -> "Génération, édition, couches, segmentation, upscaling jusqu'à 8K"
-        "gemini-nano-banana-2.1" -> "Génération et édition conversationnelle, jusqu'à 4K"
         else -> "Génération et édition rapides, 1K"
     }
 
@@ -944,12 +942,10 @@ internal object English : Strings {
     override val costTooltip = "What the calls of this node and of all that comes from it cost, at Google's current prices"
     override fun modelHint(id: String) = when (id) {
         "gemini-nano-banana-3" -> "layers, objects, 8K"
-        "gemini-nano-banana-2.1" -> "fast, up to 4K"
         else -> "the fastest"
     }
     override fun modelCapabilities(id: String) = when (id) {
         "gemini-nano-banana-3" -> "Generation, editing, layers, segmentation, upscaling up to 8K"
-        "gemini-nano-banana-2.1" -> "Generation and conversational editing, up to 4K"
         else -> "Fast generation and editing, 1K"
     }
 

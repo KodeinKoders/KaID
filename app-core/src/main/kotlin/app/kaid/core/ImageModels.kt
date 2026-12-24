@@ -98,7 +98,11 @@ public object ImageModels {
         fileTypes = imageTypes + "application/pdf" + "video/",
     )
 
-    public val nanoBanana21: ImageModel = ImageModel(
+    /**
+     * Nano Banana 2.1, which KaID no longer offers (the user's choice): neither cheaper nor quicker than Nano Banana 3. Kept so that the images that
+     * it made say so, and that its calls keep their price ([known]); no call goes to it ([of]).
+     */
+    private val nanoBanana21: ImageModel = ImageModel(
         id = "gemini-nano-banana-2.1",
         label = "Nano Banana 2.1",
         short = "NB 2.1",
@@ -125,13 +129,23 @@ public object ImageModels {
         fileTypes = imageTypes + "application/pdf" + "video/",
     )
 
-    public val all: List<ImageModel> = listOf(nanoBanana3, nanoBanana21, nanoBanana2Lite)
+    /** The models that KaID offers. */
+    public val all: List<ImageModel> = listOf(nanoBanana3, nanoBanana2Lite)
+
+    /** The models that KaID offered and no longer does, which older projects name. */
+    public val retired: List<ImageModel> = listOf(nanoBanana21)
 
     public val default: ImageModel get() = nanoBanana3
 
-    /** The model of id [id]; the default one for an id that KaID does not know (a model that a later version added, or that was removed). */
+    /**
+     * The model of id [id], for a call; the default one for an id that KaID does not offer (a model that a later version added, or one that it
+     * no longer offers: [retired]).
+     */
     public fun of(id: String): ImageModel = all.firstOrNull { it.id == id } ?: default
 
-    /** The model of id [id], null for one that KaID does not know. */
-    public fun find(id: String): ImageModel? = all.firstOrNull { it.id == id }
+    /** The model of id [id] as it made an image, a [retired] one included; null for one that KaID does not know. */
+    public fun find(id: String): ImageModel? = (all + retired).firstOrNull { it.id == id }
+
+    /** The model of id [id] as it made an image, to say its name: a [retired] one included, the default one for one that KaID does not know. */
+    public fun known(id: String): ImageModel = find(id) ?: default
 }
