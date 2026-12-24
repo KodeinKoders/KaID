@@ -7,9 +7,10 @@ import kotlinx.serialization.Serializable
  * and keeps the [name] it had, which the windows show.
  *
  * @property mimeType What the file is ([mimeTypeOf] its name), which says how it is sent: an image or another file as data, a text as text.
+ * @property size Its size in bytes, which a call limits; 0 for a reference image of an older project, small enough.
  */
 @Serializable
-public data class PromptFile(val file: String, val name: String, val mimeType: String) {
+public data class PromptFile(val file: String, val name: String, val mimeType: String, val size: Long = 0) {
     /** Whether the file is an image: one of the images that a call takes at most. */
     public val isImage: Boolean get() = mimeType.startsWith("image/")
 

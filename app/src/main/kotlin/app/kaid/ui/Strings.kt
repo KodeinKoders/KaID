@@ -234,6 +234,7 @@ internal interface Strings {
     fun fileNotTaken(model: String): String
     fun filesNotTaken(model: String): String
     fun tooManyImages(model: String, max: Int): String
+    fun filesTooBig(megabytes: Long): String
     val setByTool: String
     val formatOfImage: String
     val upscaleSizes: String
@@ -621,6 +622,7 @@ internal object French : Strings {
     override fun fileNotTaken(model: String) = "$model ne lit pas ce type de fichier"
     override fun filesNotTaken(model: String) = "$model ne lit pas les fichiers en rouge : retire-les, ou choisis un autre modèle."
     override fun tooManyImages(model: String, max: Int) = "$model prend au plus $max images avec un prompt."
+    override fun filesTooBig(megabytes: Long) = "Les fichiers dépassent $megabytes Mo, ce qu'un appel envoie au plus : retires-en."
     override val setByTool = "Fixé par l'outil"
     override val formatOfImage = "L'outil garde le format de l'image"
     override val upscaleSizes = "Plus grande que l'image seulement, et 8K depuis une image d'au moins 2K"
@@ -1006,6 +1008,7 @@ internal object English : Strings {
     override fun fileNotTaken(model: String) = "$model does not read this kind of file"
     override fun filesNotTaken(model: String) = "$model does not read the files in red: remove them, or choose another model."
     override fun tooManyImages(model: String, max: Int) = "$model takes $max images at most with a prompt."
+    override fun filesTooBig(megabytes: Long) = "The files are over $megabytes MB, the most that a call sends: remove some."
     override val setByTool = "Set by the tool"
     override val formatOfImage = "The tool keeps the format of the image"
     override val upscaleSizes = "Larger than the image only, and 8K from an image of 2K at least"

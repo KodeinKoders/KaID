@@ -336,7 +336,8 @@ public class Generator(
     private fun part(file: PromptFile): Part {
         val path = store.image(file.file)
         return if (file.isText) {
-            Part.Text("File \"${file.name}\":\n${Files.readString(path)}")
+            // A text in another encoding than UTF-8 goes with its odd letters replaced, rather than not at all.
+            Part.Text("File \"${file.name}\":\n${String(Files.readAllBytes(path), Charsets.UTF_8)}")
         } else {
             Part.Blob(file.mimeType, Files.readAllBytes(path))
         }

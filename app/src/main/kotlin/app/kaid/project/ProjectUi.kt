@@ -329,7 +329,8 @@ internal class ProjectUi(val session: ProjectSession) {
         rootImage = null
         originStrip = null
         action = null
-        params = newDiscussionParams()
+        // The files of the prompt being written stay with it, as they do when a node is selected.
+        params = newDiscussionParams().let { it.copy(files = (params.files + it.files).distinct()) }
         tab = SideTab.Params
         focusPrompt++
     }

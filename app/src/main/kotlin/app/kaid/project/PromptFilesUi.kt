@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kaid.core.Generator
 import app.kaid.core.ImageModel
 import app.kaid.core.ImageModels
 import app.kaid.core.PromptFile
@@ -77,10 +78,7 @@ internal suspend fun ProjectUi.attachFiles(paths: List<Path>) {
  */
 internal suspend fun openPromptFile(store: ProjectStore, file: PromptFile): Boolean = withContext(Dispatchers.IO) {
     try {
-        val folder = Files.createDirectories(Path.of(System.getProperty("java.io.tmpdir"), "kaid-files", file.file.substringBeforeLast('.')))
-        val copy = folder.resolve(file.name.replace('/', '_'))
-        Files.copy(store.image(file.file), copy, StandardCopyOption.REPLACE_EXISTING)
-        java.awt.Desktop.getDesktop().open(copy.toFile())
+        java.awt.Desktop.getDesktop().open(copyToOpen(store, file).toFile())
         true
     } catch (e: Exception) {
         logger.warn("Cannot open the file {}", file, e)
@@ -88,10 +86,22 @@ internal suspend fun openPromptFile(store: ProjectStore, file: PromptFile): Bool
     }
 }
 
-/** What stops [files] from going with a call of [model]: files that it does not read, more images than it takes; null when nothing does. */
+/** The copy of [file] that is opened: in a folder of its own in [temporary], under the name it had. */
+internal fun copyToOpen(store: ProjectStore, file: PromptFile, temporary: Path = Path.of(System.getProperty("java.io.tmpdir"))): Path {
+    val folder = Files.createDirectories(temporary.resolve("kaid-files").resolve(file.file.substringBeforeLast('.')))
+    val copy = folder.resolve(file.name.replace('/', '_').replace('\\', '_'))
+    Files.copy(store.image(file.file), copy, StandardCopyOption.REPLACE_EXISTING)
+    return copy
+}
+
+/**
+ * What stops [files] from going with a call of [model]: files that it does not read, more images than it takes, more than a call sends (a call
+ * sends them all, in its body); null when nothing does.
+ */
 internal fun filesProblem(files: List<PromptFile>, model: ImageModel, s: app.kaid.ui.Strings): String? = when {
     files.any { !model.takes(it) } -> s.filesNotTaken(model.label)
     files.count { it.isImage } > model.maxReferences -> s.tooManyImages(model.label, model.maxReferences)
+    files.sumOf { it.size } > Generator.MAX_BYTES -> s.filesTooBig(Generator.MAX_BYTES / (1024 * 1024))
     else -> null
 }
 

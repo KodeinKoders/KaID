@@ -69,7 +69,8 @@ public class ProjectStore(public val folder: Path) {
     public fun importFile(source: Path): PromptFile {
         val extension = source.extension.lowercase().ifEmpty { "bin" }
         val name = source.fileName.toString()
-        return PromptFile(writeImage(Files.readAllBytes(source), extension), name, mimeTypeOf(name))
+        val bytes = Files.readAllBytes(source)
+        return PromptFile(writeImage(bytes, extension), name, mimeTypeOf(name), bytes.size.toLong())
     }
 
     /**

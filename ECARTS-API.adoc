@@ -136,33 +136,39 @@ Un texte (Markdown, CSV, JSON, code…) part comme une partie texte, précédée
 Les autres fichiers partent en `inlineData`, de leur type (`mimeTypeOf`).
 
 Des appels réels, au format 1K (`LiveApiTest.theFilesThatEachModelTakes`), ont envoyé à chaque modèle un PDF, un WAV, un MP3 et une vidéo MP4 (une image blanche, avec la consigne dite à voix haute), qui portaient tous la même consigne : « dessine un vélo rouge devant une maison bleue ».
+Une seconde vidéo, muette, portait la consigne écrite à l'image.
 L'API a tout accepté, sans erreur, et facturé chaque appel ; les images disent ce que chaque modèle a lu.
 
-[cols="2,1,2,2"]
+[cols="2,1,2,2,2"]
 |===
-| Modèle | PDF | Son (WAV, MP3) | Vidéo avec son
+| Modèle | PDF | Son (WAV, MP3) | Son d'une vidéo | Images d'une vidéo
 
 | NB3
 | lu
 | ignoré : 9 jetons d'entrée, le son n'est pas compté
-| les images seules : il a dessiné « 00:00 »
+| ignoré : il a dessiné « 00:00 »
+| lues
 
 | NB2.1
 | lu
 | lu
 | lu
+| lues
 
 | NB2 Lite
 | lu
 | facturé (74 jetons) mais pas suivi
 | pas suivi
+| lues
 |===
 
 KaID ne laisse partir un fichier que vers un modèle qui le lit (`ImageModel.fileTypes`) : un fichier que le modèle prendrait sans le lire coûterait sans servir.
 Le compositeur montre en rouge ce que le modèle du panneau ne lit pas, et attend qu'on le retire ou qu'on change de modèle.
-NB3 prend la vidéo, dont il voit les images, pas le son.
+NB3 et NB2 Lite prennent la vidéo, dont ils voient les images, pas le son.
 Un GIF n'est pas un type d'image de l'API : il n'est pas envoyé.
-Chaque cas n'a été vu qu'une fois.
+Chaque cas n'a été vu qu'une fois, sur des fichiers envoyés seuls : un texte envoyé comme texte et les fichiers dans le contexte d'une bande ne sont vérifiés que par les tests, pas par un appel réel.
+Un texte qui n'est pas en UTF-8 part avec ses lettres étranges remplacées.
+Les fichiers d'un prompt ne dépassent pas 64 Mo en tout : le compositeur attend sinon.
 
 Les images du prompt comptent dans les 14 images d'un appel, et tous ses fichiers dans les 64 Mo (`Generator.trimContext`).
 Les couches, la segmentation et l'upscale n'envoient pas de fichier : leurs requêtes n'en ont jamais eu.

@@ -87,6 +87,15 @@ class GeneratorTest {
     }
 
     @Test
+    fun aTextThatIsNotUtf8GoesAllTheSame() {
+        // "café" in Latin-1: its é is not UTF-8.
+        val latin = PromptFile(store.writeImage(byteArrayOf(0x63, 0x61, 0x66, 0xE9.toByte()), "csv"), "menu.csv", "text/csv")
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", Params(), 1, listOf(image())))
+        val text = (generator.request(project, Action.Generate("a menu", Params(files = listOf(latin)), root)).contents.last().parts.first() as Part.Text).text
+        assertTrue(text.startsWith("File \"menu.csv\":\ncaf"), text)
+    }
+
+    @Test
     fun theModelsTakeTheFilesThatTheyRead() {
         val sound = PromptFile("a.wav", "a.wav", "audio/wav")
         val video = PromptFile("a.mp4", "a.mp4", "video/mp4")
@@ -95,7 +104,7 @@ class GeneratorTest {
         val gif = PromptFile("a.gif", "a.gif", mimeTypeOf("a.gif"))
         assertEquals(listOf(true, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana21::takes))
         assertEquals(listOf(false, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana3::takes))
-        assertEquals(listOf(false, false, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana2Lite::takes))
+        assertEquals(listOf(false, true, true, true, false), listOf(sound, video, pdf, code, gif).map(ImageModels.nanoBanana2Lite::takes))
     }
 
     @Test

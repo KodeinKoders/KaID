@@ -94,7 +94,7 @@ public object ImageModels {
         maxReferences = 14,
         tools = Tool.entries.toSet(),
         price = Price(input = 1.50, textOutput = 7.50, imageOutput = 30.00),
-        // It takes a sound, but does not hear it; it sees a video, without its sound.
+        // It takes a sound, but does not hear it; it sees a video's images, not its sound.
         fileTypes = imageTypes + "application/pdf" + "video/",
     )
 
@@ -121,6 +121,8 @@ public object ImageModels {
         maxReferences = 3,
         tools = setOf(Tool.Variation, Tool.MaskEdit),
         price = Price(input = 0.25, textOutput = 1.50, imageOutput = 30.00),
+        // It is billed a sound but does not follow it; it sees a video's images, not its sound.
+        fileTypes = imageTypes + "application/pdf" + "video/",
     )
 
     public val all: List<ImageModel> = listOf(nanoBanana3, nanoBanana21, nanoBanana2Lite)

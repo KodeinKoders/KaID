@@ -637,7 +637,7 @@ class ProjectInteractionTest {
 
     @Test
     // The window as big as the renders'.
-    fun theFilesOfAPromptGoWithItThenLeaveTheComposerAndOpenFromItsBubble() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun theFilesOfAPromptGoWithItThenLeaveTheComposerAndAreListedUnderItsBubble() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.root)
         ui.params = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3)
         screen(this)
@@ -676,6 +676,16 @@ class ProjectInteractionTest {
         assertEquals(listOf("notes.md", "brief.pdf"), session.project.value[sample.root]!!.turns.last().params.files.map { it.name })
         assertTrue(ui.params.files.isEmpty())
         onNodeWithText("notes.md").assertExists()
+        // Opened from a copy that has its name.
+        val kept = session.project.value[sample.root]!!.turns.last().params.files.first()
+        val copy = app.kaid.project.copyToOpen(sample.store, kept, java.nio.file.Files.createTempDirectory("kaid-open"))
+        assertEquals("notes.md", copy.fileName.toString())
+        assertEquals("Un phare breton, granit rose", java.nio.file.Files.readString(copy))
+        // More than a call sends: the prompt waits.
+        ui.params = ui.params.copy(files = listOf(kept.copy(size = app.kaid.core.Generator.MAX_BYTES + 1)))
+        waitForIdle()
+        onNodeWithText(French.filesTooBig(app.kaid.core.Generator.MAX_BYTES / (1024 * 1024))).assertExists()
+        ui.params = ui.params.copy(files = emptyList())
         // The layers, the objects, an upscale take no file: their composer has no clip.
         onNodeWithContentDescription(French.attachFiles).assertExists()
         ui.select(sample.strip)
