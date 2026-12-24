@@ -253,15 +253,9 @@ public class Generator(
             }
             is Action.Upscale -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
-                // An image whose sides are not whole patches would come back stretched: it goes brought to the nearest size that is.
-                val image = blob(source.file).let { blob ->
-                    val (width, height) = imageSize(blob.bytes)
-                    val (w, h) = Formats.snapped(width, height)
-                    if (w == width && h == height) blob else Part.Blob("image/png", Formats.resized(blob.bytes, w, h))
-                }
                 ImageRequest(
                     model = model.id,
-                    contents = listOf(Content("user", listOf(image))),
+                    contents = listOf(Content("user", listOf(blob(source.file)))),
                     imageSize = params.imageSize,
                     task = "UPSCALE",
                 )
@@ -460,9 +454,9 @@ public class Generator(
          * the picture covers it all, with no margin of the canvas left (the model left some, once, when it was not said).
          */
         internal const val CANVAS_INSTRUCTION: String =
-            "The first image is a blank grey canvas, and the second its mask, all white: they only give the picture its exact size and format. " +
-                "Draw the picture asked below over the whole canvas, edge to edge: nothing of the grey canvas remains, and there is no border, " +
-                "margin or frame that the prompt does not ask for."
+            "The image that is uniformly grey is a blank canvas, and the one that is all white is its mask: they only give the picture its " +
+                "exact size and format. Draw the picture asked below over the whole canvas, edge to edge: nothing of the grey canvas remains, " +
+                "and there is no border, margin or frame that the prompt does not ask for."
 
         /** Said with an image that the user brought, so that the model takes it as the one to work on. */
         internal const val CURRENT_IMAGE: String = "This is the current image."

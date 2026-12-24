@@ -762,6 +762,24 @@ class ProjectInteractionTest {
         onNodeWithText(French.portrait).performClick()
         waitForIdle()
         assertEquals("57:89", ui.params.aspectRatio)
+        // Inches, with a comma: only the proportion counts.
+        width.performTextReplacement("2,5")
+        height.performTextReplacement("3,5")
+        waitForIdle()
+        assertEquals("2.5:3.5", ui.params.aspectRatio)
+        // The menu of the common formats.
+        onNodeWithContentDescription(French.commonFormats).performClick()
+        waitForIdle()
+        onNodeWithText("${French.presetName("tarot")} · 70 × 120 mm").performClick()
+        waitForIdle()
+        assertEquals("70:120", ui.params.aspectRatio)
+        width.performTextReplacement("57")
+        height.performTextReplacement("89")
+        waitForIdle()
+        // A size changed in the panel, then another parameter: the size chosen for an image of the format stays.
+        onNodeWithText("high").performClick()
+        waitForIdle()
+        assertEquals("4K", ui.params.imageSize)
         // A format of the API chosen, then the cell again: the last one written.
         onNodeWithText("3:4").performClick()
         onNode(hasText(French.customFormat) and custom).performClick()
@@ -779,6 +797,11 @@ class ProjectInteractionTest {
         assertTrue(body.contains("\"imageSize\":\"2K\""), body.takeLast(400))
         assertEquals("57:89", session.project.value[sample.root]!!.turns.last().params.aspectRatio)
         assertEquals("2K", session.project.value[sample.root]!!.turns.last().params.imageSize)
+        // More elongated than 4:1, a format needs a 2K canvas, which Nano Banana 2 Lite does not make: the composer says so.
+        val lite = app.kaid.core.ImageModels.nanoBanana2Lite
+        ui.params = ui.params.forModel(lite).copy(aspectRatio = "1:6")
+        waitForIdle()
+        onNodeWithText(French.formatNeeds2K(lite.label)).assertExists()
     }
 
     @Test

@@ -98,10 +98,19 @@ internal class ProjectUi(val session: ProjectSession) {
      * The images that the next prompt's call adds to its files: the canvas of a custom format and its mask, for a first image of it or one from an
      * image of another format ([drawsOverCanvas]); none for an action, or for an image that keeps its format.
      */
-    fun canvasImages(): Int {
+    fun canvasImages(): Int = if (drawsOverCanvas()) 2 else 0
+
+    /**
+     * Whether the next prompt's call draws over a canvas of its custom format, which no size of the panel's model can be: a format more elongated
+     * than 4:1 needs 2K, which Nano Banana 2 Lite does not make. The composer waits.
+     */
+    fun canvasImpossible(): Boolean =
+        drawsOverCanvas() && app.kaid.core.Formats.canvasSizes(params.aspectRatio, ImageModels.of(params.model).sizes).isEmpty()
+
+    private fun drawsOverCanvas(): Boolean {
         val selection = if (newDiscussion) null else resolve(session.project.value)
-        if (actionOn(selection).let { it != null && it.tool != app.kaid.core.Tool.Variation }) return 0
-        return if (params.drawsOverCanvas(selection?.image)) 2 else 0
+        if (actionOn(selection).let { it != null && it.tool != app.kaid.core.Tool.Variation }) return false
+        return params.drawsOverCanvas(selection?.image)
     }
 
     var tab by mutableStateOf(SideTab.Params)

@@ -113,9 +113,11 @@ internal fun filesProblem(files: List<PromptFile>, model: ImageModel, s: app.kai
 @Composable
 internal fun ComposerFiles(ui: ProjectUi) {
     val files = ui.params.files
-    if (files.isEmpty()) return
     val model = ImageModels.of(ui.params.model)
     val s = strings
+    // A custom format that the model cannot draw over a canvas: the prompt waits, and says why.
+    if (ui.canvasImpossible()) Text(s.formatNeeds2K(model.label), color = Kaid.colors.error, fontSize = 12.sp)
+    if (files.isEmpty()) return
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (file in files) {

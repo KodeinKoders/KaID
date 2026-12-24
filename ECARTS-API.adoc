@@ -266,12 +266,15 @@ Le contenu suit le format : les cartes sont entières, index et cadre compris.
 Une fois, sans la consigne, le modèle a laissé des marges de la toile ; plusieurs fois, il a dessiné une carte aux coins arrondis, le dehors des coins d'une couleur unie : pour une carte imprimée, dont les coins sont découpés, c'est sans conséquence.
 NB3 ne laisse pas intact ce qui est hors du masque, au pixel près : avec une zone masquée au milieu d'une toile, il a repeint les marges, mais dessiné la carte dans la zone à 3 pixels près.
 
-=== L'upscaling garde les proportions des images en carrés entiers
+=== L'upscaling ne garde les proportions exactes que s'il double l'image
 
-`task: UPSCALE` compte l'image en carrés de 32 pixels, arrondis au-dessus, et rend le même nombre de carrés en largeur et en hauteur, multiplié : 2K, 4K et 8K sont des budgets d'environ 4 096, 16 384 et 65 536 carrés, pas des longueurs de côté.
-Une image de 1728 × 2400 (54 × 75 carrés) est rendue en 8K à 6912 × 9600, exactement ×4 ; une carte de 1696 × 2368, en 4K à 3392 × 4736, exactement ×2.
-Mais une image de 1008 × 1408 (31,5 carrés de large) est rendue à 1728 × 2368 : élargie de 2 %.
-KaID ramène donc une image dont les côtés ne sont pas des carrés entiers (une image de NB2 Lite, une variation en 4K) à la taille en carrés entiers la plus proche de ses proportions avant de l'envoyer (`Formats.snapped`) : l'écart est celui de la grille, 0,23 % pour 1008 × 1408, au lieu des 2 % de l'étirement.
+`task: UPSCALE` remplit la taille visée (2K, 4K, 8K : des budgets d'environ 2048², 4096² et 8192² pixels, pas des longueurs de côté).
+Quand l'image doublée, ou quadruplée, y tient tout juste, il la double ou la quadruple exactement : 1696 × 2368 en 4K donne 3392 × 4736, 1728 × 2400 en 8K donne 6912 × 9600, 864 × 1216 en 2K donne 1728 × 2432.
+Sinon, il arrondit ses côtés à des multiples de 64 pixels, et l'image est un peu déformée : 1008 × 1408 en 2K donne 1728 × 2368, en 4K 3456 × 4736, 2 % plus larges.
+Ramener l'image à des côtés multiples de 32 n'y change rien : 960 × 1344 en 2K donne aussi 1728 × 2368.
+Ce n'est donc pas une affaire de grille, et KaID envoie l'image telle quelle.
+Pour une carte, l'upscale exact est celui qui double : 1K vers 2K, 2K vers 4K.
+La règle exacte de l'arrondi n'est pas connue : elle est déduite de sept appels.
 
 === Les pensées n'arrivent qu'au niveau `high`
 

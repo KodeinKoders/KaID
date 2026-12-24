@@ -102,7 +102,8 @@ internal fun ProjectUi.toolParams(action: ImageAction?, source: Image?): ToolPar
  */
 internal fun ProjectUi.changeToolParams(action: ImageAction?, before: Params, after: Params) {
     when (action?.tool) {
-        null, Tool.Variation -> params = after
+        // A size that the panel showed lowered for a canvas (2K at most) stays the one chosen, unless the user chose another.
+        null, Tool.Variation -> params = after.copy(imageSize = if (after.imageSize == before.imageSize) params.imageSize else after.imageSize)
         // The format is the image's: the panel's stays for the variations.
         Tool.MaskEdit -> params = after.copy(aspectRatio = params.aspectRatio, files = params.files).forModel(ImageModels.of(after.model))
         Tool.Layers -> params = params.copy(imageSize = after.imageSize, includeThoughts = after.includeThoughts)

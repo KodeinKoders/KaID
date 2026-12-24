@@ -1,9 +1,7 @@
 package app.kaid.core
 
 import java.awt.Color
-import java.awt.RenderingHints
 import java.awt.image.BufferedImage
-import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.abs
@@ -16,8 +14,7 @@ import kotlin.math.floor
  * format is drawn over a blank canvas of its format, wholly masked ([canvasSize]); an image made from one keeps its format when the call asks for
  * none.
  *
- * The API counts an image in patches of 32 pixels: a size is a number of them (1K about 1024, 2K 4096), and an upscale keeps the proportions of an
- * image exactly only when its sides are whole patches. The sizes here are.
+ * The API counts an image in patches of 32 pixels: a size is a number of them (1K about 1024, 2K 4096). The canvases here are whole patches.
  */
 public object Formats {
     /** The side of the patches that the API counts images in. */
@@ -129,34 +126,6 @@ public object Formats {
         g.fillRect(0, 0, width, height)
         g.dispose()
         return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
-    }
-
-    /**
-     * The size in whole patches that an image of [width] × [height] is brought to before an upscale, so that the upscale keeps its proportions
-     * exactly: itself when its sides are whole patches; else the biggest of its proportions within the patches that the API counts it in.
-     */
-    public fun snapped(width: Int, height: Int): Pair<Int, Int> {
-        if (width % PATCH == 0 && height % PATCH == 0) return width to height
-        val patches = ((width + PATCH - 1) / PATCH) * ((height + PATCH - 1) / PATCH)
-        return grid(width.toDouble() / height, patches, minSide = 1) ?: (width to height)
-    }
-
-    /** The image [bytes] at [width] × [height], as a PNG; [bytes] themselves when it is of that size, or when they cannot be read. */
-    public fun resized(bytes: ByteArray, width: Int, height: Int): ByteArray {
-        val source = try {
-            ImageIO.read(ByteArrayInputStream(bytes))
-        } catch (_: Exception) {
-            null
-        } ?: return bytes
-        if (source.width == width && source.height == height) return bytes
-        val type = if (source.colorModel.hasAlpha()) BufferedImage.TYPE_INT_ARGB else BufferedImage.TYPE_INT_RGB
-        val target = BufferedImage(width, height, type)
-        val g = target.createGraphics()
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC)
-        g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
-        g.drawImage(source, 0, 0, width, height, null)
-        g.dispose()
-        return ByteArrayOutputStream().also { ImageIO.write(target, "png", it) }.toByteArray()
     }
 }
 

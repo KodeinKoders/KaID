@@ -138,7 +138,7 @@ class LiveApiTest {
     /**
      * A custom format, a poker card (63:88), as KaID makes one: a first image over a canvas of its format, with a prompt that says nothing of it, by
      * each model; a variation of it at 4K, which asks for no format; a variation into it from an image of another format, after its context; a
-     * transparent one; and an upscale of an image whose sides are not whole patches.
+     * transparent one; and an upscale that doubles an image of it.
      */
     @Test
     fun aCustomFormat() = runBlocking {
@@ -184,9 +184,8 @@ class LiveApiTest {
         val upscale = session.start(Action.Upscale(lite.node, queen.id, nb3.copy(imageSize = "2K")), 1)!!
         settle()
         val enlarged = images(upscale.node).last()
-        val (w, h) = Formats.snapped(queen.width, queen.height)
-        println("Upscale of ${queen.width}×${queen.height}, sent at ${w}×$h: ${enlarged.width}×${enlarged.height}")
-        assertTrue(enlarged.width * h == enlarged.height * w, "The upscale keeps the proportions of the image sent")
+        println("Upscale of ${queen.width}×${queen.height}: ${enlarged.width}×${enlarged.height}")
+        assertTrue(enlarged.width * queen.height == enlarged.height * queen.width, "An upscale that doubles the image keeps its proportions")
     }
 
     /**

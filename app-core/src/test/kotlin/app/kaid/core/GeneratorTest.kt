@@ -170,14 +170,15 @@ class GeneratorTest {
     }
 
     @Test
-    fun anImageWhoseSidesAreNotWholePatchesIsBroughtToThemBeforeAnUpscale() {
-        val odd = Image(ImageId.random(), png(1008, 1408), 1008, 1408)
-        val even = Image(ImageId.random(), png(1696, 2368), 1696, 2368)
-        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "cards", Params(), 2, listOf(odd, even)))
-        fun sent(image: Image) = Generator.imageSize((generator.request(project, Action.Upscale(root, image.id, Params(imageSize = "4K"))).contents.single().parts.single() as Part.Blob).bytes)
-        assertEquals(Formats.snapped(1008, 1408), sent(odd))
-        assertTrue(sent(odd).let { (w, h) -> w % 32 == 0 && h % 32 == 0 })
-        assertEquals(1696 to 2368, sent(even))
+    fun anImageWithoutSignatureGoesInTheSameMessageAsTheCanvas() {
+        val brought = Image(ImageId.random(), png(864, 1152), 864, 1152)
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "", Params(), 1, listOf(brought)))
+        val contents = generator.request(project, Action.Variation(root, brought.id, "as a card", Params(aspectRatio = "63:88"))).contents
+        // One message, the image first: the instruction names the canvas and its mask by their look, not by their place.
+        val parts = contents.single().parts
+        assertEquals(null, (parts[0] as Part.Blob).referenceType)
+        assertEquals(listOf("BASE_IMAGE", "MASK"), parts.filterIsInstance<Part.Blob>().drop(1).map { it.referenceType })
+        assertTrue(Generator.CANVAS_INSTRUCTION.contains("uniformly grey") && !Generator.CANVAS_INSTRUCTION.contains("first image"))
     }
 
     @Test

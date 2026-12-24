@@ -35,7 +35,7 @@ They are listed over the prompt, go with it alone, and stay listed under it (in 
 A file that the chosen model does not read is in red, and the prompt waits: neither Nano Banana 3 nor Nano Banana 2 Lite hears sounds (they see a video's images, not its sound).
 The files of a prompt weigh 64 MB at most.
 * Besides the API's fourteen formats, the panel takes a *custom* one: a width and a height (63 × 88 for a poker card, only their proportion counts), or one of its common formats.
-The image is drawn at that exact format, not cut out of a bigger one; its first image is 2K at most, the images made from it go up to 4K, and an upscale keeps it.
+The image is drawn at that exact format, not cut out of a bigger one; its first image is 2K at most, the images made from it go up to 4K, and an upscale that doubles it keeps it (1K to 2K, 2K to 4K).
 * From an image, a *variation*, an *edit with a mask*, *layers*, *objects* or an *upscale* starts a *strip*: a progression of images, each made from the one before, drawn as a line, with the history of the strip as the model's context.
 A click on an image of a discussion shows it as the first image of its strip, or of a strip to come, which the first call from it makes; the line of every strip starts with the image it comes from.
 * Each image of a strip can have up to four *versions*, made in parallel.

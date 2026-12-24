@@ -149,6 +149,7 @@ internal interface Strings {
     val commonFormats: String
     fun presetName(key: String): String
     val canvasSizes: String
+    fun formatNeeds2K(model: String): String
     val resolution: String
     val thinkingLevel: String
     val showThoughts: String
@@ -550,6 +551,7 @@ internal object French : Strings {
         else -> key
     }
     override val canvasSizes = "Une première image d'un format personnalisé va jusqu'à 2K ; ses variations vont plus haut"
+    override fun formatNeeds2K(model: String) = "Un format plus allongé que 4:1 se dessine en 2K, que $model ne fait pas"
     override val resolution = "Résolution (image_size)"
     override val thinkingLevel = "Niveau de réflexion (thinking_level)"
     override val showThoughts = "Afficher les pensées"
@@ -951,6 +953,7 @@ internal object English : Strings {
         else -> key
     }
     override val canvasSizes = "A first image of a custom format goes up to 2K; its variations go higher"
+    override fun formatNeeds2K(model: String) = "A format more elongated than 4:1 is drawn in 2K, which $model does not make"
     override val resolution = "Resolution (image_size)"
     override val thinkingLevel = "Thinking level (thinking_level)"
     override val showThoughts = "Show the thoughts"

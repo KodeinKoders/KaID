@@ -75,20 +75,6 @@ class FormatsTest {
     }
 
     @Test
-    fun anImageIsBroughtToWholePatchesBeforeAnUpscale() {
-        assertEquals(1696 to 2368, Formats.snapped(1696, 2368))
-        // 1008 is 31.5 patches: the API would stretch it.
-        val (w, h) = Formats.snapped(1008, 1408)
-        assertEquals(0, w % 32)
-        assertEquals(0, h % 32)
-        // None of its patches is within 0.1 % of it: the nearest, 0.23 % off rather than the 2 % of the stretch.
-        assertTrue(kotlin.math.abs(w.toDouble() / h / (1008.0 / 1408) - 1) <= 0.003, "$w × $h")
-        assertTrue((w / 32) * (h / 32) <= 32 * 44)
-        val (w4, h4) = Formats.snapped(3436, 4800)
-        assertTrue(w4 % 32 == 0 && h4 % 32 == 0 && kotlin.math.abs(w4.toDouble() / h4 / (3436.0 / 4800) - 1) <= Formats.TOLERANCE, "$w4 × $h4")
-    }
-
-    @Test
     fun aCustomFormatStaysForEveryModel() {
         assertEquals("63:88", Params(aspectRatio = "63:88").forModel(ImageModels.nanoBanana2Lite).aspectRatio)
         assertEquals(ImageModels.DEFAULT_ASPECT_RATIO, Params(aspectRatio = "1:9").forModel(ImageModels.nanoBanana3).aspectRatio)
