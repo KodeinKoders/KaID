@@ -120,6 +120,75 @@ class LiveApiTest {
         println("Upscaling: ${images(upscale.node).last()}")
     }
 
+    /** The share of the pixels of the 6 pixels at the edge of [image] that are still the grey of a canvas: what the model left of it. */
+    private fun greyEdge(image: Image): Double {
+        val pixels = ImageIO.read(store.image(image.file).toFile())
+        var grey = 0
+        var all = 0
+        for (y in 0 until pixels.height) for (x in 0 until pixels.width) {
+            if (x in 6 until pixels.width - 6 && y in 6 until pixels.height - 6) continue
+            val rgb = pixels.getRGB(x, y)
+            val channels = listOf(rgb shr 16 and 0xff, rgb shr 8 and 0xff, rgb and 0xff)
+            all++
+            if (channels.all { kotlin.math.abs(it - 128) <= 12 }) grey++
+        }
+        return grey.toDouble() / all
+    }
+
+    /**
+     * A custom format, a poker card (63:88), as KaID makes one: a first image over a canvas of its format, with a prompt that says nothing of it, by
+     * each model; a variation of it at 4K, which asks for no format; a variation into it from an image of another format, after its context; a
+     * transparent one; and an upscale of an image whose sides are not whole patches.
+     */
+    @Test
+    fun aCustomFormat() = runBlocking {
+        assumeTrue("KAID_LIVE_TESTS=1 calls the real Gemini API", System.getenv("KAID_LIVE_TESTS") == "1" && key != null)
+        val card = nb3.copy(aspectRatio = "63:88", imageSize = "2K")
+        fun report(label: String, image: Image) =
+            println("$label: ${image.width}×${image.height}, ratio ${"%.5f".format(image.width.toDouble() / image.height)} (63:88 = ${"%.5f".format(63.0 / 88)}), grey edge ${"%.1f".format(100 * greyEdge(image))} %")
+
+        val root = session.start(Action.Generate("Le roi de cœur, carte à jouer de style Art nouveau, avec ses index dans les quatre coins", card), 1)!!
+        settle()
+        val king = images(root.node).single()
+        report("NB3 2K", king)
+        assertTrue(king.width == 1696 && king.height == 2368, "NB3 draws at the size of its canvas")
+
+        val lite = session.start(Action.Generate("La dame de pique, carte à jouer de style Art déco", card.copy(model = ImageModels.nanoBanana2Lite.id, imageSize = "1K", thinkingLevel = null)), 1)!!
+        settle()
+        val queen = images(lite.node).single()
+        report("Flash-Lite 1K", queen)
+        assertTrue(Formats.matches(queen.width, queen.height, "63:88"), "Flash-Lite keeps the format of its canvas")
+
+        val big = session.start(Action.Variation(root.node, king.id, "Le même roi, tenant un lys", card.copy(imageSize = "4K")), 1)!!
+        settle()
+        val lily = images(big.node).last()
+        report("Variation 4K", lily)
+        assertTrue(Formats.matches(lily.width, lily.height, "63:88"), "A variation keeps the custom format")
+
+        val wide = session.start(Action.Generate("A Breton lighthouse at dusk, flat illustration", nb3.copy(aspectRatio = "3:4")), 1)!!
+        settle()
+        val lighthouse = images(wide.node).single()
+        val into = session.start(Action.Variation(wide.node, lighthouse.id, "Make it a playing card: the ace of spades, with this lighthouse inside the spade", card.copy(imageSize = "1K")), 1)!!
+        settle()
+        val ace = images(into.node).last()
+        report("Variation into 63:88", ace)
+        assertTrue(Formats.matches(ace.width, ace.height, "63:88"), "A variation from another format is drawn over the canvas")
+
+        val clear = session.start(Action.Generate("A single ornate golden crown, nothing else", card.copy(imageSize = "1K", transparent = true)), 1)!!
+        settle()
+        val crown = images(clear.node).single()
+        val alpha = ImageIO.read(store.image(crown.file).toFile()).colorModel.hasAlpha()
+        report("Transparent", crown)
+        println("Transparent: alpha $alpha")
+
+        val upscale = session.start(Action.Upscale(lite.node, queen.id, nb3.copy(imageSize = "2K")), 1)!!
+        settle()
+        val enlarged = images(upscale.node).last()
+        val (w, h) = Formats.snapped(queen.width, queen.height)
+        println("Upscale of ${queen.width}×${queen.height}, sent at ${w}×$h: ${enlarged.width}×${enlarged.height}")
+        assertTrue(enlarged.width * h == enlarged.height * w, "The upscale keeps the proportions of the image sent")
+    }
+
     /**
      * The formats of Flash-Lite that Google's guide does not list: a common portrait one (2:3) and the newest, very tall or very wide (1:4,
      * 1:8, 4:1, 8:1). Each must be accepted, and the image must have that format.

@@ -199,7 +199,11 @@ class ScreensRenderTest {
                 ui.params = ui.params.copy(files = files)
                 ui.draggingFiles = true
                 render("new-discussion-dropping-dark", 1440, 920, true) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+                ui.draggingFiles = false
             }
+            // A custom format, a poker card: a first image of it is 2K at most.
+            ui.params = ui.params.copy(files = emptyList(), aspectRatio = "63:88", imageSize = "4K")
+            render("new-discussion-custom-format-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
     }
 

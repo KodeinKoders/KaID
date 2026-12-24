@@ -117,6 +117,69 @@ class GeneratorTest {
         assertEquals(1, users[2].parts.count { it is Part.Blob })
     }
 
+    /** A PNG of [width] × [height], written in the project. */
+    private fun png(width: Int, height: Int): String {
+        val out = java.io.ByteArrayOutputStream()
+        javax.imageio.ImageIO.write(java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", out)
+        return store.writeImage(out.toByteArray(), "png")
+    }
+
+    @Test
+    fun aFirstImageOfACustomFormatIsDrawnOverACanvasOfItsFormat() {
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "a lighthouse", Params(), 1, listOf(image())))
+        val request = generator.request(project, Action.Generate("the king of hearts", Params(aspectRatio = "63:88", imageSize = "2K"), root))
+        // No format: the API has none such, and refuses it.
+        assertNull(request.aspectRatio)
+        assertEquals("2K", request.imageSize)
+        val last = request.contents.last().parts
+        val (canvas, mask) = last.take(2).map { it as Part.Blob }
+        assertEquals(listOf("BASE_IMAGE", "MASK"), listOf(canvas.referenceType, mask.referenceType))
+        assertEquals(1696 to 2368, Generator.imageSize(canvas.bytes))
+        assertEquals(1696 to 2368, Generator.imageSize(mask.bytes))
+        assertEquals("${Generator.CANVAS_INSTRUCTION}\n\nthe king of hearts", (last.last() as Part.Text).text)
+        // The history goes before it, with the user's prompt alone.
+        assertEquals("a lighthouse", (request.contents.first().parts.last() as Part.Text).text)
+
+        // Nano Banana 2 Lite takes no mask: two images, which the instruction explains; 1K is billed as 1K.
+        val lite = generator.request(project, Action.Generate("the king", Params(model = ImageModels.nanoBanana2Lite.id, aspectRatio = "63:88"), root))
+        assertEquals("1K", lite.imageSize)
+        val parts = lite.contents.last().parts.take(2).map { it as Part.Blob }
+        assertTrue(parts.all { it.referenceType == null })
+        assertEquals(800 to 1120, Generator.imageSize(parts[0].bytes))
+    }
+
+    @Test
+    fun aVariationKeepsTheCustomFormatOfItsImageOrIsDrawnOverItsCanvas() {
+        val card = Image(ImageId.random(), png(1696, 2368), 1696, 2368, signature = store.writeImage(ByteArray(10) { 'a'.code.toByte() }, "sig"))
+        val wide = Image(ImageId.random(), png(864, 1152), 864, 1152, signature = store.writeImage(ByteArray(10) { 'a'.code.toByte() }, "sig"))
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "cards", Params(), 2, listOf(card, wide)))
+        val params = Params(aspectRatio = "63:88", imageSize = "4K")
+        // An image of the format: no format, no canvas; the size asked.
+        val same = generator.request(project, Action.Variation(root, card.id, "holding a lily", params))
+        assertNull(same.aspectRatio)
+        assertEquals("4K", same.imageSize)
+        assertEquals(listOf("holding a lily"), same.contents.last().parts.map { (it as Part.Text).text })
+        // An image of another format: its context, then the canvas of the format.
+        val other = generator.request(project, Action.Variation(root, wide.id, "as a card", params))
+        assertNull(other.aspectRatio)
+        assertEquals("2K", other.imageSize)
+        assertEquals(listOf("user", "model", "user"), other.contents.map { it.role })
+        assertEquals(listOf("BASE_IMAGE", "MASK"), other.contents.last().parts.take(2).map { (it as Part.Blob).referenceType })
+        // An API's format goes as it did.
+        assertEquals("3:4", generator.request(project, Action.Variation(root, card.id, "x", Params(aspectRatio = "3:4"))).aspectRatio)
+    }
+
+    @Test
+    fun anImageWhoseSidesAreNotWholePatchesIsBroughtToThemBeforeAnUpscale() {
+        val odd = Image(ImageId.random(), png(1008, 1408), 1008, 1408)
+        val even = Image(ImageId.random(), png(1696, 2368), 1696, 2368)
+        val (project, root) = Project().addDiscussion(Turn(StepId.random(), "cards", Params(), 2, listOf(odd, even)))
+        fun sent(image: Image) = Generator.imageSize((generator.request(project, Action.Upscale(root, image.id, Params(imageSize = "4K"))).contents.single().parts.single() as Part.Blob).bytes)
+        assertEquals(Formats.snapped(1008, 1408), sent(odd))
+        assertTrue(sent(odd).let { (w, h) -> w % 32 == 0 && h % 32 == 0 })
+        assertEquals(1696 to 2368, sent(even))
+    }
+
     @Test
     fun aTextThatIsNotUtf8GoesAllTheSame() {
         // "café" in Latin-1: its é is not UTF-8.

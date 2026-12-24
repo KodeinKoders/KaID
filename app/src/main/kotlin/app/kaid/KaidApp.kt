@@ -20,6 +20,7 @@ import app.kaid.core.WindowGeometries
 import app.kaid.core.WindowGeometriesFile
 import app.kaid.core.WindowGeometry
 import app.kaid.core.gemini.GeminiClient
+import app.kaid.project.DEFAULT_CUSTOM_FORMAT
 import app.kaid.project.ProjectUi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -148,6 +149,7 @@ internal class KaidApp(
             ui.parallel = settings.parallelImages.coerceIn(1, 4)
             ui.versions = settings.parallelVersions.coerceIn(1, 4)
             ui.segmentationThinking = settings.segmentationThinking.takeIf { it in ImageModels.nanoBanana3.thinkingLevels } ?: "minimal"
+            settings.customFormat?.takeIf(app.kaid.core.Formats::isCustom)?.let { ui.customFormat = it }
             scope.launch {
                 snapshotFlow { ui.parallel to ui.versions }.collect { (images, versions) ->
                     if (settings.parallelImages != images || settings.parallelVersions != versions) {
@@ -158,6 +160,11 @@ internal class KaidApp(
             scope.launch {
                 snapshotFlow { ui.segmentationThinking }.collect { level ->
                     if (settings.segmentationThinking != level) updateSettings { it.copy(segmentationThinking = level) }
+                }
+            }
+            scope.launch {
+                snapshotFlow { ui.customFormat }.collect { format ->
+                    if (format != DEFAULT_CUSTOM_FORMAT && settings.customFormat != format) updateSettings { it.copy(customFormat = format) }
                 }
             }
         }

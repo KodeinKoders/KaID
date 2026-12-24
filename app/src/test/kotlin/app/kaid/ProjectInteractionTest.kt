@@ -20,6 +20,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertCountEquals
@@ -725,6 +726,59 @@ class ProjectInteractionTest {
         waitForIdle()
         assertEquals(null, ui.action)
         onNodeWithText("high").assertIsEnabled()
+    }
+
+    @Test
+    fun aCustomFormatIsWrittenInThePanelAndAFirstImageIsDrawnOverItsCanvas() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+        ui.select(sample.root)
+        ui.params = ui.params.forModel(app.kaid.core.ImageModels.nanoBanana3).copy(aspectRatio = "3:4", imageSize = "4K")
+        screen(this)
+        val custom = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.CUSTOM_FORMAT))
+        // Its cell chooses the last one written: a poker card until then, high as the panel's toggle says.
+        onNode(hasText(French.customFormat) and custom).performClick()
+        waitForIdle()
+        assertEquals("63:88", ui.params.aspectRatio)
+        // A first image of it is 2K at most: the panel says the size its call takes.
+        onNodeWithText("4K").assertIsNotEnabled()
+        onNodeWithText("2K").assertIsSelectedChoice()
+        assertEquals("4K", ui.params.imageSize, "The size chosen stays for an image of the format")
+        // Written: only its proportion counts.
+        val (width, height) = onAllNodes(hasSetTextAction() and custom).let { it[0] to it[1] }
+        width.performTextReplacement("57")
+        height.performTextReplacement("89")
+        waitForIdle()
+        assertEquals("57:89", ui.params.aspectRatio)
+        assertEquals("57:89", ui.customFormat)
+        // A format that is not one says so, and changes nothing.
+        height.performTextReplacement("")
+        waitForIdle()
+        onNodeWithText(French.customInvalid).assertExists()
+        assertEquals("57:89", ui.params.aspectRatio)
+        height.performTextReplacement("89")
+        // The toggle turns it.
+        onNodeWithText(French.landscape).performClick()
+        waitForIdle()
+        assertEquals("89:57", ui.params.aspectRatio)
+        onNodeWithText(French.portrait).performClick()
+        waitForIdle()
+        assertEquals("57:89", ui.params.aspectRatio)
+        // A format of the API chosen, then the cell again: the last one written.
+        onNodeWithText("3:4").performClick()
+        onNode(hasText(French.customFormat) and custom).performClick()
+        waitForIdle()
+        assertEquals("57:89", ui.params.aspectRatio)
+        // The call: no format, the canvas of the format as its base image, the whole of it masked.
+        val field = onAllNodes(hasSetTextAction()).onFirst()
+        field.performTextInput("Le roi de cœur")
+        bodies.clear()
+        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
+        val body = bodies.single()
+        assertTrue(!body.contains("aspectRatio"), body.takeLast(400))
+        assertTrue(body.contains("BASE_IMAGE") && body.contains("\"MASK\""), body.take(300))
+        assertTrue(body.contains("\"imageSize\":\"2K\""), body.takeLast(400))
+        assertEquals("57:89", session.project.value[sample.root]!!.turns.last().params.aspectRatio)
+        assertEquals("2K", session.project.value[sample.root]!!.turns.last().params.imageSize)
     }
 
     @Test

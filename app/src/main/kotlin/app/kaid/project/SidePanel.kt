@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -33,9 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kaid.core.Formats
 import app.kaid.core.Image
 import app.kaid.core.ImageModels
 import app.kaid.core.Params
@@ -51,12 +54,16 @@ import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidColors
+import app.kaid.ui.KaidMenu
 import app.kaid.ui.Pills
 import app.kaid.ui.ProjectImage
+import app.kaid.ui.TextInput
 import app.kaid.ui.ToggleRow
+import app.kaid.ui.menu
 import app.kaid.ui.hovered
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
+import org.jetbrains.jewel.ui.component.Tooltip
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 import org.slf4j.LoggerFactory
 import java.nio.file.Path
@@ -91,7 +98,8 @@ internal fun SidePanel(project: Project, selection: Resolved?, ui: ProjectUi, st
                         val setup = ui.toolParams(action, selection?.image)
                         ParamsTab(
                             setup.params, onChange = { ui.changeToolParams(action, setup.params, it) },
-                            fixed = setup.fixed, disabledSizes = setup.disabledSizes,
+                            fixed = setup.fixed, disabledSizes = setup.disabledSizes, sizesLimit = setup.sizesLimit,
+                            customFormat = ui.customFormat, onCustomFormat = { ui.customFormat = it },
                         )
                     }
                     SideTab.Thoughts -> ThoughtsTab(selection, ui, store, calls)
@@ -138,6 +146,9 @@ internal fun ParamsTab(
     compact: Boolean = false,
     fixed: Set<Param> = emptySet(),
     disabledSizes: Set<String>? = null,
+    sizesLimit: SizesLimit = SizesLimit.Upscale,
+    customFormat: String = DEFAULT_CUSTOM_FORMAT,
+    onCustomFormat: (String) -> Unit = {},
 ) {
     val colors = Kaid.colors
     val s = strings
@@ -178,9 +189,11 @@ internal fun ParamsTab(
             onSelect = { high ->
                 if (high != portrait && Param.Format !in fixed) {
                     portrait = high
-                    // The same shape the other way round; 21:9, which has no high one, becomes the nearest, 9:16.
-                    val other = ImageModels.flipped(params.aspectRatio).takeIf { it in model.aspectRatios }
+                    // The same shape the other way round; 21:9, which has no high one, becomes the nearest, 9:16. A custom format turns too.
+                    val custom = Formats.isCustom(params.aspectRatio)
+                    val other = ImageModels.flipped(params.aspectRatio).takeIf { it in model.aspectRatios || custom }
                         ?: if (high) "9:16" else ImageModels.DEFAULT_ASPECT_RATIO
+                    if (custom) onCustomFormat(other)
                     onChange(params.copy(aspectRatio = other))
                 }
             },
@@ -194,6 +207,8 @@ internal fun ParamsTab(
         disabled = if (Param.Format in fixed) shown.toSet() else shown.filter { it !in model.aspectRatios }.toSet(),
         disabledHint = if (Param.Format in fixed) s.formatOfImage else s.noSuchFormat,
     )
+    Spacer(Modifier.height(6.dp))
+    CustomFormatRow(params, onChange, portrait, customFormat, onCustomFormat, fixed = Param.Format in fixed)
     Spacer(Modifier.height(14.dp))
     FieldLabel(s.resolution)
     val sizes = listOf("1K", "2K", "4K", "8K")
@@ -206,7 +221,7 @@ internal fun ParamsTab(
         },
         disabledHint = when {
             Param.Size in fixed -> s.setByTool
-            disabledSizes != null -> s.upscaleSizes
+            disabledSizes != null -> if (sizesLimit == SizesLimit.Canvas) s.canvasSizes else s.upscaleSizes
             else -> s.modelRequired(ImageModels.nanoBanana3.label)
         },
     )
@@ -235,6 +250,82 @@ internal fun ParamsTab(
         )
     }
 }
+
+/** The custom formats of the panel's menu, each with its sides in millimetres. */
+private val CustomPresets = listOf("poker" to "63:88", "bridge" to "57:89", "tarot" to "70:120", "a4" to "210:297")
+
+/**
+ * The custom format, under those of the API: a cell that chooses it, its width and height as the user writes them (only their proportion counts),
+ * and a menu of common ones. The cell chooses the last one written ([customFormat]), turned as the panel's toggle says ([portrait]). With [fixed]
+ * (an action that keeps the image's format), it only shows the image's format, when it is a custom one.
+ */
+@Composable
+private fun CustomFormatRow(
+    params: Params,
+    onChange: (Params) -> Unit,
+    portrait: Boolean,
+    customFormat: String,
+    onCustomFormat: (String) -> Unit,
+    fixed: Boolean,
+) {
+    val colors = Kaid.colors
+    val s = strings
+    val custom = Formats.isCustom(params.aspectRatio)
+    // The format turned as the toggle says; a square one is both.
+    fun turned(format: String) =
+        if (!ImageModels.isPortrait(format) && !ImageModels.isLandscape(format) || ImageModels.isPortrait(format) == portrait) format else ImageModels.flipped(format)
+    val shown = if (custom) params.aspectRatio else turned(customFormat)
+    // The sides as they are typed: a half-written one ("6", "", "2,") is kept until it makes a format.
+    var width by remember(shown) { mutableStateOf(Formats.sidesOf(shown).first) }
+    var height by remember(shown) { mutableStateOf(Formats.sidesOf(shown).second) }
+    val written = Formats.of(width, height)
+    fun choose(format: String) {
+        if (Formats.isCustom(format)) onCustomFormat(format)
+        onChange(params.copy(aspectRatio = format))
+    }
+    fun typed(w: String, h: String) {
+        width = w
+        height = h
+        Formats.of(w, h)?.let(::choose)
+    }
+    var presets by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().alpha(if (fixed) 0.45f else 1f).testTag(CUSTOM_FORMAT),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Tooltip(tooltip = { Text(if (fixed) s.formatOfImage else s.customFormatHint) }) {
+            ChoiceRow(listOf(shown), if (custom) shown else null, { if (!fixed) choose(it) }, label = { s.customFormat })
+        }
+        Spacer(Modifier.weight(1f))
+        val field = Modifier.width(54.dp)
+        val padding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
+        TextInput(width, { typed(it, height) }, field, placeholder = s.customWidth, enabled = !fixed, contentPadding = padding)
+        Text("×", color = colors.muted, fontSize = 12.sp)
+        TextInput(height, { typed(width, it) }, field, placeholder = s.customHeight, enabled = !fixed, contentPadding = padding)
+        Box {
+            IconButton(Icons.ChevronDown, s.commonFormats, { presets = true }, size = 26.dp, iconSize = 12.dp, enabled = !fixed)
+            if (presets) {
+                KaidMenu(
+                    menu {
+                        header(s.commonFormats)
+                        for ((key, format) in CustomPresets) {
+                            val (w, h) = Formats.sidesOf(format)
+                            action("${s.presetName(key)} · $w × $h mm") { choose(turned(format)) }
+                        }
+                    },
+                    onDismiss = { presets = false },
+                )
+            }
+        }
+    }
+    if (!fixed && written == null && (width.isNotBlank() || height.isNotBlank())) {
+        Text(s.customInvalid, color = colors.error, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** The tag of the row of the custom format, for the tests. */
+internal const val CUSTOM_FORMAT = "custom-format"
 
 /** The thoughts of the selected image (a layer, an object: those of its call), or those that come while it is drawn. */
 @Composable

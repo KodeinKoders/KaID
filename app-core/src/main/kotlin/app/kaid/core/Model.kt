@@ -125,7 +125,7 @@ public data class CallUsage(
 /**
  * The parameters of a call: the model and what it lets the user choose.
  *
- * @property aspectRatio `imageConfig.aspectRatio` (`1:1`, `16:9`…).
+ * @property aspectRatio `imageConfig.aspectRatio` (`1:1`, `16:9`…), or a custom format that the API does not offer (`63:88`, see [Formats]).
  * @property imageSize `imageConfig.imageSize` (`1K`, `2K`…).
  * @property thinkingLevel `thinkingConfig.thinkingLevel` (`minimal`, `high`…), null for the model's default.
  * @property includeThoughts `thinkingConfig.includeThoughts`: the summaries of the model's reasoning come with the image.
@@ -147,12 +147,15 @@ public data class Params(
     /** These parameters with the [references] of an older project as [files]. */
     public fun migrated(): Params = if (references.isEmpty()) this else copy(files = references.map(PromptFile::of) + files, references = emptyList())
 
-    /** These parameters for [model]: a value that it does not offer is its first one ([ImageModel]), the default format for a format. */
+    /**
+     * These parameters for [model]: a value that it does not offer is its first one ([ImageModel]), the default format for a format; a custom
+     * format ([Formats]) stays, every model makes one.
+     */
     public fun forModel(model: ImageModel): Params = copy(
         model = model.id,
         imageSize = if (imageSize in model.sizes) imageSize else model.sizes.first(),
         aspectRatio = when {
-            aspectRatio in model.aspectRatios -> aspectRatio
+            aspectRatio in model.aspectRatios || Formats.isCustom(aspectRatio) -> aspectRatio
             ImageModels.DEFAULT_ASPECT_RATIO in model.aspectRatios -> ImageModels.DEFAULT_ASPECT_RATIO
             else -> model.aspectRatios.first()
         },

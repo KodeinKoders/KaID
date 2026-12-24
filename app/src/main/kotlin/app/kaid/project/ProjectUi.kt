@@ -12,6 +12,8 @@ import app.kaid.core.ImageModels
 import app.kaid.core.Node
 import app.kaid.core.NodeId
 import app.kaid.core.Params
+import app.kaid.core.drawsOverCanvas
+import app.kaid.core.forSource
 import app.kaid.core.Placement
 import app.kaid.core.Project
 import app.kaid.core.ProjectSession
@@ -88,6 +90,19 @@ internal class ProjectUi(val session: ProjectSession) {
 
     /** The thinking level of a segmentation, in its panel and in the mask editor's object tool: minimal, or what the user chose last (the settings keep it). */
     var segmentationThinking by mutableStateOf("minimal")
+
+    /** The last custom format written in the panel (`63:88`), which its "Personnalisé" chooses again: kept in the settings. */
+    var customFormat by mutableStateOf(DEFAULT_CUSTOM_FORMAT)
+
+    /**
+     * The images that the next prompt's call adds to its files: the canvas of a custom format and its mask, for a first image of it or one from an
+     * image of another format ([drawsOverCanvas]); none for an action, or for an image that keeps its format.
+     */
+    fun canvasImages(): Int {
+        val selection = if (newDiscussion) null else resolve(session.project.value)
+        if (actionOn(selection).let { it != null && it.tool != app.kaid.core.Tool.Variation }) return 0
+        return if (params.drawsOverCanvas(selection?.image)) 2 else 0
+    }
 
     var tab by mutableStateOf(SideTab.Params)
 
@@ -362,7 +377,7 @@ internal class ProjectUi(val session: ProjectSession) {
         val text = prompt.trim()
         if (text.isEmpty()) return false
         if (newDiscussion) {
-            val target = session.start(Action.Generate(text, params), parallel) ?: return false
+            val target = session.start(Action.Generate(text, params.forSource(null)), parallel) ?: return false
             prompt = ""
             params = params.copy(files = emptyList())
             selectTarget(target)
@@ -372,13 +387,13 @@ internal class ProjectUi(val session: ProjectSession) {
         val target = if (selection.node.isRoot) {
             val image = selection.image
             if (image != null) {
-                session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
+                session.start(Action.Variation(selection.node.id, image.id, text, params.forSource(image)), versions)
             } else {
-                session.start(Action.Generate(text, params, selection.node.id), parallel)
+                session.start(Action.Generate(text, params.forSource(null), selection.node.id), parallel)
             }
         } else {
             val image = selection.image ?: return false
-            session.start(Action.Variation(selection.node.id, image.id, text, params), versions)
+            session.start(Action.Variation(selection.node.id, image.id, text, params.forSource(image)), versions)
         } ?: return false
         // The files went with this prompt: the next one starts without.
         prompt = ""
@@ -395,7 +410,7 @@ internal class ProjectUi(val session: ProjectSession) {
         val root = resolve(project)?.node?.takeIf { it.isRoot } ?: return false
         val last = root.turns.lastOrNull { it.prompt.isNotBlank() } ?: return false
         // With the files it had, not those of the prompt being written.
-        val target = session.start(Action.Generate(last.prompt, params.copy(files = last.params.files), root.id, again = true), parallel) ?: return false
+        val target = session.start(Action.Generate(last.prompt, params.copy(files = last.params.files).forSource(null), root.id, again = true), parallel) ?: return false
         selectTarget(target)
         return true
     }
@@ -429,7 +444,7 @@ internal suspend fun actionAgain(project: Project, node: Node, frameIndex: Int, 
     val params = panel.copy(files = frame.params.files)
     val (source, image) = sourceRefOf(project, node, frameIndex) ?: return null
     return when (frame.operation) {
-        app.kaid.core.Operation.Variation -> Action.Variation(source, image.id, frame.prompt, params)
+        app.kaid.core.Operation.Variation -> Action.Variation(source, image.id, frame.prompt, params.forSource(image))
         app.kaid.core.Operation.Upscaling -> Action.Upscale(source, image.id, params)
         app.kaid.core.Operation.MaskEdit -> {
             val maskFile = frame.mask ?: return null
@@ -479,3 +494,6 @@ internal data class Confirmation(val title: String, val text: String, val action
 /** What the composer's action does from [image] of [node] (see [continuation]). */
 internal fun Project.continuationOf(node: Node, image: Image?): app.kaid.core.Continuation =
     continuation(node.id, image?.id?.takeIf { position(node.id, it) != null })
+
+/** The custom format that the panel offers until the user writes one: a poker card, 63 × 88 mm. */
+internal const val DEFAULT_CUSTOM_FORMAT: String = "63:88"

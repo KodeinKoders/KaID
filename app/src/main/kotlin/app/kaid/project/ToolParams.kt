@@ -1,20 +1,31 @@
 package app.kaid.project
 
+import app.kaid.core.Formats
 import app.kaid.core.Image
 import app.kaid.core.ImageModels
 import app.kaid.core.Params
 import app.kaid.core.Tool
+import app.kaid.core.drawsOverCanvas
+import app.kaid.core.forSource
 import kotlin.math.abs
 import kotlin.math.ln
 
 /** A parameter of the right panel, that an action may fix. */
 internal enum class Param { Model, Format, Size, Thinking, Thoughts, Transparent }
 
+/** Why the panel greys sizes: an upscale makes only bigger ones, a first image of a custom format 2K at most. */
+internal enum class SizesLimit { Upscale, Canvas }
+
 /**
  * The parameters of the action set up, as the right panel shows them and as its call takes them: [params], of which those in [fixed] are the
- * action's own (the panel shows them greyed, with the value the call takes), and the sizes it cannot make ([disabledSizes], an upscale's).
+ * action's own (the panel shows them greyed, with the value the call takes), and the sizes it cannot make ([disabledSizes], for [sizesLimit]).
  */
-internal data class ToolParams(val params: Params, val fixed: Set<Param> = emptySet(), val disabledSizes: Set<String>? = null)
+internal data class ToolParams(
+    val params: Params,
+    val fixed: Set<Param> = emptySet(),
+    val disabledSizes: Set<String>? = null,
+    val sizesLimit: SizesLimit = SizesLimit.Upscale,
+)
 
 /** The sides of the upscaling targets, in pixels: a target is offered when it enlarges the image. */
 internal val UpscaleSides = linkedMapOf("2K" to 2048, "4K" to 4096, "8K" to 8192)
@@ -32,14 +43,22 @@ internal fun upscaleDisabled(longer: Int): Set<String> = buildSet {
 /** The size that an upscale makes from an image whose longer side is [longer], unless another is chosen: the first that enlarges it. */
 internal fun upscaleDefault(longer: Int): String = UpscaleSides.entries.firstOrNull { it.value > longer }?.key ?: "4K"
 
-/** The format of the models nearest to an image of [width] × [height]: the one of the image that a mask edit, the layers, the objects keep. */
-internal fun nearestRatio(width: Int, height: Int): String {
+/**
+ * The format of an image of [width] × [height], which a mask edit, the layers, the objects keep: a format of the models that it is of; else the
+ * first custom format of [custom] that it is of (the panel's, the last one written); else its own proportion, `53:74`.
+ */
+internal fun formatOf(width: Int, height: Int, custom: List<String> = emptyList()): String {
     if (width <= 0 || height <= 0) return ImageModels.DEFAULT_ASPECT_RATIO
     val ratio = width.toDouble() / height
-    return (ImageModels.shapes + ImageModels.shapes.map(ImageModels::flipped)).distinct().minBy { shape ->
+    val nearest = (ImageModels.shapes + ImageModels.shapes.map(ImageModels::flipped)).distinct().minBy { shape ->
         val (w, h) = shape.split(':').map(String::toDouble)
         abs(ln(w / h / ratio))
     }
+    if (Formats.matches(width, height, nearest)) return nearest
+    custom.firstOrNull { Formats.isCustom(it) && Formats.matches(width, height, it) }?.let { return it }
+    tailrec fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
+    val d = gcd(width, height)
+    return Formats.of("${width / d}", "${height / d}") ?: nearest
 }
 
 /**
@@ -49,8 +68,13 @@ internal fun nearestRatio(width: Int, height: Int): String {
  * level ([ProjectUi.segmentationThinking]) on a transparent background, an upscale only has its size ([ProjectUi.upscaleTarget]).
  */
 internal fun ProjectUi.toolParams(action: ImageAction?, source: Image?): ToolParams {
-    if (action == null || source == null || action.tool == Tool.Variation) return ToolParams(params)
-    val own = nearestRatio(source.width, source.height)
+    if (action == null || source == null || action.tool == Tool.Variation) {
+        // A first image of a custom format, or one from an image of another format, is drawn over a canvas: 2K at most.
+        if (!params.drawsOverCanvas(source)) return ToolParams(params)
+        val possible = Formats.canvasSizes(params.aspectRatio, ImageModels.of(params.model).sizes)
+        return ToolParams(params.forSource(source), disabledSizes = (listOf("1K", "2K", "4K", "8K") - possible.toSet()).toSet(), sizesLimit = SizesLimit.Canvas)
+    }
+    val own = formatOf(source.width, source.height, listOf(params.aspectRatio, customFormat))
     // The prompt's files do not go with them.
     val nb3 = params.forModel(ImageModels.nanoBanana3).copy(aspectRatio = own, files = emptyList())
     val nb3Tool = setOf(Param.Model, Param.Format)

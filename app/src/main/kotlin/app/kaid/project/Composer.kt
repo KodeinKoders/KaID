@@ -358,7 +358,7 @@ private fun PromptField(
     val density = LocalDensity.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var buttonWidth by remember { mutableStateOf(180.dp) }
-    val blocked = files != null && filesProblem(files.params.files, app.kaid.core.ImageModels.of(files.params.model), s) != null
+    val blocked = files != null && filesProblem(files.params.files, app.kaid.core.ImageModels.of(files.params.model), s, files.canvasImages()) != null
     val ready = enabled && !blocked
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (files != null) ComposerFiles(files)

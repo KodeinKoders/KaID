@@ -141,6 +141,14 @@ internal interface Strings {
     val landscape: String
     val portrait: String
     val noSuchFormat: String
+    val customFormat: String
+    val customFormatHint: String
+    val customWidth: String
+    val customHeight: String
+    val customInvalid: String
+    val commonFormats: String
+    fun presetName(key: String): String
+    val canvasSizes: String
     val resolution: String
     val thinkingLevel: String
     val showThoughts: String
@@ -527,6 +535,21 @@ internal object French : Strings {
     override val landscape = "Paysage"
     override val portrait = "Portrait"
     override val noSuchFormat = "L'API n'a pas ce format"
+    override val customFormat = "Personnalisé"
+    override val customFormatHint =
+        "Un format que l'API n'a pas, comme 63 × 88 pour une carte de poker : seules ses proportions comptent (millimètres, pouces ou pixels)"
+    override val customWidth = "L"
+    override val customHeight = "H"
+    override val customInvalid = "Deux nombres positifs, d'un format d'au plus 8:1"
+    override val commonFormats = "Formats courants"
+    override fun presetName(key: String) = when (key) {
+        "poker" -> "Carte de poker"
+        "bridge" -> "Carte de bridge"
+        "tarot" -> "Carte de tarot"
+        "a4" -> "Feuille A4"
+        else -> key
+    }
+    override val canvasSizes = "Une première image d'un format personnalisé va jusqu'à 2K ; ses variations vont plus haut"
     override val resolution = "Résolution (image_size)"
     override val thinkingLevel = "Niveau de réflexion (thinking_level)"
     override val showThoughts = "Afficher les pensées"
@@ -913,6 +936,21 @@ internal object English : Strings {
     override val landscape = "Landscape"
     override val portrait = "Portrait"
     override val noSuchFormat = "The API has no such format"
+    override val customFormat = "Custom"
+    override val customFormatHint =
+        "A format that the API does not have, such as 63 × 88 for a poker card: only its proportions count (millimetres, inches or pixels)"
+    override val customWidth = "W"
+    override val customHeight = "H"
+    override val customInvalid = "Two positive numbers, of a format of 8:1 at most"
+    override val commonFormats = "Common formats"
+    override fun presetName(key: String) = when (key) {
+        "poker" -> "Poker card"
+        "bridge" -> "Bridge card"
+        "tarot" -> "Tarot card"
+        "a4" -> "A4 sheet"
+        else -> key
+    }
+    override val canvasSizes = "A first image of a custom format goes up to 2K; its variations go higher"
     override val resolution = "Resolution (image_size)"
     override val thinkingLevel = "Thinking level (thinking_level)"
     override val showThoughts = "Show the thoughts"

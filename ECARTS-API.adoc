@@ -208,9 +208,70 @@ Des appels réels à 1K l'ont essayé (`LiveApiTest.theFormatsOfFlashLite`) : il
 |8:1 |2928 × 352
 |===
 
-KaID propose les quatorze formats aux trois modèles : chaque forme une fois, du carré à la plus allongée, en paysage ou en portrait selon un interrupteur (16:9 ou 9:16).
+KaID propose les quatorze formats aux deux modèles : chaque forme une fois, du carré à la plus allongée, en paysage ou en portrait selon un interrupteur (16:9 ou 9:16).
 21:9 n'a pas de portrait dans l'API : 9:21 est grisé.
 Un modèle qui ne propose pas le format choisi passe à 4:3, le format par défaut.
+
+=== Les formats personnalisés passent par une toile masquée
+
+L'utilisateur voulait dessiner exactement à un format que l'API n'a pas, une carte de poker de 63 × 88 mm, plutôt que de découper une image plus grande, qui couperait la carte.
+`imageConfig.aspectRatio: "63:88"` est refusé (400) : la liste des quatorze formats est fermée.
+Mais une édition par masque rend une image *aux dimensions de son image de base*, quelles qu'elles soient : c'est ce que fait KaID (`Formats`, `Generator.request`).
+
+* Une première image d'un format personnalisé (un nouveau prompt, ou une variation depuis une image d'un autre format) part sans `aspectRatio`, avec une toile grise de ce format comme image de base et un masque tout blanc.
+NB3 les prend comme `BASE_IMAGE` et `MASK`, NB2 Lite comme deux images ordinaires ; une consigne fixe dit au modèle que la toile ne donne que le format, et que le dessin la couvre bord à bord (`Generator.CANVAS_INSTRUCTION`).
+Le prompt de l'utilisateur suit, et c'est lui seul que garde le tour, et que l'historique renvoie.
+* La toile est la plus grande de ce format en carrés entiers de 32 pixels, dans le budget de la taille choisie : 1 024 carrés en 1K, 4 096 en 2K, à 0,1 % près du format quand c'est possible, la plus proche sinon (`Formats.grid`) ; 512 pixels au moins par côté, 8:1 au plus.
+Une carte de poker fait 800 × 1120 en 1K (à 0,23 %) et 1696 × 2368 en 2K (à 0,04 %).
+L'image de base d'une édition ne dépassant pas le budget 2K, une première image va jusqu'à 2K : le panneau grise 4K et 8K.
+* Une variation depuis une image de ce format part sans `aspectRatio`, et garde le format de l'image, à la taille demandée, 4K compris (`Params.drawsOverCanvas`).
+* La taille demandée (`imageSize`) est ignorée avec une image de base : ce sont ses dimensions qui comptent. L'appel est facturé au palier de ses carrés : 1 120 jetons d'image (0,034 $) jusqu'à environ 1 024 carrés, 1 680 (0,050 $) jusqu'à 4 096, que la toile fasse 1008 × 1408 ou 1728 × 2400.
+
+Des appels réels l'ont vérifié (`LiveApiTest.aCustomFormat`, et des sondes avant lui), une fois chacun :
+
+[cols="3,2,2"]
+|===
+| Appel | Toile ou image d'origine | Image rendue
+
+| NB3, première image, prompt simple (« le roi de cœur… »)
+| 1696 × 2368
+| 1696 × 2368, sans marge grise
+
+| NB2 Lite, première image
+| 800 × 1120
+| 864 × 1216 (à 0,75 % : il arrondit à sa grille)
+
+| NB3, variation en 4K
+| 1696 × 2368
+| 3436 × 4800
+
+| NB3, variation en 1K
+| 1696 × 2368
+| 848 × 1184
+
+| NB3, variation vers 63:88 depuis une image 3:4, après son contexte
+| 800 × 1120
+| 800 × 1120
+
+| NB3, fond transparent
+| 800 × 1120
+| 800 × 1120, transparent
+
+| NB3, bases de 512 × 1536 (1:3) et 1600 × 640 (5:2)
+| -
+| aux mêmes dimensions
+|===
+
+Le contenu suit le format : les cartes sont entières, index et cadre compris.
+Une fois, sans la consigne, le modèle a laissé des marges de la toile ; plusieurs fois, il a dessiné une carte aux coins arrondis, le dehors des coins d'une couleur unie : pour une carte imprimée, dont les coins sont découpés, c'est sans conséquence.
+NB3 ne laisse pas intact ce qui est hors du masque, au pixel près : avec une zone masquée au milieu d'une toile, il a repeint les marges, mais dessiné la carte dans la zone à 3 pixels près.
+
+=== L'upscaling garde les proportions des images en carrés entiers
+
+`task: UPSCALE` compte l'image en carrés de 32 pixels, arrondis au-dessus, et rend le même nombre de carrés en largeur et en hauteur, multiplié : 2K, 4K et 8K sont des budgets d'environ 4 096, 16 384 et 65 536 carrés, pas des longueurs de côté.
+Une image de 1728 × 2400 (54 × 75 carrés) est rendue en 8K à 6912 × 9600, exactement ×4 ; une carte de 1696 × 2368, en 4K à 3392 × 4736, exactement ×2.
+Mais une image de 1008 × 1408 (31,5 carrés de large) est rendue à 1728 × 2368 : élargie de 2 %.
+KaID ramène donc une image dont les côtés ne sont pas des carrés entiers (une image de NB2 Lite, une variation en 4K) à la taille en carrés entiers la plus proche de ses proportions avant de l'envoyer (`Formats.snapped`) : l'écart est celui de la grille, 0,23 % pour 1008 × 1408, au lieu des 2 % de l'étirement.
 
 === Les pensées n'arrivent qu'au niveau `high`
 

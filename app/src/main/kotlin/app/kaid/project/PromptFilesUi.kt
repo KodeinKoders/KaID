@@ -95,12 +95,12 @@ internal fun copyToOpen(store: ProjectStore, file: PromptFile, temporary: Path =
 }
 
 /**
- * What stops [files] from going with a call of [model]: files that it does not read, more images than it takes, more than a call sends (a call
- * sends them all, in its body); null when nothing does.
+ * What stops [files] from going with a call of [model]: files that it does not read, more images than it takes (with [extraImages], the canvas of
+ * a custom format and its mask), more than a call sends (a call sends them all, in its body); null when nothing does.
  */
-internal fun filesProblem(files: List<PromptFile>, model: ImageModel, s: app.kaid.ui.Strings): String? = when {
+internal fun filesProblem(files: List<PromptFile>, model: ImageModel, s: app.kaid.ui.Strings, extraImages: Int = 0): String? = when {
     files.any { !model.takes(it) } -> s.filesNotTaken(model.label)
-    files.count { it.isImage } > model.maxReferences -> s.tooManyImages(model.label, model.maxReferences)
+    files.count { it.isImage } > model.maxReferences - extraImages -> s.tooManyImages(model.label, (model.maxReferences - extraImages).coerceAtLeast(0))
     files.sumOf { it.size } > Generator.MAX_BYTES -> s.filesTooBig(Generator.MAX_BYTES / (1024 * 1024))
     else -> null
 }
@@ -127,7 +127,7 @@ internal fun ComposerFiles(ui: ProjectUi) {
             )
         }
     }
-    filesProblem(files, model, s)?.let { Text(it, color = Kaid.colors.error, fontSize = 12.sp) }
+    filesProblem(files, model, s, ui.canvasImages())?.let { Text(it, color = Kaid.colors.error, fontSize = 12.sp) }
 }
 
 /** The files that went with a prompt, which open with a click: in the conversation's bubbles and the Infos tab. */

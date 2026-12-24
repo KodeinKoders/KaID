@@ -38,6 +38,7 @@ public enum class Language(public val tag: String) {
  * @property parallelImages How many images a new prompt makes in parallel: the last count that the user chose, 1 until then.
  * @property parallelVersions How many versions a change of an image makes in parallel: the last count that the user chose, 1 until then.
  * @property segmentationThinking The thinking level of a segmentation and of the mask editor's object tool: the last one chosen, minimal until then.
+ * @property customFormat The last custom format written in the right panel ([Formats]), null until one is.
  */
 @Serializable
 public data class Settings(
@@ -52,6 +53,7 @@ public data class Settings(
     val parallelImages: Int = 1,
     val parallelVersions: Int = 1,
     val segmentationThinking: String = "minimal",
+    val customFormat: String? = null,
 ) {
     public val effectiveLanguage: Language get() = language ?: Language.ofSystem()
 

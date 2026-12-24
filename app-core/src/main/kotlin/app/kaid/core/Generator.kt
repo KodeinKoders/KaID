@@ -179,15 +179,45 @@ public class Generator(
             includeThoughts = params.includeThoughts,
             transparent = params.transparent && model.transparent,
         )
+        // A custom format: a first image is drawn over a canvas of its format; an image made from one keeps it, when the call asks for none.
+        val custom = Formats.isCustom(params.aspectRatio)
         return when (action) {
-            is Action.Generate -> base.copy(
-                contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }, model, images, bytes) +
-                    Content("user", files + Part.Text(action.prompt)),
-            )
-            is Action.Variation -> base.copy(
-                // The output keeps the format of the image, unless the user chose another one than its own.
-                contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes, model),
-            )
+            is Action.Generate -> if (custom) {
+                val canvas = canvas(model, params)
+                base.copy(
+                    aspectRatio = null,
+                    imageSize = canvas.size,
+                    contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }, model, images + 2, bytes) +
+                        Content("user", canvas.parts + files + Part.Text("$CANVAS_INSTRUCTION\n\n${action.prompt}")),
+                )
+            } else {
+                base.copy(
+                    contents = promptHistory(project, action.root, again = action.prompt.takeIf { action.again }, model, images, bytes) +
+                        Content("user", files + Part.Text(action.prompt)),
+                )
+            }
+            is Action.Variation -> {
+                val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
+                when {
+                    // The output keeps the format of the image, unless the user chose another one than its own: an API's, or a custom one that it
+                    // is not of, drawn over its canvas after the context.
+                    !custom -> base.copy(contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes, model))
+                    Formats.matches(source.width, source.height, params.aspectRatio) -> base.copy(
+                        aspectRatio = null,
+                        contents = contextContents(project, action.node, action.source, files, action.prompt, images, bytes, model),
+                    )
+                    else -> {
+                        val canvas = canvas(model, params)
+                        base.copy(
+                            aspectRatio = null,
+                            imageSize = canvas.size,
+                            contents = contextContents(
+                                project, action.node, action.source, canvas.parts + files, "$CANVAS_INSTRUCTION\n\n${action.prompt}", images + 2, bytes, model,
+                            ),
+                        )
+                    }
+                }
+            }
             is Action.MaskEdit -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
                 // Nano Banana 3 takes a mask (`imageMetadata.referenceType`); the other models are told what the second image is.
@@ -223,14 +253,41 @@ public class Generator(
             }
             is Action.Upscale -> {
                 val source = project.position(action.node, action.source)?.image ?: throw NoSuchElementException("No image ${action.source}")
+                // An image whose sides are not whole patches would come back stretched: it goes brought to the nearest size that is.
+                val image = blob(source.file).let { blob ->
+                    val (width, height) = imageSize(blob.bytes)
+                    val (w, h) = Formats.snapped(width, height)
+                    if (w == width && h == height) blob else Part.Blob("image/png", Formats.resized(blob.bytes, w, h))
+                }
                 ImageRequest(
                     model = model.id,
-                    contents = listOf(Content("user", listOf(blob(source.file)))),
+                    contents = listOf(Content("user", listOf(image))),
                     imageSize = params.imageSize,
                     task = "UPSCALE",
                 )
             }
         }
+    }
+
+    /** The canvas of a first image of a custom format, and its mask, as a call sends them; the size it is billed as. */
+    private class Canvas(val parts: List<Part>, val size: String)
+
+    /**
+     * The canvas that an image of the custom format of [params] is drawn over, at its size (2K at most: [Formats.canvasSize]), with its mask, which
+     * selects it all: Nano Banana 3 takes them as its base image and its mask; another model as two images, which [CANVAS_INSTRUCTION] explains.
+     */
+    private fun canvas(model: ImageModel, params: Params): Canvas {
+        val (width, height) = Formats.canvasSize(params.aspectRatio, params.imageSize)
+            ?: Formats.canvasSize(params.aspectRatio, "2K")
+            ?: throw IllegalArgumentException("No canvas for the format ${params.aspectRatio}")
+        val native = model.id == ImageModels.nanoBanana3.id
+        return Canvas(
+            listOf(
+                Part.Blob("image/png", Formats.canvas(width, height), referenceType = if (native) "BASE_IMAGE" else null),
+                Part.Blob("image/png", Formats.fullMask(width, height), referenceType = if (native) "MASK" else null),
+            ),
+            Formats.sizeOfCanvas(width, height),
+        )
     }
 
     /**
@@ -397,6 +454,15 @@ public class Generator(
         internal const val MASK_INSTRUCTION: String =
             "The second image is a black and white mask of the first one. Change only the area that is white in the mask, " +
                 "and keep everything in the black area exactly as it is. Do not draw the mask."
+
+        /**
+         * Said before the prompt of an image of a custom format, drawn over a canvas of that format ([Formats]): the canvas only gives its size, and
+         * the picture covers it all, with no margin of the canvas left (the model left some, once, when it was not said).
+         */
+        internal const val CANVAS_INSTRUCTION: String =
+            "The first image is a blank grey canvas, and the second its mask, all white: they only give the picture its exact size and format. " +
+                "Draw the picture asked below over the whole canvas, edge to edge: nothing of the grey canvas remains, and there is no border, " +
+                "margin or frame that the prompt does not ask for."
 
         /** Said with an image that the user brought, so that the model takes it as the one to work on. */
         internal const val CURRENT_IMAGE: String = "This is the current image."
