@@ -61,11 +61,11 @@ import org.jetbrains.jewel.window.TitleBar
 import java.nio.file.Path
 
 /** The sections of the settings. */
-internal enum class SettingsSection { Key, Models, Thoughts, Appearance, Storage }
+internal enum class SettingsSection { Key, Models, Thoughts, Appearance, Storage, Updates }
 
 /** The settings' window: a section at a time, chosen on the left. Escape or ⌘W closes it. */
 @Composable
-internal fun SettingsWindow(app: KaidApp, dark: Boolean, onClose: () -> Unit) {
+internal fun SettingsWindow(app: KaidApp, dark: Boolean, updates: app.kaid.update.UpdateControls, onClose: () -> Unit) {
     val s = strings
     val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(980.dp, 720.dp))
     val appState by app.state.collectAsState()
@@ -90,6 +90,7 @@ internal fun SettingsWindow(app: KaidApp, dark: Boolean, onClose: () -> Unit) {
             onChange = { change -> app.updateSettings(change) },
             onKey = app::saveKey,
             onAbout = { app.aboutOpen = true },
+            updates = updates,
         )
     }
 }
@@ -106,6 +107,7 @@ internal fun SettingsContent(
     initialSection: SettingsSection = SettingsSection.Key,
     initialTest: KeyTest? = null,
     onAbout: () -> Unit = {},
+    updates: app.kaid.update.UpdateControls = app.kaid.update.UpdateControls.NONE,
 ) {
     val colors = Kaid.colors
     val s = strings
@@ -118,6 +120,7 @@ internal fun SettingsContent(
                 SettingsSection.Thoughts to s.thoughtsAndContext,
                 SettingsSection.Appearance to s.appearance,
                 SettingsSection.Storage to s.storage,
+                SettingsSection.Updates to s.updates,
             )) {
                 HoverRow(section == value, onClick = { section = value }, modifier = Modifier.fillMaxWidth().height(34.dp).padding(horizontal = 0.dp)) {
                     Text(label, color = colors.text, modifier = Modifier.padding(horizontal = 12.dp), fontWeight = if (section == value) FontWeight.Medium else FontWeight.Normal)
@@ -143,6 +146,10 @@ internal fun SettingsContent(
                     SettingsSection.Thoughts -> ThoughtsSection(settings, onChange)
                     SettingsSection.Appearance -> AppearanceSection(settings, onChange)
                     SettingsSection.Storage -> StorageSection(settings, projectsFolder, onChange)
+                    SettingsSection.Updates -> {
+                        SectionTitle(s.updates, s.versionText(BuildConfig.VERSION, BuildConfig.GIT_COMMIT))
+                        app.kaid.update.UpdatesSection(settings, updates, onChange)
+                    }
                 }
             }
         }

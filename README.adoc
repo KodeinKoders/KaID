@@ -81,6 +81,7 @@ A call that is limited by the API waits and tries again by itself.
 * The API key, tested against the API.
 * The default model, the thoughts, the theme (dark, light or system) and the language (French or English, French first).
 * The folder of new projects, `~/Pictures/KaID` by default.
+* The updates: how often KaID looks for a new version (daily by default) and what it does with one (notify, download, or install it when KaID quits, the default).
 
 The project's actions are in the menu of its name, in the title bar: recent projects, the projects of the folder, *New…* (⌘N), *Open…* (⌘O) and *Rename*.
 KaID has no menu bar of its own, and opens again the projects that were open when it quit.
@@ -90,6 +91,8 @@ KaID has no menu bar of its own, and opens again the projects that were open whe
 
 The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]: a disk image for the Macs with Apple silicon, signed by Kodein and notarized by Apple.
 Open it and drag KaID into your Applications.
+It then updates itself, as KaSH and KaTTY do: it only installs a version signed by Kodein and notarized by Apple, and a button of the title bar restarts it on a version that is ready.
+An organization can impose the updates with a configuration profile of the domain `app.kaid` (`UpdatesDisabled`, `UpdateCheck`, `UpdateAction`, `UpdateFeedURL`).
 
 To build it yourself:
 

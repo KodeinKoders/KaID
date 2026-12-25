@@ -72,7 +72,7 @@ private val COMMIT_DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm")
 // The modality of a dialog is experimental in Compose.
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun AboutWindow(onClose: () -> Unit) {
+internal fun AboutWindow(updates: app.kaid.update.UpdateControls, onClose: () -> Unit) {
     val state = rememberDialogState(position = WindowPosition(Alignment.Center), size = DpSize(ABOUT_SIZE.width, ABOUT_SIZE.height + TITLE_BAR_HEIGHT))
     val dark = Kaid.colors == KaidColors.Dark
     DialogWindow(
@@ -97,7 +97,7 @@ internal fun AboutWindow(onClose: () -> Unit) {
                 window.rootPane.putClientProperty("apple.awt.windowAppearance", if (dark) "NSAppearanceNameDarkAqua" else "NSAppearanceNameAqua")
             }
         }
-        AboutContent()
+        AboutContent(updates = updates)
     }
 }
 
@@ -117,7 +117,11 @@ private val TITLE_BAR_HEIGHT = 40.dp
  * as KaSH and KaTTY do.
  */
 @Composable
-internal fun AboutContent(modifier: Modifier = Modifier, branch: String = BuildConfig.GIT_BRANCH) {
+internal fun AboutContent(
+    modifier: Modifier = Modifier,
+    branch: String = BuildConfig.GIT_BRANCH,
+    updates: app.kaid.update.UpdateControls = app.kaid.update.UpdateControls.NONE,
+) {
     val colors = Kaid.colors
     val s = strings
     val logo = remember { AppIcon.painter() }
@@ -142,6 +146,7 @@ internal fun AboutContent(modifier: Modifier = Modifier, branch: String = BuildC
             Spacer(Modifier.height(2.dp))
             Text(committed, color = colors.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
+        app.kaid.update.AboutUpdates(updates)
         Spacer(Modifier.height(20.dp))
         Text(
             buildAnnotatedString {

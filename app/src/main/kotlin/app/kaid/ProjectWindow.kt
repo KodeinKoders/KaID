@@ -52,6 +52,8 @@ import kotlinx.coroutines.flow.debounce
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
 import org.jetbrains.jewel.window.TitleBar
+import app.kaid.update.UpdateButton
+import app.kaid.update.UpdateControls
 import org.slf4j.LoggerFactory
 import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
@@ -75,7 +77,13 @@ private enum class NameQuestion { New, Rename }
  * window, ⌘, opens the settings.
  */
 @Composable
-internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, onClose: () -> Unit) {
+internal fun ProjectWindow(
+    app: KaidApp,
+    project: OpenProject,
+    dark: Boolean,
+    onClose: () -> Unit,
+    updates: UpdateControls = UpdateControls.NONE,
+) {
     val s = strings
     val geometry = remember { app.geometry(project.folder) }
     val state = rememberWindowState(
@@ -178,7 +186,9 @@ internal fun ProjectWindow(app: KaidApp, project: OpenProject, dark: Boolean, on
                     )
                 }
             }
-            Row(Modifier.align(Alignment.End).padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.align(Alignment.End).padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // A new version of KaID: downloaded, or installed by a restart, from here.
+                UpdateButton(updates)
                 IconButton(if (dark) Icons.Moon else Icons.Sun, s.toggleTheme, onClick = {
                     app.updateSettings { it.copy(theme = if (dark) ThemeChoice.Light else ThemeChoice.Dark) }
                 }, size = 30.dp)

@@ -9,10 +9,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.application
 import app.kaid.core.AppStateFile
+import app.kaid.core.AppVersion
 import app.kaid.core.KaidDirectories
 import app.kaid.core.ProjectStore
 import app.kaid.core.SecretStore
@@ -22,6 +24,11 @@ import app.kaid.ui.LocalStrings
 import app.kaid.ui.readSystemDark
 import app.kaid.ui.rememberSystemDark
 import app.kaid.ui.stringsOf
+import app.kaid.update.UpdateControls
+import app.kaid.update.UpdateHttp
+import app.kaid.update.Updater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -95,16 +102,37 @@ private fun ApplicationScope.Kaid(app: KaidApp, systemDarkAtStart: Boolean) {
         ThemeChoice.Dark -> true
         ThemeChoice.System -> systemDark
     }
+    // The new versions of KaID, as KaSH's: looked for, downloaded and checked off the UI thread, and installed when it quits.
+    val scope = rememberCoroutineScope()
+    val updater = remember {
+        Updater(app.directories, AppVersion.parse(BuildConfig.VERSION), { app.settings }, scope, UpdateHttp(BuildConfig.VERSION)).also { it.start() }
+    }
     val quitting = remember { AtomicBoolean(false) }
-    val quit = {
+    // [relaunch]: "Redémarrer pour mettre à jour", which installs the version that is ready and opens it.
+    val quit: (relaunch: Boolean) -> Unit = { relaunch ->
         if (quitting.compareAndSet(false, true)) {
             app.flush()
+            updater.stop()
+            // Once everything is written: the version that is ready takes the place of this one, which goes on until it exits.
+            runCatching { if (updater.installsAtExit(relaunch)) updater.installAtExit(relaunch) }
+                .onFailure { logger.error("The new version could not be installed", it) }
             exitApplication()
         }
     }
+    val updates = remember {
+        UpdateControls(
+            current = BuildConfig.VERSION,
+            state = updater.state,
+            policy = updater::policy,
+            onCheck = updater::checkNow,
+            onDownload = updater::downloadAvailable,
+            onRestart = { quit(true) },
+            onOpen = { uri -> scope.launch(Dispatchers.IO) { runCatching { java.awt.Desktop.getDesktop().browse(uri) } } },
+        )
+    }
     DisposableEffect(Unit) {
         takeQuitItem { answer ->
-            quit()
+            quit(false)
             answer(true)
         }
         takeAboutItem { app.aboutOpen = true }
@@ -118,6 +146,7 @@ private fun ApplicationScope.Kaid(app: KaidApp, systemDarkAtStart: Boolean) {
         Runtime.getRuntime().addShutdownHook(hook)
         val activations = SingleInstance.listen(app.directories.support) { app.projects.lastOrNull()?.let { it.focusRequests++ } }
         onDispose {
+            updater.stop()
             activations?.close()
             runCatching { Runtime.getRuntime().removeShutdownHook(hook) }
         }
@@ -139,23 +168,23 @@ private fun ApplicationScope.Kaid(app: KaidApp, systemDarkAtStart: Boolean) {
                 WelcomeWindow(app, onStart = {
                     app.updateSettings { it.copy(welcomed = true) }
                     welcomed = true
-                }, onClose = quit)
+                }, onClose = { quit(false) })
             }
             for (project in app.projects.toList()) {
                 key(project.folder) {
-                    ProjectWindow(app, project, dark, onClose = {
+                    ProjectWindow(app, project, dark, updates = updates, onClose = {
                         if (app.projects.size == 1) {
                             // The last window: KaID quits, and opens it again next time.
                             app.close(project, quitting = true)
-                            quit()
+                            quit(false)
                         } else {
                             app.close(project)
                         }
                     })
                 }
             }
-            if (app.settingsOpen) SettingsWindow(app, dark, onClose = { app.settingsOpen = false })
-            if (app.aboutOpen) AboutWindow(onClose = { app.aboutOpen = false })
+            if (app.settingsOpen) SettingsWindow(app, dark, updates, onClose = { app.settingsOpen = false })
+            if (app.aboutOpen) AboutWindow(updates, onClose = { app.aboutOpen = false })
         }
     }
 }

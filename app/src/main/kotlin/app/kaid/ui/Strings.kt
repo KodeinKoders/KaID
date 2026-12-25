@@ -388,6 +388,50 @@ internal interface Strings {
     fun branch(name: String): String
     fun logo(name: String): String
     val madeBy: String
+
+    // The updates of KaID (the settings' Mises à jour, the title bar, About), as KaSH's
+    val updates: String
+    val checkNow: String
+    val downloadNow: String
+    val restartToUpdate: String
+    val releaseNotes: String
+    val releasesPage: String
+    val checkForUpdates: String
+    val hourly: String
+    val daily: String
+    val weekly: String
+    val manually: String
+    val updateCheckHint: String
+    val whenUpdateFound: String
+    val notifyUpdate: String
+    val downloadUpdate: String
+    val installOnQuit: String
+    val updateActionHint: String
+    val setByOrganization: String
+    val updatesNotChecked: String
+    val checkingForUpdates: String
+
+    /** KaID is up to date, [checked] being when it looked ([checkedToday], [checkedOn]). */
+    fun upToDate(checked: String): String
+    fun checkedToday(time: String): String
+    fun checkedOn(date: String, time: String): String
+    fun updateAvailable(version: String): String
+    fun downloadingUpdate(version: String, percent: Int): String
+    fun updateReadyOnQuit(version: String): String
+    fun updateReady(version: String): String
+    fun updateFailed(reason: String): String
+    val updateUnreachable: String
+    fun updateInvalidManifest(detail: String): String
+    fun updateRefused(detail: String): String
+    fun updateDownloadFailed(detail: String?): String
+    fun updateOtherFailure(detail: String): String
+    fun updateNotInstalled(version: String): String
+    val updatesNotPackaged: String
+    val updatesTranslocated: String
+    val updatesReadOnly: String
+    val updatesDisabled: String
+    fun downloadKaid(version: String): String
+    fun restartToInstall(version: String): String
 }
 
 /** The language's plural: one, or more. */
@@ -810,6 +854,48 @@ internal object French : Strings {
     override fun branch(name: String) = "Branche $name"
     override fun logo(name: String) = "Logo de $name"
     override val madeBy = "Fait avec amour par "
+
+    override val updates = "Mises à jour"
+    override val checkNow = "Rechercher maintenant"
+    override val downloadNow = "Télécharger"
+    override val restartToUpdate = "Redémarrer pour mettre à jour"
+    override val releaseNotes = "Notes de version"
+    override val releasesPage = "Page des versions"
+    override val checkForUpdates = "Rechercher les mises à jour"
+    override val hourly = "Toutes les heures"
+    override val daily = "Tous les jours"
+    override val weekly = "Toutes les semaines"
+    override val manually = "Manuellement"
+    override val updateCheckHint = "À quelle fréquence KaID cherche une nouvelle version. Manuellement : seulement avec Rechercher maintenant."
+    override val whenUpdateFound = "Quand une mise à jour est trouvée"
+    override val notifyUpdate = "Prévenir"
+    override val downloadUpdate = "Télécharger"
+    override val installOnQuit = "Installer en quittant"
+    override val updateActionHint = "Prévenir : KaID le dit, et la télécharge quand vous le demandez. Télécharger : il la télécharge, et l'installe " +
+        "quand vous redémarrez KaID depuis le bouton de mise à jour. Installer en quittant : il l'installe aussi quand vous quittez KaID."
+    override val setByOrganization = "Défini par votre organisation."
+    override val updatesNotChecked = "Les mises à jour n'ont pas encore été recherchées."
+    override val checkingForUpdates = "Recherche des mises à jour…"
+    override fun upToDate(checked: String) = "KaID est à jour (vérifié $checked)."
+    override fun checkedToday(time: String) = "aujourd'hui à $time"
+    override fun checkedOn(date: String, time: String) = "le $date à $time"
+    override fun updateAvailable(version: String) = "KaID $version est disponible."
+    override fun downloadingUpdate(version: String, percent: Int) = "Téléchargement de KaID $version… $percent %"
+    override fun updateReadyOnQuit(version: String) = "KaID $version est prêt : il sera installé quand vous quitterez KaID, ou redémarrez maintenant."
+    override fun updateReady(version: String) = "KaID $version est prêt : redémarrez KaID pour l'installer."
+    override fun updateFailed(reason: String) = "La mise à jour a échoué : $reason."
+    override val updateUnreachable = "le serveur des mises à jour est injoignable"
+    override fun updateInvalidManifest(detail: String) = "le serveur des mises à jour a donné un manifeste non valide ($detail)"
+    override fun updateRefused(detail: String) = "la nouvelle version a été refusée ($detail)"
+    override fun updateDownloadFailed(detail: String?) = "la nouvelle version n'a pas pu être téléchargée" + (detail?.let { " ($it)" } ?: "")
+    override fun updateOtherFailure(detail: String) = "erreur inattendue ($detail)"
+    override fun updateNotInstalled(version: String) = "KaID $version n'a pas pu être installé"
+    override val updatesNotPackaged = "Seule l'application installée se met à jour."
+    override val updatesTranslocated = "Déplacez KaID dans le dossier Applications pour recevoir les mises à jour."
+    override val updatesReadOnly = "KaID ne peut pas se remplacer dans son dossier : téléchargez les nouvelles versions depuis la page des versions."
+    override val updatesDisabled = "Les mises à jour sont désactivées par votre organisation."
+    override fun downloadKaid(version: String) = "Télécharger KaID $version"
+    override fun restartToInstall(version: String) = "Redémarrer KaID pour installer $version"
 }
 
 internal object English : Strings {
@@ -1221,6 +1307,48 @@ internal object English : Strings {
     override fun branch(name: String) = "Branch $name"
     override fun logo(name: String) = "$name logo"
     override val madeBy = "Made with love by "
+
+    override val updates = "Updates"
+    override val checkNow = "Check now"
+    override val downloadNow = "Download now"
+    override val restartToUpdate = "Restart to update"
+    override val releaseNotes = "Release notes"
+    override val releasesPage = "Releases page"
+    override val checkForUpdates = "Check for updates"
+    override val hourly = "Hourly"
+    override val daily = "Daily"
+    override val weekly = "Weekly"
+    override val manually = "Manually"
+    override val updateCheckHint = "How often KaID looks for a new version. Manually: only with Check now."
+    override val whenUpdateFound = "When an update is found"
+    override val notifyUpdate = "Notify"
+    override val downloadUpdate = "Download"
+    override val installOnQuit = "Install on quit"
+    override val updateActionHint = "Notify: says so, and downloads it when you ask. Download: downloads it, and installs it when you restart KaID " +
+        "from the update button. Install on quit: also installs it when you quit KaID."
+    override val setByOrganization = "Set by your organization."
+    override val updatesNotChecked = "Updates have not been checked yet."
+    override val checkingForUpdates = "Checking for updates…"
+    override fun upToDate(checked: String) = "KaID is up to date (checked $checked)."
+    override fun checkedToday(time: String) = "today at $time"
+    override fun checkedOn(date: String, time: String) = "on $date at $time"
+    override fun updateAvailable(version: String) = "KaID $version is available."
+    override fun downloadingUpdate(version: String, percent: Int) = "Downloading KaID $version… $percent%"
+    override fun updateReadyOnQuit(version: String) = "KaID $version is ready: it is installed when you quit KaID, or restart now."
+    override fun updateReady(version: String) = "KaID $version is ready: restart KaID to install it."
+    override fun updateFailed(reason: String) = "The update failed: $reason."
+    override val updateUnreachable = "the update server could not be reached"
+    override fun updateInvalidManifest(detail: String) = "the update server gave a manifest that is not valid ($detail)"
+    override fun updateRefused(detail: String) = "the new version was refused ($detail)"
+    override fun updateDownloadFailed(detail: String?) = "the new version could not be downloaded" + (detail?.let { " ($it)" } ?: "")
+    override fun updateOtherFailure(detail: String) = "unexpected error ($detail)"
+    override fun updateNotInstalled(version: String) = "KaID $version could not be installed"
+    override val updatesNotPackaged = "Only the installed application updates itself."
+    override val updatesTranslocated = "Move KaID to the Applications folder to get updates."
+    override val updatesReadOnly = "KaID cannot replace itself in its folder: download new versions from the releases page."
+    override val updatesDisabled = "Updates are turned off by your organization."
+    override fun downloadKaid(version: String) = "Download KaID $version"
+    override fun restartToInstall(version: String) = "Restart KaID to install $version"
 }
 
 /** The texts of [language]. */

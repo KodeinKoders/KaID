@@ -39,6 +39,8 @@ public enum class Language(public val tag: String) {
  * @property parallelVersions How many versions a change of an image makes in parallel: the last count that the user chose, 1 until then.
  * @property segmentationThinking The thinking level of a segmentation and of the mask editor's object tool: the last one chosen, minimal until then.
  * @property customFormat The last custom format written in the right panel ([Formats]), null until one is.
+ * @property updateCheck How often KaID looks for a new version of itself (see [UpdatePolicy]: an organization may impose it).
+ * @property updateAction What it does with one that it finds.
  */
 @Serializable
 public data class Settings(
@@ -54,6 +56,8 @@ public data class Settings(
     val parallelVersions: Int = 1,
     val segmentationThinking: String = "minimal",
     val customFormat: String? = null,
+    val updateCheck: UpdateCheck = UpdateCheck.DAILY,
+    val updateAction: UpdateAction = UpdateAction.INSTALL_ON_QUIT,
 ) {
     public val effectiveLanguage: Language get() = language ?: Language.ofSystem()
 
@@ -102,6 +106,9 @@ public class KaidDirectories(public val support: Path, public val home: Path, pr
 
     /** Where each project's window was, how big ([WindowGeometries]). */
     public val windowsFile: Path get() = support.resolve("windows.json")
+
+    /** The new versions of KaID while they are downloaded, and what the updates keep (the time of the last look). */
+    public val updates: Path get() = support.resolve("updates")
 
     /** KaID's log, a file per launch. */
     public val logs: Path get() = support.resolve("logs")
