@@ -81,7 +81,7 @@ class UpdatesUiTest {
             updateStatus(French, UpdateState.UpToDate(Instant.parse("2026-12-01T09:30:00Z")), UpdateAction.INSTALL_ON_QUIT, zone, now),
         )
         assertEquals(
-            "KaID 1.0.42 est prêt : il sera installé quand vous quitterez KaID, ou redémarrez maintenant.",
+            "KaID 1.0.42 est prêt : il sera installé quand tu quitteras KaID, ou redémarre maintenant.",
             updateStatus(French, UpdateState.Ready(v, notes), UpdateAction.INSTALL_ON_QUIT),
         )
         assertEquals("KaID 1.0.42 is ready: restart KaID to install it.", updateStatus(English, UpdateState.Ready(v, notes), UpdateAction.DOWNLOAD))
@@ -146,7 +146,7 @@ class UpdatesUiTest {
         val updates = controls(UpdateState.Idle, ManagedUpdates(check = UpdateCheck.WEEKLY, action = UpdateAction.NOTIFY))
         setContent { KaidTheme(false) { Column { UpdatesSection(settings, updates) { change -> settings = change(settings) } } } }
 
-        onAllNodesWithText("Défini par votre organisation.").assertCountEquals(2)
+        onAllNodesWithText("Défini par ton organisation.").assertCountEquals(2)
         onNode(hasText("Toutes les semaines") and hasClickAction()).assertIsNotEnabled()
         onNode(hasText("Prévenir") and hasClickAction()).assertIsNotEnabled()
         onNodeWithText("Rechercher maintenant").assertIsEnabled()
@@ -159,7 +159,7 @@ class UpdatesUiTest {
         val updates = controls(UpdateState.Unavailable(UpdateUnavailable.TRANSLOCATED, releases), onOpen = { opened = it })
         setContent { KaidTheme(false) { Column { UpdatesSection(Settings(), updates) {} } } }
 
-        onNodeWithText("Déplacez KaID dans le dossier Applications pour recevoir les mises à jour.").assertExists()
+        onNodeWithText("Déplace KaID dans le dossier Applications pour recevoir les mises à jour.").assertExists()
         onNodeWithText("Rechercher maintenant").assertIsNotEnabled()
         onNodeWithText("Page des versions").performClick()
         assertEquals(releases, opened)

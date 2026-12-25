@@ -91,21 +91,21 @@ internal fun UpdatesSection(settings: Settings, updates: UpdateControls, onChang
     val check = if (policy.checkManaged) policy.check else settings.updateCheck
     val action = if (policy.actionManaged) policy.action else settings.updateAction
     Text(updateStatus(s, state, action), color = colors.text)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val canLook = unavailable == null || unavailable.reason != UpdateUnavailable.NOT_PACKAGED && !off
+    val notes = when (state) {
+        is UpdateState.Available -> state.manifest.notes
+        is UpdateState.Ready -> state.notes
+        is UpdateState.Unavailable -> state.releases
+        else -> null
+    }
+    // No row when it would be empty (a KaID that is not installed).
+    if (canLook || notes != null || state is UpdateState.Available || state is UpdateState.Ready) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when (state) {
             is UpdateState.Available -> KaidButton(s.downloadNow, onClick = updates.onDownload, primary = true, height = 30.dp)
             is UpdateState.Ready -> KaidButton(s.restartToUpdate, onClick = updates.onRestart, primary = true, height = 30.dp)
             else -> Unit
         }
-        if (unavailable == null || unavailable.reason != UpdateUnavailable.NOT_PACKAGED && !off) {
-            KaidButton(s.checkNow, onClick = updates.onCheck, enabled = canCheck(state), height = 30.dp)
-        }
-        val notes = when (state) {
-            is UpdateState.Available -> state.manifest.notes
-            is UpdateState.Ready -> state.notes
-            is UpdateState.Unavailable -> state.releases
-            else -> null
-        }
+        if (canLook) KaidButton(s.checkNow, onClick = updates.onCheck, enabled = canCheck(state), height = 30.dp)
         notes?.let { uri -> KaidButton(if (state is UpdateState.Unavailable) s.releasesPage else s.releaseNotes, onClick = { updates.onOpen(uri) }, height = 30.dp) }
     }
     Spacer(Modifier.height(6.dp))
