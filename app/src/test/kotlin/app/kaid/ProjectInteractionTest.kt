@@ -700,8 +700,10 @@ class ProjectInteractionTest {
     // The window as big as the renders'.
     fun theRightPanelShowsTheParametersOfTheToolAndGreysThoseItSets() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         ui.select(sample.strip)
-        ui.params = ui.params.copy(thinkingLevel = "minimal")
         screen(this)
+        // After the image's parameters, which the panel takes when it is shown.
+        ui.params = ui.params.copy(thinkingLevel = "minimal")
+        waitForIdle()
         onNodeWithText("high").assertIsEnabled()
         // The layers think at the highest, on Nano Banana 3: greyed, with what the call takes.
         onNodeWithText(French.layers).performClick()
@@ -787,7 +789,7 @@ class ProjectInteractionTest {
     }
 
     @Test
-    fun thePanelTakesTheFormatOfTheImageShownWrittenAsACustomOneWhenTheApiHasNone() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
+    fun thePanelTakesTheParametersOfTheImageShownItsFormatWrittenAsACustomOneWhenTheApiHasNone() = androidx.compose.ui.test.runDesktopComposeUiTest(1440, 920) {
         // An image of 880 × 1200, a 63:88 card with a bleed: 11:15.
         val bytes = java.io.ByteArrayOutputStream().also {
             javax.imageio.ImageIO.write(java.awt.image.BufferedImage(880, 1200, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", it)
@@ -799,8 +801,8 @@ class ProjectInteractionTest {
         val root = session.project.value.roots.first().id
         session.update { project ->
             project.copy(nodes = project.nodes.map { node ->
-                if (node.id != root) node else node.copy(turns = node.turns + app.kaid.core.Turn(app.kaid.core.StepId.random(), "a card", app.kaid.core.Params(aspectRatio = "63:88"), 1, listOf(card)) +
-                    app.kaid.core.Turn(app.kaid.core.StepId.random(), "a ribbon", app.kaid.core.Params(aspectRatio = "1:8"), 1, listOf(tall)))
+                if (node.id != root) node else node.copy(turns = node.turns + app.kaid.core.Turn(app.kaid.core.StepId.random(), "a card", app.kaid.core.Params(model = app.kaid.core.ImageModels.nanoBanana3.id, aspectRatio = "63:88", imageSize = "2K", thinkingLevel = "high", includeThoughts = true, transparent = true), 1, listOf(card)) +
+                    app.kaid.core.Turn(app.kaid.core.StepId.random(), "a ribbon", app.kaid.core.Params(model = app.kaid.core.ImageModels.nanoBanana2Lite.id, aspectRatio = "1:8", imageSize = "1K", includeThoughts = false), 1, listOf(tall)))
             })
         }
         ui.select(root)
@@ -810,9 +812,20 @@ class ProjectInteractionTest {
         waitForIdle()
         assertEquals("11:15", ui.params.aspectRatio)
         assertEquals("11:15", ui.customFormat)
+        assertEquals(app.kaid.core.ImageModels.nanoBanana3.id, ui.params.model)
+        assertEquals("2K", ui.params.imageSize)
+        assertEquals("high", ui.params.thinkingLevel)
+        assertTrue(ui.params.includeThoughts && ui.params.transparent)
+        // The parameters chosen by hand stay while the image stays.
+        ui.params = ui.params.copy(imageSize = "4K")
+        waitForIdle()
+        assertEquals("4K", ui.params.imageSize)
         ui.selectRootImage(tall.id)
         waitForIdle()
         assertEquals("1:8", ui.params.aspectRatio)
+        assertEquals(app.kaid.core.ImageModels.nanoBanana2Lite.id, ui.params.model)
+        assertEquals("1K", ui.params.imageSize)
+        assertTrue(!ui.params.includeThoughts && !ui.params.transparent)
         assertEquals("11:15", ui.customFormat, "the custom format written stays")
     }
 

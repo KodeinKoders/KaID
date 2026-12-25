@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import app.kaid.core.Action
 import app.kaid.core.Frame
 import app.kaid.core.Image
+import app.kaid.core.ImageModel
 import app.kaid.core.ImageId
 import app.kaid.core.Formats
 import app.kaid.core.ImageModels
@@ -249,23 +250,41 @@ internal class ProjectUi(val session: ProjectSession) {
     }
 
     /**
-     * Gives the panel the format of the image of [selection], so that a variation keeps it unless the user chooses another: the format it was
-     * asked at, when it is of it (an API's format within [ASKED_FORMAT] that is the nearest to it, as the API rounds the sides of its images; a
-     * custom one within [Formats.SAME_FORMAT]); else the one of its pixels ([formatOf]), written as a custom format when the API has none such (a
-     * 63:88 card of 800 × 1120 with a bleed of 40 pixels, 880 × 1200, is 11:15). Nothing changes for a format that the model does not have.
+     * Gives the panel the parameters of the image of [selection], so that a variation is made as it was unless the user chooses otherwise: its
+     * model (the default one for a model no longer offered), size, thinking level, thoughts and transparent background, and its format
+     * ([imageFormat]); the files of the prompt being written stay. The thinking of an image that a tool made at its own level (an upscale, the
+     * layers, the objects) is not the user's: the panel keeps its own.
      */
-    fun takeFormatOf(selection: Resolved) {
+    fun takeParamsOf(selection: Resolved) {
         val image = selection.image ?: return
-        val asked = (image.params ?: selection.frame?.params ?: selection.turnOf(image)?.params)?.aspectRatio
-        val value = asked?.let(Formats::valueOf)
-        val ofTheApi = asked != null && value != null && !Formats.isCustom(asked) &&
+        val made = image.params ?: selection.frame?.params ?: selection.turnOf(image)?.params ?: return
+        val model = ImageModels.of(made.model)
+        val toolThinking = selection.frame?.operation in TOOL_THINKING
+        val next = params.copy(
+            model = model.id,
+            imageSize = made.imageSize,
+            transparent = made.transparent,
+            thinkingLevel = if (toolThinking) params.thinkingLevel else made.thinkingLevel ?: params.thinkingLevel,
+            includeThoughts = if (toolThinking) params.includeThoughts else made.includeThoughts,
+            aspectRatio = imageFormat(image, made.aspectRatio, model),
+        ).forModel(model)
+        params = next
+        if (Formats.isCustom(next.aspectRatio)) customFormat = next.aspectRatio
+    }
+
+    /**
+     * The format of [image], asked at [asked], for [model]: the format it was asked at, when it is of it (an API's format within [ASKED_FORMAT]
+     * that is the nearest to it, as the API rounds the sides of its images; a custom one within [Formats.SAME_FORMAT]); else the one of its pixels,
+     * written as a custom format when the API has none such (a 63:88 card of 800 × 1120 with a bleed of 40 pixels, 880 × 1200, is 11:15); the
+     * panel's for a format that the model does not have.
+     */
+    private fun imageFormat(image: Image, asked: String, model: ImageModel): String {
+        val value = Formats.valueOf(asked)
+        val ofTheApi = value != null && !Formats.isCustom(asked) &&
             kotlin.math.abs(image.width.toDouble() / image.height / value - 1) <= ASKED_FORMAT &&
             formatOf(image.width, image.height, nearestOnly = true) == asked
-        val format = if (ofTheApi) asked else formatOf(image.width, image.height, listOfNotNull(asked, params.aspectRatio, customFormat))
-        if (format == params.aspectRatio) return
-        if (format !in ImageModels.of(params.model).aspectRatios && !Formats.isCustom(format)) return
-        params = params.copy(aspectRatio = format)
-        if (Formats.isCustom(format)) customFormat = format
+        val format = if (ofTheApi) asked else formatOf(image.width, image.height, listOf(asked, params.aspectRatio, customFormat))
+        return if (format in model.aspectRatios || Formats.isCustom(format)) format else params.aspectRatio
     }
 
     private fun lastParams(node: Node): Params? = node.frames.lastOrNull()?.params ?: node.turns.lastOrNull()?.params
@@ -553,6 +572,9 @@ internal const val DEFAULT_CUSTOM_FORMAT: String = "63:88"
 
 /** How far an image may be from the API's format it was asked at and still be of it: the API rounds its sides (NB2 Lite's 1:8 is 352 × 2928). */
 private const val ASKED_FORMAT = 0.04
+
+/** The operations whose call thinks at a level of its own, not the panel's. */
+private val TOOL_THINKING = setOf(app.kaid.core.Operation.Upscaling, app.kaid.core.Operation.Layers, app.kaid.core.Operation.Segmentation)
 
 /**
  * How an outpainting makes the frame of an image bigger: by [horizontal] and [vertical], in percents of the image's sides or in its [pixels], the
