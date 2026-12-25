@@ -1,6 +1,7 @@
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import javax.inject.Inject
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -168,6 +169,158 @@ compose {
             }
         }
     }
+}
+
+// The properties that turn Compose's signing on and name its identity (in ~/.gradle/gradle.properties or given with -P), read as Compose reads them:
+// an identity without its prefix is a Developer ID. As KaTTY's and KaSH's: KaID has no executable in its jars to sign again (JNA's libraries are
+// .jnilib, which Compose signs), and the entitlements of the JVM, which Compose gives when no file is set, are all it needs.
+val macSigningIdentity = providers.gradleProperty("compose.desktop.mac.signing.identity").map { identity ->
+    if (identity.startsWith("Developer ID Application: ")) identity else "Developer ID Application: $identity"
+}
+val macSigningKeychain = providers.gradleProperty("compose.desktop.mac.signing.keychain")
+
+// A complete notarization (`notarize`): the application is notarized and stapled first, then put in the disk image, which is signed, notarized and
+// stapled. Compose's `notarizeDmg` notarizes the disk image only, unsigned, so the application that is copied out of it had no ticket, and macOS
+// asked Apple at its first launch (refused offline); it also only takes an Apple ID, and a CI wants an App Store Connect API key, which belongs to
+// the team and not to a person. So both submissions are `notarize.sh`'s. Each takes minutes, the first ones of a team took more than an hour.
+// The credentials are only read when a task runs: a build without them configures these tasks as any other (`./gradlew tasks`).
+abstract class Notarize : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val script: RegularFileProperty
+
+    /** The application (a folder) or the disk image. */
+    @get:Internal
+    abstract val target: Property<File>
+
+    /** The path of the .p8 file of an App Store Connect API key, its key ID and its issuer ID: used when the path is given, before the Apple ID. */
+    @get:Internal
+    abstract val apiKey: Property<String>
+
+    @get:Internal
+    abstract val apiKeyId: Property<String>
+
+    @get:Internal
+    abstract val apiIssuer: Property<String>
+
+    /** Else an Apple ID, its team and an app-specific password of it: Compose's properties. */
+    @get:Internal
+    abstract val appleId: Property<String>
+
+    @get:Internal
+    abstract val teamId: Property<String>
+
+    @get:Internal
+    abstract val password: Property<String>
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun notarize() {
+        // An empty path is none, so that `-Pmacos.notarization.key=` takes the Apple ID when a key is set in ~/.gradle/gradle.properties.
+        val key = apiKey.orNull?.takeIf { it.isNotBlank() }
+        val credentials = if (key != null) {
+            mapOf(
+                "KAID_NOTARY_KEY" to key,
+                "KAID_NOTARY_KEY_ID" to apiKeyId.required("macos.notarization.keyID"),
+                "KAID_NOTARY_ISSUER" to apiIssuer.required("macos.notarization.issuerID"),
+            )
+        } else {
+            mapOf(
+                "KAID_NOTARY_APPLE_ID" to appleId.required("compose.desktop.mac.notarization.appleID", orKey = true),
+                "KAID_NOTARY_TEAM_ID" to teamId.required("compose.desktop.mac.notarization.teamID", orKey = true),
+                "KAID_NOTARY_PASSWORD" to password.required("compose.desktop.mac.notarization.password", orKey = true),
+            )
+        }
+        exec.exec {
+            commandLine("sh", script.get().asFile, target.get())
+            // Not on the command line, which any process of the machine can read.
+            environment(credentials)
+        }
+    }
+
+    private fun Property<String>.required(name: String, orKey: Boolean = false): String = orNull ?: throw GradleException(
+        "Notarizing needs the Gradle property $name" + if (orKey) ", or an API key: macos.notarization.key, .keyID and .issuerID" else ""
+    )
+}
+
+// The disk image that jpackage makes is not signed (only the application in it is), which Apple recommends.
+abstract class SignDmg : DefaultTask() {
+    @get:Internal
+    abstract val dmg: RegularFileProperty
+
+    @get:Internal
+    abstract val identity: Property<String>
+
+    @get:Internal
+    abstract val keychain: Property<String>
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun sign() {
+        val identity = identity.orNull
+            ?: throw GradleException("Signing needs the Gradle properties compose.desktop.mac.sign and compose.desktop.mac.signing.identity")
+        exec.exec {
+            commandLine(
+                listOf("codesign", "--force", "--timestamp", "--sign", identity) +
+                    (keychain.orNull?.let { listOf("--keychain", it) } ?: emptyList()) +
+                    dmg.get().asFile.path
+            )
+        }
+    }
+}
+
+val dmgFile = layout.buildDirectory.file("compose/binaries/main/dmg/KaID-${project.version}.dmg")
+
+fun Notarize.credentials() {
+    script = layout.projectDirectory.file("notarize.sh")
+    apiKey = providers.gradleProperty("macos.notarization.key")
+    apiKeyId = providers.gradleProperty("macos.notarization.keyID")
+    apiIssuer = providers.gradleProperty("macos.notarization.issuerID")
+    appleId = providers.gradleProperty("compose.desktop.mac.notarization.appleID")
+    teamId = providers.gradleProperty("compose.desktop.mac.notarization.teamID")
+    password = providers.gradleProperty("compose.desktop.mac.notarization.password")
+}
+
+// Submissions to Apple and signatures, whose results are not files that Gradle could compare: both are made each time they are asked for.
+val notarizeApp = tasks.register<Notarize>("notarizeApp") {
+    group = "compose desktop"
+    description = "Notarizes the application that createDistributable makes, and staples the ticket to it."
+    dependsOn("createDistributable")
+    outputs.upToDateWhen { false }
+    credentials()
+    target = layout.buildDirectory.dir("compose/binaries/main/app/KaID.app").map { it.asFile }
+}
+
+val signDmg = tasks.register<SignDmg>("signDmg") {
+    group = "compose desktop"
+    description = "Signs the disk image that packageDmg makes, with the identity of the application."
+    dependsOn("packageDmg")
+    outputs.upToDateWhen { false }
+    dmg = dmgFile
+    identity = macSigningIdentity
+    keychain = macSigningKeychain
+}
+
+val notarizeSignedDmg = tasks.register<Notarize>("notarizeSignedDmg") {
+    group = "compose desktop"
+    description = "Notarizes the disk image that signDmg signs, and staples the ticket to it."
+    dependsOn(signDmg)
+    outputs.upToDateWhen { false }
+    credentials()
+    target = dmgFile.map { it.asFile }
+}
+
+// The disk image is made of the application once it is stapled. Compose registers its tasks once this script has run, so they are taken as they come.
+tasks.matching { it.name == "packageDmg" }.configureEach { mustRunAfter(notarizeApp) }
+
+tasks.register("notarize") {
+    group = "compose desktop"
+    description = "Notarizes the application and the signed disk image that holds it, and staples a ticket to each."
+    dependsOn(notarizeApp, notarizeSignedDmg)
 }
 
 // `./gradlew :app:run -Pkaid.support=<dir> -Pkaid.secrets=memory -Pkaid.keyFile=<file>`: a KaID that is tried, away from the user's files and

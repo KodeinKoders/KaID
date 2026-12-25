@@ -1,0 +1,188 @@
+name: release
+
+# A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`), as
+# KaTTY's and KaSH's release; macOS only for now.
+# A tag v* publishes it as a GitHub release, with latest.json, which says the latest version and where its disk image is (the tag must be v and
+# the version of the build); a run started by hand only keeps them as artifacts of the run.
+# The job that builds and the one that publishes are apart, as in KaTTY's, so that the builds of other systems can come between them: a release
+# then has every one of them or does not happen.
+# The secrets are the organization's: the certificate of the Developer ID as a base64 .p12 and its password, and an App Store Connect API key
+# (the content of its .p8 file, its key ID and its issuer ID), which belongs to the team and not to a person. The repository has to be given
+# access to them.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  macos:
+    runs-on: macOS-latest
+    timeout-minutes: 180
+    steps:
+      # The runner context is not known in the env of a job: the files of the run are named by a step.
+      - name: Name the files of the run
+        run: |
+          echo "KEYCHAIN=$RUNNER_TEMP/signing.keychain-db" >> "$GITHUB_ENV"
+          echo "API_KEY=$RUNNER_TEMP/notarization-api-key.p8" >> "$GITHUB_ENV"
+        shell: bash
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # The version is 1.0 and the number of commits before this one: a shallow clone would only count what it fetched.
+          fetch-depth: 0
+      - name: Set up JDK Temurin 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Install the signing certificate
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          # A keychain of this run, with a password that nobody knows, unlocked for as long as the job may take.
+          keychain_password="$(openssl rand -base64 32)"
+          security create-keychain -p "$keychain_password" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$keychain_password" "$KEYCHAIN"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 -D > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          # The certificate is only valid with the intermediate authority that issued it, which the runner may not have.
+          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN"
+          # codesign may use the key without a dialog, which nobody would answer.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN"
+        shell: bash
+      - name: Install the notarization key
+        env:
+          APPSTORE_CONNECT_API_KEY: ${{ secrets.APPSTORE_CONNECT_API_KEY }}
+        run: printf '%s\n' "$APPSTORE_CONNECT_API_KEY" > "$API_KEY"
+        shell: bash
+      - name: Notarize
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_CONNECT_API_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_API_ISSUER_ID }}
+        run: >
+          ./gradlew --stacktrace :app:notarize
+          -Pcompose.desktop.mac.sign=true
+          "-Pcompose.desktop.mac.signing.identity=Kodein (DN74B8MP8V)"
+          "-Pcompose.desktop.mac.signing.keychain=$KEYCHAIN"
+          "-Pmacos.notarization.key=$API_KEY"
+          "-Pmacos.notarization.keyID=$KEY_ID"
+          "-Pmacos.notarization.issuerID=$ISSUER_ID"
+        shell: bash
+      # What Gatekeeper says of the disk image, and of the application that the user gets out of it, not of the one of the build folder: every
+      # Mach-O file of it signed with the Developer ID and the hardened runtime, as notarization wants.
+      - name: Check what Gatekeeper says
+        run: |
+          dmg="$(ls app/build/compose/binaries/main/dmg/*.dmg)"
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+          xcrun stapler validate "$dmg"
+          mount="$RUNNER_TEMP/dmg"
+          mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
+          app="$mount/KaID.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          spctl --assess --type exec --verbose=2 "$app"
+          xcrun stapler validate "$app"
+          unsigned=0
+          while IFS= read -r -d '' file; do
+            if ! file -b "$file" | grep -q '^Mach-O'; then continue; fi
+            details="$(codesign -dvv "$file" 2>&1)" || true
+            if ! grep -q 'Authority=Developer ID Application: Kodein (DN74B8MP8V)' <<< "$details" || ! grep -q 'flags=.*runtime' <<< "$details"; then
+              echo "::error::$file is not signed with the Developer ID and the hardened runtime"
+              unsigned=1
+            fi
+          done < <(find "$app" -type f -print0)
+          hdiutil detach "$mount"
+          [[ $unsigned -eq 0 ]]
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+        shell: bash
+      # What says the latest version (releases/latest/download/latest.json, not GitHub's API, which limits the requests of an address), as KaTTY's
+      # and KaSH's: the version, where its disk image is, its size and SHA-256, and the page of the release.
+      - name: Write the manifest of the updates
+        run: |
+          name="$(basename "$DMG")"
+          version="${name#KaID-}"
+          version="${version%.dmg}"
+          tag="v$version"
+          # The version is in the name of the disk image, and a release is found by its tag: they must be the same.
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME is not the version of the build: tag the commit $tag"
+            exit 1
+          fi
+          releases="https://github.com/$GITHUB_REPOSITORY/releases"
+          jq -n --arg version "$version" --arg dmg "$releases/download/$tag/$name" --argjson size "$(stat -f %z "$DMG")" \
+            --arg sha256 "$(shasum -a 256 "$DMG" | cut -d ' ' -f 1)" --arg notes "$releases/tag/$tag" \
+            '{version: $version, dmg: $dmg, size: $size, sha256: $sha256, notes: $notes}' > "$RUNNER_TEMP/latest.json"
+          cat "$RUNNER_TEMP/latest.json"
+          echo "MANIFEST=$RUNNER_TEMP/latest.json" >> "$GITHUB_ENV"
+        shell: bash
+      # In a folder of their own, so that the artifact has them at its root, as the release will.
+      - name: Keep the disk image
+        run: |
+          mkdir -p app/build/release
+          cp "$DMG" "$MANIFEST" app/build/release/
+        shell: bash
+      - name: Upload the disk image
+        uses: actions/upload-artifact@v7
+        with:
+          name: KaID-dmg
+          path: app/build/release/*
+          if-no-files-found: error
+      - name: Remove the keychain and the key
+        if: always()
+        run: |
+          security delete-keychain "$KEYCHAIN" || true
+          rm -f "$API_KEY"
+        shell: bash
+
+  # Once every system has built its own (macOS only for now): the files of one version, published together when the run is for a tag.
+  publish:
+    needs: [ macos ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download what was built
+        uses: actions/download-artifact@v8
+        with:
+          pattern: KaID-*
+          path: release
+          merge-multiple: true
+      # The manifest has the version that the macOS job checked against the tag: every file must be of it, and nothing else may be published.
+      - name: Check the files of the release
+        run: |
+          cd release
+          ls -l
+          version="$(jq -r .version latest.json)"
+          expected=("KaID-$version.dmg" latest.json)
+          for file in "${expected[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file is missing"
+              exit 1
+            fi
+          done
+          files=(*)
+          if [[ ${#files[@]} -ne ${#expected[@]} ]]; then
+            echo "::error::The release would have other files than ${expected[*]}"
+            exit 1
+          fi
+        shell: bash
+      # A run started by hand publishes nothing: the files are the artifact of the macOS job.
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "KaID $GITHUB_REF_NAME" --generate-notes
+        shell: bash

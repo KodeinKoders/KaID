@@ -88,6 +88,11 @@ KaID has no menu bar of its own, and opens again the projects that were open whe
 
 == Installing
 
+The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]: a disk image for the Macs with Apple silicon, signed by Kodein and notarized by Apple.
+Open it and drag KaID into your Applications.
+
+To build it yourself:
+
 [source,bash]
 ----
 scripts/install.sh                  # into ~/Applications

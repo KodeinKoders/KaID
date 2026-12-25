@@ -41,6 +41,8 @@ The specification is `design/spec-snapshot.md` (French), the design is `design/*
 scripts/install.sh              # builds the bundle and installs it in ~/Applications
 ```
 
+**Releases** (`.github/workflows/release.yml`, as KaTTY's and KaSH's, macOS only for now): a tag `v<version>` (the version of the build, `1.0.<commits before>`, which the job checks) makes a disk image signed with the Developer ID of Kodein and notarized, the application in it notarized too, and publishes it as a GitHub release with `latest.json` (the version, the disk image's address, size and SHA-256, the release's page: what an updater would read, KaID has none yet); a run started by hand keeps them as artifacts. `./gradlew :app:notarize` is the complete notarization (`notarizeApp`, `packageDmg`, `signDmg`, `notarizeSignedDmg`, each submission `app/notarize.sh`), with `-Pcompose.desktop.mac.sign=true "-Pcompose.desktop.mac.signing.identity=Kodein (DN74B8MP8V)"` and an App Store Connect API key (`macos.notarization.key`, `.keyID`, `.issuerID`) or an Apple ID (Compose's `compose.desktop.mac.notarization.*`): **in `~/.gradle/gradle.properties` or on the command line, never in the project's**. The secrets of the CI are the organization's (`MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPSTORE_CONNECT_API_KEY`, `APPSTORE_CONNECT_API_KEY_ID`, `APPSTORE_CONNECT_API_ISSUER_ID`), given to the repository. Compose signs the `.dylib` and `.jnilib` of the jars only: a dependency that brings another executable in a jar needs it signed again with the hardened runtime, as KaTTY's pty4j (the release checks every Mach-O file of the application).
+
 **A tried KaID never touches the user's files nor keychain**:
 
 ```shell
