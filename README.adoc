@@ -14,8 +14,8 @@ KaID calls the Gemini API with *your own key*, which stays in the keychain of yo
 It *collects nothing about you*: no telemetry, no account, no server of its own.
 Your images are plain PNG files in a folder of your disk, with a `project.json` that says how they are related.
 
-KaID runs on macOS.
-Its code is portable (the keychain is called through FFM, as the rest of the platform), but only the macOS application is packaged for now.
+KaID runs on macOS (Apple silicon) and on Windows (x64 and ARM64).
+Its code is portable (the keychain is called through FFM, as the rest of the platform), but Linux is not packaged yet.
 
 toc::[]
 
@@ -85,14 +85,18 @@ A call that is limited by the API waits and tries again by itself.
 
 The project's actions are in the menu of its name, in the title bar: recent projects, the projects of the folder, *New…* (⌘N), *Open…* (⌘O) and *Rename*.
 KaID has no menu bar of its own, and opens again the projects that were open when it quit.
+On Windows, the shortcuts are Ctrl's where macOS has ⌘ (Ctrl+N, Ctrl+Entrée, Ctrl-click), the key is kept in the Credential Manager, and About is at the bottom of the settings.
 
 
 == Installing
 
-The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]: a disk image for the Macs with Apple silicon, signed by Kodein and notarized by Apple.
-Open it and drag KaID into your Applications.
-It then updates itself, as KaSH and KaTTY do: it only installs a version signed by Kodein and notarized by Apple, and a button of the title bar restarts it on a version that is ready.
-An organization can impose the updates with a configuration profile of the domain `app.kaid` (`UpdatesDisabled`, `UpdateCheck`, `UpdateAction`, `UpdateFeedURL`).
+The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]:
+
+* for the Macs with Apple silicon, a disk image signed by Kodein and notarized by Apple: open it and drag KaID into your Applications;
+* for Windows on x64 and ARM64, an installer signed by Kodein, which installs KaID for you alone, without administrator rights, with an entry in the Start menu.
+
+It then updates itself, as KaSH and KaTTY do: it only installs a version signed by Kodein (and notarized by Apple on macOS), and a button of the title bar restarts it on a version that is ready.
+On macOS, an organization can impose the updates with a configuration profile of the domain `app.kaid` (`UpdatesDisabled`, `UpdateCheck`, `UpdateAction`, `UpdateFeedURL`).
 
 To build it yourself:
 
@@ -105,6 +109,8 @@ scripts/install.sh --dest /Applications
 The script builds the application bundle and installs it where Spotlight and Raycast find it.
 It refuses to replace a KaID that runs from its destination.
 The bundle is signed ad hoc by the build, and is not notarized: it opens on the Mac that built it.
+
+On Windows, `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` builds the installer and installs it for you, in `%LOCALAPPDATA%\KaID`.
 
 
 == Building
