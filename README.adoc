@@ -14,7 +14,7 @@ KaID calls the Gemini API with *your own key*, which stays in the keychain of yo
 It *collects nothing about you*: no telemetry, no account, no server of its own.
 Your images are plain PNG files in a folder of your disk, with a `project.json` that says how they are related.
 
-KaID runs on macOS (Apple silicon) and on Windows (x64 and ARM64).
+KaID runs on macOS (Apple silicon) and on Windows (tried on ARM64; the release builds x64 too, which nobody ran yet).
 Its code is portable (the keychain is called through FFM, as the rest of the platform), but Linux is not packaged yet.
 
 toc::[]
@@ -93,7 +93,7 @@ On Windows, the shortcuts are Ctrl's where macOS has ⌘ (Ctrl+N, Ctrl+Entrée, 
 The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]:
 
 * for the Macs with Apple silicon, a disk image signed by Kodein and notarized by Apple: open it and drag KaID into your Applications;
-* for Windows on x64 and ARM64, an installer signed by Kodein, which installs KaID for you alone, without administrator rights, with an entry in the Start menu.
+* for Windows on x64 and ARM64 (from the first release that has them), an installer signed by Kodein, which installs KaID for you alone, without administrator rights, with an entry in the Start menu.
 
 It then updates itself, as KaSH and KaTTY do: it only installs a version signed by Kodein (and notarized by Apple on macOS), and a button of the title bar restarts it on a version that is ready.
 On macOS, an organization can impose the updates with a configuration profile of the domain `app.kaid` (`UpdatesDisabled`, `UpdateCheck`, `UpdateAction`, `UpdateFeedURL`).
