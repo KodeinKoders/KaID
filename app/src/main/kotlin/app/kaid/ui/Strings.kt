@@ -389,6 +389,11 @@ internal interface Strings {
     fun logo(name: String): String
     val madeBy: String
 
+    /** The keys of the shortcuts on Windows and Linux, as their keyboards write them (`systemKeys`). */
+    val shiftKey: String
+    val enterKey: String
+    val backspaceKey: String
+
     // The updates of KaID (the settings' Mises à jour, the title bar, About), as KaSH's
     val updates: String
     val checkNow: String
@@ -426,6 +431,7 @@ internal interface Strings {
     fun updateDownloadFailed(detail: String?): String
     fun updateOtherFailure(detail: String): String
     fun updateNotInstalled(version: String): String
+    fun updateInstallFailed(version: String?, code: String?, log: String): String
     val updatesNotPackaged: String
     val updatesTranslocated: String
     val updatesReadOnly: String
@@ -438,6 +444,10 @@ internal interface Strings {
 private fun plural(count: Int, one: String, many: String, french: Boolean): String =
     "$count " + if (french && count < 2 || !french && count == 1) one else many
 
+/** The system that KaID runs on, for the few texts that name its parts (the Finder, the keychain). */
+private val onMac = System.getProperty("os.name").startsWith("Mac")
+private val onWindows = System.getProperty("os.name").startsWith("Windows")
+
 internal object French : Strings {
     override val language = Language.French
 
@@ -449,7 +459,11 @@ internal object French : Strings {
     override val renameProject = "Renommer le projet…"
     override val recentProjects = "Récents"
     override val projectsInFolder = "Dans le dossier des projets"
-    override val revealProject = "Afficher dans le Finder"
+    override val revealProject = when {
+        onMac -> "Afficher dans le Finder"
+        onWindows -> "Afficher dans l'Explorateur"
+        else -> "Afficher dans le gestionnaire de fichiers"
+    }
     override val closeWindow = "Fermer la fenêtre"
     override val untitledProject = "Sans titre"
     override val projectName = "Nom du projet"
@@ -792,7 +806,7 @@ internal object French : Strings {
 
     override val settingsTitle = "Réglages"
     override val apiKey = "Clé d'API"
-    override val apiKeyText = "KaID appelle l'API Gemini avec cette clé. Elle est stockée dans le trousseau du système."
+    override val apiKeyText = "KaID appelle l'API Gemini avec cette clé. Elle est stockée dans " + if (onWindows) "le Gestionnaire d'identifiants de Windows." else "le trousseau du système."
     override val geminiApiKey = "Clé d'API Gemini"
     override val newApiKey = "Nouvelle clé d'API"
     override val edit = "Modifier"
@@ -844,7 +858,8 @@ internal object French : Strings {
     override val showKey = "Afficher la clé"
     override val hideKey = "Masquer la clé"
     override val modelsWithKey = "Modèles accessibles avec cette clé"
-    override val keyStaysHere = "La clé reste sur cet ordinateur, dans le trousseau du système. Tu pourras la modifier plus tard dans les réglages."
+    override val keyStaysHere = "La clé reste sur cet ordinateur, dans " + (if (onWindows) "le Gestionnaire d'identifiants de Windows" else "le trousseau du système") +
+        ". Tu pourras la modifier plus tard dans les réglages."
     override val getKey = "Obtenir une clé dans Google AI Studio"
     override val start = "Commencer"
 
@@ -854,6 +869,9 @@ internal object French : Strings {
     override fun branch(name: String) = "Branche $name"
     override fun logo(name: String) = "Logo de $name"
     override val madeBy = "Fait avec amour par "
+    override val shiftKey = "Maj"
+    override val enterKey = "Entrée"
+    override val backspaceKey = "Suppr"
 
     override val updates = "Mises à jour"
     override val checkNow = "Rechercher maintenant"
@@ -890,6 +908,8 @@ internal object French : Strings {
     override fun updateDownloadFailed(detail: String?) = "la nouvelle version n'a pas pu être téléchargée" + (detail?.let { " ($it)" } ?: "")
     override fun updateOtherFailure(detail: String) = "erreur inattendue ($detail)"
     override fun updateNotInstalled(version: String) = "KaID $version n'a pas pu être installé"
+    override fun updateInstallFailed(version: String?, code: String?, log: String) =
+        "${version?.let { "KaID $it" } ?: "la nouvelle version"} n'a pas pu être installé (msiexec a renvoyé ${code ?: "une erreur"}) : $log dit pourquoi"
     override val updatesNotPackaged = "Seule l'application installée se met à jour."
     override val updatesTranslocated = "Déplace KaID dans le dossier Applications pour recevoir les mises à jour."
     override val updatesReadOnly = "KaID ne peut pas se remplacer dans son dossier : télécharge les nouvelles versions depuis la page des versions."
@@ -909,7 +929,11 @@ internal object English : Strings {
     override val renameProject = "Rename the project…"
     override val recentProjects = "Recent"
     override val projectsInFolder = "In the projects folder"
-    override val revealProject = "Show in Finder"
+    override val revealProject = when {
+        onMac -> "Show in Finder"
+        onWindows -> "Show in File Explorer"
+        else -> "Show in the file manager"
+    }
     override val closeWindow = "Close the window"
     override val untitledProject = "Untitled"
     override val projectName = "Project name"
@@ -1248,7 +1272,7 @@ internal object English : Strings {
 
     override val settingsTitle = "Settings"
     override val apiKey = "API key"
-    override val apiKeyText = "KaID calls the Gemini API with this key. It is kept in the system's keychain."
+    override val apiKeyText = "KaID calls the Gemini API with this key. It is kept in " + if (onWindows) "the Windows Credential Manager." else "the system's keychain."
     override val geminiApiKey = "Gemini API key"
     override val newApiKey = "New API key"
     override val edit = "Edit"
@@ -1297,7 +1321,8 @@ internal object English : Strings {
     override val showKey = "Show the key"
     override val hideKey = "Hide the key"
     override val modelsWithKey = "Models available with this key"
-    override val keyStaysHere = "The key stays on this computer, in the system's keychain. You can change it later in the settings."
+    override val keyStaysHere = "The key stays on this computer, in " + (if (onWindows) "the Windows Credential Manager" else "the system's keychain") +
+        ". You can change it later in the settings."
     override val getKey = "Get a key in Google AI Studio"
     override val start = "Start"
 
@@ -1307,6 +1332,9 @@ internal object English : Strings {
     override fun branch(name: String) = "Branch $name"
     override fun logo(name: String) = "$name logo"
     override val madeBy = "Made with love by "
+    override val shiftKey = "Shift"
+    override val enterKey = "Enter"
+    override val backspaceKey = "Del"
 
     override val updates = "Updates"
     override val checkNow = "Check now"
@@ -1343,6 +1371,8 @@ internal object English : Strings {
     override fun updateDownloadFailed(detail: String?) = "the new version could not be downloaded" + (detail?.let { " ($it)" } ?: "")
     override fun updateOtherFailure(detail: String) = "unexpected error ($detail)"
     override fun updateNotInstalled(version: String) = "KaID $version could not be installed"
+    override fun updateInstallFailed(version: String?, code: String?, log: String) =
+        "${version?.let { "KaID $it" } ?: "the new version"} could not be installed (msiexec ended with ${code ?: "an error"}): $log says why"
     override val updatesNotPackaged = "Only the installed application updates itself."
     override val updatesTranslocated = "Move KaID to the Applications folder to get updates."
     override val updatesReadOnly = "KaID cannot replace itself in its folder: download new versions from the releases page."

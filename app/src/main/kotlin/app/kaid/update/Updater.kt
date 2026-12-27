@@ -48,7 +48,7 @@ internal const val FEED_PROPERTY = "kaid.update.feed"
  * It looks when the user's settings say ([UpdatePolicy], which the organization's managed preferences may impose), a minute after it starts and
  * then once an hour whether a look is due (the time of the last one is kept in [KaidDirectories.updates], so that "weekly" outlives a restart),
  * and when the user asks. A version that is found is said ([UpdateAction.NOTIFY]) or downloaded, and only a version that the [Installation] of
- * the system checked (on macOS [UpdateVerifier]) is ever [UpdateState.Ready]. Nothing runs on the UI thread.
+ * the system checked (on macOS [UpdateVerifier], on Windows [MsiVerifier]) is ever [UpdateState.Ready]. Nothing runs on the UI thread.
  */
 internal class Updater(
     private val directories: KaidDirectories,

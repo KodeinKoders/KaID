@@ -45,12 +45,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.onFocusChanged
@@ -73,6 +71,7 @@ import app.kaid.core.maskSize
 import app.kaid.core.position
 import app.kaid.project.ImageRef
 import app.kaid.project.ProjectUi
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.ImageCache
@@ -375,7 +374,7 @@ private fun MaskCanvas(editor: MaskEditorState, onFindObject: (Float, Float) -> 
             .onPointerEvent(PointerEventType.Move) { hover = it.changes.first().position }
             .onPointerEvent(PointerEventType.Exit) { hover = null }
             .onPointerEvent(PointerEventType.Scroll) { event ->
-                if (event.keyboardModifiers.isMetaPressed) {
+                if (event.keyboardModifiers.isShortcutPressed) {
                     val delta = event.changes.first().scrollDelta.y
                     editor.zoom = (editor.zoom * if (delta < 0) 1.1f else 1 / 1.1f).coerceIn(0.25f, 8f)
                 } else {

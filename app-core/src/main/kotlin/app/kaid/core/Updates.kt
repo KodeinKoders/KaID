@@ -42,7 +42,7 @@ public class AppVersion private constructor(public val numbers: List<Int>) : Com
  * where its file is, how big it is and its SHA-256: the disk image of macOS at the top level (`dmg`, `size`, `sha256`, as the first versions read
  * it), the installers of Windows under `windows`, by processor (`{"x64": {"msi": …, "size": …, "sha256": …}, "arm64": …}`), and the archives of
  * Linux under `linux`, the same way, with the text of their signature of minisign (`{"x64": {"tarball": …, "size": …, "sha256": …, "minisig": …}}`).
- * The format is KaTTY's and KaSH's; KaID's release only has the disk image of macOS for now, and the application only updates itself there. The
+ * The format is KaTTY's and KaSH's; KaID's release has the disk image of macOS and the installers of Windows, not Linux's archives for now. The
  * application reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of the release that is the latest, and which is not its REST
  * API (no limit of requests for an address). [parseManifest] gives what it says for one [UpdateTarget].
  */
@@ -277,6 +277,8 @@ public sealed interface UpdateFailure {
     /** [version] was not installed when KaID last quit, and is not downloaded again unless the user asks. */
     public data class NotInstalled(val version: AppVersion) : UpdateFailure
 
+    /** The installer of Windows ended with [code] (`null` when it is not known); [log] says why. */
+    public data class InstallFailed(val version: AppVersion?, val code: String?, val log: String) : UpdateFailure
 }
 
 /** Where the updates of the application are. */

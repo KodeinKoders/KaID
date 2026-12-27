@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -57,6 +56,7 @@ import app.kaid.core.Image
 import app.kaid.core.Node
 import app.kaid.core.Project
 import app.kaid.core.Tool
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Kaid
@@ -195,12 +195,12 @@ private fun imageWindowKey(event: KeyEvent, zoom: ZoomState, selection: Resolved
     if (event.type != KeyEventType.KeyDown) return false
     val node = selection?.node
     return when {
-        event.key == Key.Escape || (event.isMetaPressed && event.key == Key.W) -> { close(); true }
-        event.isMetaPressed && (event.key == Key.Equals || event.key == Key.Plus) -> { zoom.zoomBy(ZoomState.STEP); true }
-        event.isMetaPressed && event.key == Key.Minus -> { zoom.zoomBy(1 / ZoomState.STEP); true }
-        event.isMetaPressed && event.key == Key.Zero -> { zoom.fitToViewport(); true }
-        event.isMetaPressed && event.key == Key.E && !event.isShiftPressed -> { actions.export(image); true }
-        event.isMetaPressed -> false
+        event.key == Key.Escape || (event.isShortcutPressed && event.key == Key.W) -> { close(); true }
+        event.isShortcutPressed && (event.key == Key.Equals || event.key == Key.Plus) -> { zoom.zoomBy(ZoomState.STEP); true }
+        event.isShortcutPressed && event.key == Key.Minus -> { zoom.zoomBy(1 / ZoomState.STEP); true }
+        event.isShortcutPressed && event.key == Key.Zero -> { zoom.fitToViewport(); true }
+        event.isShortcutPressed && event.key == Key.E && !event.isShiftPressed -> { actions.export(image); true }
+        event.isShortcutPressed -> false
         node != null && event.key == Key.Enter -> { actions.tool(Tool.Variation, node, image); true }
         node != null && event.key == Key.M -> { actions.tool(Tool.MaskEdit, node, image); true }
         else -> false

@@ -1,6 +1,13 @@
 import org.gradle.jvm.toolchain.JvmVendorSpec
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 
 plugins {
@@ -9,6 +16,10 @@ plugins {
     alias(libs.plugins.kotlin.plugin.compose)
     alias(libs.plugins.compose.multiplatform)
 }
+
+// The system that builds: jpackage only packages for it, and some options and icons are its own.
+val buildsOnWindows = System.getProperty("os.name").startsWith("Windows")
+val buildsOnMac = System.getProperty("os.name").startsWith("Mac")
 
 buildConfig {
     packageName("app.kaid")
@@ -85,9 +96,21 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
 }
 
+// The tests of macOS's updates, which call its programs (codesign, hdiutil, spctl, defaults, a finisher in sh) or take its paths, as KaSH's.
+val onlyOnMac = mapOf(
+    "app.kaid.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
+    "app.kaid.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences, defaults)",
+    "app.kaid.update.RunningBundleTest" to "the paths of a bundle of macOS",
+    "app.kaid.update.UpdateVerifierTest" to "codesign, hdiutil and spctl of macOS",
+    "app.kaid.update.UpdaterTest.aNewerVersionIsDownloadedAndInstalledOnQuit" to "a bundle of macOS swapped by renamex_np",
+)
+
 tasks.test {
     // The keychain is called through FFM, and Skia's natives are loaded: both are restricted.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
+    if (!System.getProperty("os.name").startsWith("Mac")) {
+        filter { onlyOnMac.keys.forEach(::excludeTestsMatching) }
+    }
 }
 
 // The icon of the application is the logo of the repository on a rounded square of this colour, the shape that macOS wants: since macOS 26 it puts
@@ -127,8 +150,27 @@ val macIcon = tasks.register<Exec>("macIcon") {
     commandLine("sh", "make-icns.sh", appIconFile.get().asFile.absolutePath, icns.get().asFile.absolutePath)
 }
 
+// The icon of the application that is packaged on Windows (its executable, its installer, its Start menu entry) is the logo as it is, on a
+// transparent background, as the icons of Windows are: the rounded square is the shape of macOS (KaTTY's and KaSH's make-ico.java).
+val windowsIcon = tasks.register<Exec>("windowsIcon") {
+    group = "build"
+    description = "Makes the Windows icon (KaID.ico) of the packaged application from the logo."
+    val logo = rootProject.file("logo.png")
+    val ico = layout.buildDirectory.file("icons/KaID.ico")
+    inputs.file(logo)
+    inputs.file("make-ico.java")
+    outputs.file(ico)
+    // In a Java process of its own, without a screen, as `appIcon`.
+    val java = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(jvmToolchainVersion)
+        vendor = JvmVendorSpec.JETBRAINS
+    }.get().executablePath.asFile.absolutePath
+    commandLine(java, "-Djava.awt.headless=true", "make-ico.java", logo.absolutePath, ico.get().asFile.absolutePath)
+}
+
+// Each system's icon only: the one of macOS is made with its own tools, which Windows does not have.
 tasks.withType<AbstractJPackageTask>().configureEach {
-    dependsOn(macIcon)
+    dependsOn(if (buildsOnWindows) windowsIcon else macIcon)
 }
 
 // A JVM that gives back the memory it does not use: KaID holds big images while it decodes them, then little.
@@ -147,11 +189,14 @@ compose {
         // The keychain is called through FFM, which is restricted: the JVM warns on the first native call without this flag.
         jvmArgs += "--enable-native-access=ALL-UNNAMED"
         jvmArgs += heapJvmArgs
-        // The name of the application in the Dock and the application switcher when Gradle runs it (macOS only).
-        jvmArgs += "-Xdock:name=KaID"
+        // The name of the application in the Dock and the application switcher when Gradle runs it: a macOS option, which the JVM of another
+        // system refuses.
+        if (buildsOnMac) jvmArgs += "-Xdock:name=KaID"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg)
+            // A disk image on macOS and an installer on Windows: each is made on its own system (`packageDistributionForCurrentOS`), for the
+            // processor that builds.
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "KaID"
             // The project's: macOS does not accept a version whose first number is 0.
             packageVersion = project.version.toString()
@@ -162,6 +207,18 @@ compose {
             // The Gemini API is called with java.net.http's HttpClient, which the runtime that Compose makes would not have; the others are what
             // `suggestRuntimeModules` finds in the libraries. HTTPS to the API was checked with these modules only (`--limit-modules`).
             modules("java.net.http", "jdk.unsupported", "java.instrument")
+            windows {
+                // For the user who installs it, in their profile (`%LOCALAPPDATA%\KaID`): no administrator is needed, and it updates itself there.
+                perUserInstall = true
+                // An entry in the Start menu, with the name of the application and in no folder of its own.
+                menu = true
+                menuGroup = ""
+                // What tells Windows that an installer of a later version is the same application, which it replaces: never change it. KaID's own,
+                // not KaSH's: the same one would replace KaSH. `KAID_UPGRADE_CODE` of the updates is the same.
+                upgradeUuid = "ce154219-28ca-43ac-b09b-f299815e8101"
+                iconFile.set(layout.buildDirectory.file("icons/KaID.ico"))
+            }
+
             macOS {
                 bundleID = "app.kaid"
                 dockName = "KaID"
@@ -331,4 +388,195 @@ afterEvaluate {
             providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
         }
     }
+}
+
+// jsign, which signs the files of Windows (a jar that has what it needs in it), run in a Java process of its own: it is in Java, so it signs on an
+// ARM64 machine as on an x64 one. The library that SignTool needs for Artifact Signing only exists for x64 and x86 and wants .NET 10 of the same
+// processor (KaTTY's finding).
+val jsign = configurations.register("jsign") {
+    description = "jsign, which signs the executables, the libraries and the installer of Windows."
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+dependencies {
+    jsign(libs.jsign)
+}
+
+// The Gradle properties that turn the signing of Windows on (in ~/.gradle/gradle.properties or given with -P): jsign's keystore, its alias, and its
+// type, Azure Artifact Signing's by default (the keystore is the host of the account's endpoint, `neu.codesigning.azure.net`, the alias the account
+// and its certificate profile, `kodein-signing/kodein`). The password, which is an access token of Azure for Artifact Signing, is read from the
+// environment when the files are signed (`KAID_WINDOWS_SIGNING_PASSWORD`), never from a property: it would be in the configuration cache.
+val windowsSigningKeystore = providers.gradleProperty("kaid.windows.signing.keystore")
+val windowsSigningAlias = providers.gradleProperty("kaid.windows.signing.alias")
+val windowsSigningStoretype = providers.gradleProperty("kaid.windows.signing.storetype").orElse("TRUSTEDSIGNING")
+val signsForWindows = buildsOnWindows && windowsSigningKeystore.isPresent
+
+// Signs files of Windows with jsign, as KaTTY's and KaSH's: the executables and the libraries that have no signature (one of Microsoft or JetBrains
+// is kept), those of the jars too, which are written to the disk when they are loaded (Skia's, JNA's: the jar is written again with them signed; not a signed jar, whose signature would no longer match, and none is), and the installers, which are signed
+// again when they are asked again (`--replace`). Artifact Signing's certificates last three days, so jsign timestamps each signature (Microsoft's
+// authority), which keeps it valid.
+abstract class SignWindowsFiles : DefaultTask() {
+    /** The files to sign, and the folders to look for them in, recursively. */
+    @get:Internal
+    abstract val targets: ConfigurableFileCollection
+
+    @get:Classpath
+    abstract val jsign: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val storetype: Property<String>
+
+    @get:Internal
+    abstract val keystore: Property<String>
+
+    @get:Internal
+    abstract val alias: Property<String>
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun sign() {
+        val keystore = keystore.orNull
+            ?: throw GradleException("Signing for Windows needs the Gradle properties kaid.windows.signing.keystore and kaid.windows.signing.alias")
+        if (System.getenv(PASSWORD_VARIABLE).isNullOrEmpty()) {
+            throw GradleException("Signing for Windows needs the password of the keystore (an access token of Azure for Artifact Signing) in $PASSWORD_VARIABLE")
+        }
+        val all = targets.asFileTree.files
+        val files = all.filter { file ->
+            when (file.extension.lowercase()) {
+                "msi" -> true
+                "exe", "dll" -> isUnsignedPortableExecutable(file)
+                else -> false
+            }
+        }
+        val unpacked = Files.createTempDirectory("windows-libraries").toFile()
+        try {
+            // For each jar, its entries that are to sign, unpacked.
+            val entries = all.filter { it.extension == "jar" }.associateWith { jar -> unsignedEntries(jar, File(unpacked, jar.name)) }.filterValues { it.isNotEmpty() }
+            val signed = files + entries.values.flatMap { it.values }
+            logger.lifecycle("Signing ${signed.size} files of Windows")
+            if (signed.isEmpty()) return
+            // Windows refused jsign's signature of the installer that jpackage makes (HashMismatch: the hash it computes is not jsign's), and
+            // accepted it once Windows Installer had written the file again, without changing anything (measured on KaTTY; jsign's issue #169,
+            // about MSI files that only verify once Orca or Windows Installer has rewritten them).
+            files.filter { it.extension.lowercase() == "msi" }.forEach { msi ->
+                exec.exec {
+                    commandLine("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", REWRITE_MSI)
+                    environment("KAID_MSI", msi.absolutePath)
+                }
+            }
+            // jpackage makes the launcher read-only, and jsign writes the signature in the file.
+            signed.forEach { it.setWritable(true) }
+            exec.javaexec {
+                classpath(jsign)
+                mainClass = "net.jsign.JsignCLI"
+                args("--storetype", storetype.get(), "--keystore", keystore, "--alias", alias.get(), "--storepass", "env:$PASSWORD_VARIABLE")
+                // What Windows shows of the program that is signed (the publisher is the certificate's).
+                args("--name", "KaID", "--url", "https://kodein-koders.com", "--replace")
+                // In a file, rather than on a command line that could be too long for Windows, and in one run: each run asks the service again.
+                val list = File(unpacked, "files.txt")
+                list.writeText(signed.joinToString("\n") { it.absolutePath })
+                args("@${list.absolutePath}")
+            }
+            entries.forEach { (jar, signedEntries) -> replaceEntries(jar, signedEntries) }
+        } finally {
+            unpacked.deleteRecursively()
+        }
+    }
+
+    // The executables and libraries of a jar that have no signature, unpacked in a folder; none for a signed jar.
+    private fun unsignedEntries(jar: File, folder: File): Map<String, File> = ZipFile(jar).use { zip ->
+        if (zip.entries().asSequence().any { it.name.startsWith("META-INF/") && it.name.endsWith(".SF") }) return@use emptyMap<String, File>()
+        zip.entries().asSequence()
+            .filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() in setOf("dll", "exe") }
+            .mapIndexed { index, entry ->
+                val file = File(folder, "$index/${entry.name.substringAfterLast('/')}")
+                file.parentFile.mkdirs()
+                zip.getInputStream(entry).use { input -> file.outputStream().use { input.copyTo(it) } }
+                entry.name to file
+            }
+            .filter { (_, file) -> isUnsignedPortableExecutable(file) }
+            .toMap()
+    }
+
+    // Writes the jar again with the entries replaced, next to it, then moves it in its place.
+    private fun replaceEntries(jar: File, replaced: Map<String, File>) {
+        val written = File(jar.parentFile, "${jar.name}.signed")
+        ZipFile(jar).use { zip ->
+            ZipOutputStream(written.outputStream().buffered()).use { out ->
+                for (entry in zip.entries()) {
+                    out.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    val file = replaced[entry.name]
+                    if (file != null) file.inputStream().use { it.copyTo(out) } else zip.getInputStream(entry).use { it.copyTo(out) }
+                    out.closeEntry()
+                }
+            }
+        }
+        Files.move(written.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    private companion object {
+        const val PASSWORD_VARIABLE = "KAID_WINDOWS_SIGNING_PASSWORD"
+
+        // Opens the installer named by KAID_MSI with Windows Installer and commits it, which writes it again.
+        const val REWRITE_MSI = "\$installer = New-Object -ComObject WindowsInstaller.Installer; " +
+            "\$installer.OpenDatabase(\$env:KAID_MSI, 1).Commit()"
+
+        // Whether a file is a Windows executable or library (a PE file) with no Authenticode signature: the certificate table of its header (the
+        // fifth data directory of its optional header) has no size. A file that is not a PE file is not one to sign.
+        fun isUnsignedPortableExecutable(file: File): Boolean = RandomAccessFile(file, "r").use { pe ->
+            fun u16(at: Long): Int = pe.run { seek(at); read() or (read() shl 8) }
+            fun u32(at: Long): Long = u16(at).toLong() or (u16(at + 2).toLong() shl 16)
+            if (pe.length() < 0x40 || u16(0) != 0x5A4D) return@use false
+            val header = u32(0x3C)
+            if (header + 24 > pe.length() || u32(header) != 0x4550L) return@use false
+            val optional = header + 24
+            val directories = when (u16(optional)) {
+                0x10B -> optional + 96
+                0x20B -> optional + 112
+                else -> return@use false
+            }
+            val count = u32(directories - 4)
+            count <= 4 || u32(directories + 4 * 8 + 4) == 0L
+        }
+    }
+}
+
+fun SignWindowsFiles.signer() {
+    jsign.from(configurations.named("jsign"))
+    storetype = windowsSigningStoretype
+    keystore = windowsSigningKeystore
+    alias = windowsSigningAlias
+}
+
+// The folder of the application that createDistributable makes, which the installer packages: Compose's packageMsi makes it again from the jars and
+// the runtime otherwise, so the executable that is signed would not be the one that is installed.
+val windowsAppImage = layout.buildDirectory.dir("compose/binaries/main/app/KaID")
+
+// Signs what the installer installs: the launcher (KaID.exe) and the libraries of the runtime, which have no signature, and the ones of the jars
+// (Skia's, JNA's).
+val signAppImage = tasks.register<SignWindowsFiles>("signAppImage") {
+    group = "compose desktop"
+    description = "Signs the executables and the libraries of the application that createDistributable makes, for Windows."
+    dependsOn("createDistributable")
+    outputs.upToDateWhen { false }
+    targets.from(windowsAppImage)
+    signer()
+}
+
+// The installer is made from the folder of the application, signed or not, so that the build that is tested is the one that is signed.
+tasks.withType<AbstractJPackageTask>().matching { it.name == "packageMsi" }.configureEach {
+    appImage.set(windowsAppImage)
+    dependsOn(if (signsForWindows) signAppImage else tasks.named("createDistributable"))
+}
+
+val signMsi = tasks.register<SignWindowsFiles>("signMsi") {
+    group = "compose desktop"
+    description = "Signs the installer that packageMsi makes, and what it installs."
+    dependsOn("packageMsi")
+    outputs.upToDateWhen { false }
+    targets.from(layout.buildDirectory.file("compose/binaries/main/msi/KaID-${project.version}.msi"))
+    signer()
 }

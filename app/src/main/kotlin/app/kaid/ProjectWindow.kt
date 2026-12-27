@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -40,6 +39,7 @@ import app.kaid.project.chooseFolder
 import app.kaid.project.handleMaskKey
 import app.kaid.project.handleProjectKey
 import app.kaid.project.reveal
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.IconButton
 import app.kaid.ui.Icons
 import app.kaid.ui.Icon
@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.debounce
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
 import org.jetbrains.jewel.window.TitleBar
+import org.jetbrains.jewel.window.utils.clientRegion
 import app.kaid.update.UpdateButton
 import app.kaid.update.UpdateControls
 import org.slf4j.LoggerFactory
@@ -117,7 +118,7 @@ internal fun ProjectWindow(
         state = state,
         onPreviewKeyEvent = { event ->
             if (handleMaskKey(ui, event)) return@DecoratedWindow true
-            if (event.type != KeyEventType.KeyDown || !event.isMetaPressed || event.isShiftPressed) return@DecoratedWindow false
+            if (event.type != KeyEventType.KeyDown || !event.isShortcutPressed || event.isShiftPressed) return@DecoratedWindow false
             when (event.key) {
                 Key.N -> { question = NameQuestion.New; true }
                 Key.O -> { openFolder(); true }
@@ -170,7 +171,9 @@ internal fun ProjectWindow(
         }
         TitleBar {
             var menuOpen by remember { mutableStateOf(false) }
-            Box(Modifier.align(Alignment.CenterHorizontally)) {
+            // On Windows, the rest of the title bar is the window's caption, where a press moves the window and a double click maximizes it: each
+            // control is a client region of Jewel's (KaSH's finding). Nothing changes on macOS.
+            Box(Modifier.align(Alignment.CenterHorizontally).clientRegion("title-bar-project")) {
                 Row(
                     Modifier.clickable { menuOpen = true }.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +189,7 @@ internal fun ProjectWindow(
                     )
                 }
             }
-            Row(Modifier.align(Alignment.End).padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.align(Alignment.End).padding(end = 8.dp).clientRegion("title-bar-buttons"), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 // A new version of KaID: downloaded, or installed by a restart, from here.
                 UpdateButton(updates)
                 IconButton(if (dark) Icons.Moon else Icons.Sun, s.toggleTheme, onClick = {

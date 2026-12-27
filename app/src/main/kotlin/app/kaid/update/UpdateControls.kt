@@ -88,6 +88,7 @@ private fun checkedAt(strings: Strings, at: Instant, zone: ZoneId, now: Instant)
 /** Why an update failed, in words of [strings]. */
 internal fun failureText(strings: Strings, failure: UpdateFailure): String = when (failure) {
     UpdateFailure.Unreachable -> strings.updateUnreachable
+    is UpdateFailure.InstallFailed -> strings.updateInstallFailed(failure.version?.toString(), failure.code, failure.log)
     is UpdateFailure.InvalidManifest -> strings.updateInvalidManifest(failure.detail)
     is UpdateFailure.Refused -> strings.updateRefused(failure.detail)
     is UpdateFailure.Download -> strings.updateDownloadFailed(failure.detail)

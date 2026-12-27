@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
@@ -61,6 +62,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import app.kaid.core.abandon
 import kotlin.test.assertTrue
+
+/** The shortcuts' modifier of the system that runs the tests: ⌘ on macOS, Ctrl elsewhere. */
+private val SHORTCUT_KEY = if (app.kaid.ui.usesCommandKey) Key.MetaLeft else Key.CtrlLeft
 
 /**
  * Drives the project screen as the user does (typing, clicking, right-clicking, dragging), against a local server that answers as the Gemini
@@ -215,9 +219,9 @@ class ProjectInteractionTest {
         }
         waitForIdle()
         onNodeWithText(prompt).performKeyInput {
-            keyDown(Key.MetaLeft)
+            keyDown(SHORTCUT_KEY)
             pressKey(Key.C)
-            keyUp(Key.MetaLeft)
+            keyUp(SHORTCUT_KEY)
         }
         waitForIdle()
         val text = (copied?.nativeClipEntry as? java.awt.datatransfer.Transferable)?.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String
@@ -331,7 +335,8 @@ class ProjectInteractionTest {
         }
         val nodes = session.project.value.nodes.size
         val field = onAllNodes(hasSetTextAction()).onFirst()
-        field.performClick()
+        // Focused without a click: in the test's narrow window, the middle of the field may be under its buttons (the clip opens the system's dialog).
+        field.requestFocus()
         // M opens the mask editor, ↩ makes a variation, ⌫ deletes the node: not while the user types a prompt.
         field.performKeyInput {
             for (key in listOf(Key.M, Key.Enter, Key.Backspace, Key.Delete)) pressKey(key)
@@ -346,7 +351,7 @@ class ProjectInteractionTest {
     fun aButtonWithAShortcutSaysItsKeysInItsTooltip() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)
-        for ((button, keys) in listOf(French.maskEdit to "M", French.variation to "↩")) {
+        for ((button, keys) in listOf(French.maskEdit to "M", French.variation to app.kaid.ui.systemKeys("↩", French))) {
             onNodeWithText(button).performMouseInput { moveTo(center) }
             mainClock.advanceTimeBy(2_000)
             waitForIdle()
@@ -422,7 +427,7 @@ class ProjectInteractionTest {
             waitForIdle()
         }
         // ⌘ adds a node to the one shown; ⇧ takes the rows from the last one ⌘-clicked.
-        clickWith(Key.MetaLeft, "Version de nuit")
+        clickWith(SHORTCUT_KEY, "Version de nuit")
         assertEquals(setOf(sample.strip, night), ui.marked)
         assertEquals(sample.strip, ui.node)
         clickWith(Key.ShiftLeft, "Upscale 4K")
@@ -657,7 +662,7 @@ class ProjectInteractionTest {
         val field = onAllNodes(hasSetTextAction()).onFirst()
         field.performTextInput("Le même en hiver")
         bodies.clear()
-        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        field.performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Enter) } }
         waitForIdle()
         assertTrue(bodies.isEmpty())
         onNodeWithContentDescription(French.removeFile("consigne.wav")).performClick()
@@ -666,7 +671,7 @@ class ProjectInteractionTest {
         val turns = session.project.value[sample.root]!!.turns.size
         // The cross took the focus: back in the field.
         onNode(hasSetTextAction() and hasText("Le même en hiver", substring = true)).performClick()
-        onNode(hasSetTextAction() and hasText("Le même en hiver", substring = true)).performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        onNode(hasSetTextAction() and hasText("Le même en hiver", substring = true)).performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Enter) } }
         waitUntil(timeoutMillis = 10_000) { session.project.value[sample.root]!!.turns.size == turns + 1 && session.calls.value.isEmpty() }
         waitForIdle()
         // The text as text, the PDF as data, before the prompt.
@@ -766,9 +771,10 @@ class ProjectInteractionTest {
         waitForIdle()
         // Run with no prompt: the canvas and its mask, no format; the frame keeps its plan, the image is its size.
         val field = onNode(hasSetTextAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(app.kaid.project.ACTION_COMPOSER)) and hasText(French.outpaintPlaceholder))
-        field.performClick()
+        // Focused without a click: in the test's narrow window, the middle of the field may be under its buttons (the clip opens the system's dialog).
+        field.requestFocus()
         bodies.clear()
-        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        field.performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Enter) } }
         waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
         waitForIdle()
         val body = bodies.single()
@@ -890,7 +896,7 @@ class ProjectInteractionTest {
         val field = onAllNodes(hasSetTextAction()).onFirst()
         field.performTextInput("Le roi de cœur")
         bodies.clear()
-        field.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        field.performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Enter) } }
         waitUntil(timeoutMillis = 10_000) { bodies.isNotEmpty() && session.calls.value.isEmpty() }
         val body = bodies.single()
         assertTrue(!body.contains("aspectRatio"), body.takeLast(400))
@@ -987,9 +993,9 @@ class ProjectInteractionTest {
     fun aClickWithoutKeysChoosesOneNodeAgain() = runComposeUiTest {
         ui.select(sample.strip)
         screen(this)
-        onRoot().performKeyInput { keyDown(Key.MetaLeft) }
+        onRoot().performKeyInput { keyDown(SHORTCUT_KEY) }
         onAllNodesWithText("Version de nuit").onFirst().performMouseInput { click() }
-        onRoot().performKeyInput { keyUp(Key.MetaLeft) }
+        onRoot().performKeyInput { keyUp(SHORTCUT_KEY) }
         waitForIdle()
         assertEquals(2, ui.marked.size)
         onAllNodesWithText("Upscale 4K").onFirst().performClick()
@@ -1096,12 +1102,13 @@ class ProjectInteractionTest {
         onNodeWithText(French.layersTitle).assertExists()
         onNodeWithText(French.tabParams).assertExists()
         // The button says its keys.
-        onAllNodesWithText(app.kaid.ui.SUBMIT_SHORTCUT, substring = true).onFirst().assertExists()
+        onAllNodesWithText(app.kaid.ui.systemKeys(app.kaid.ui.SUBMIT_SHORTCUT, French), substring = true).onFirst().assertExists()
         val field = onNode(hasSetTextAction() and hasText(French.instructionsPlaceholder, substring = true))
-        field.performClick()
+        // Focused without a click: in the test's narrow window, the middle of the field may be under its buttons (the clip opens the system's dialog).
+        field.requestFocus()
         field.performTextInput("Le phare seul au premier plan")
         // The placeholder went with the first letter: the field is found by its text.
-        onNode(hasSetTextAction() and hasText("Le phare seul", substring = true)).performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Enter) } }
+        onNode(hasSetTextAction() and hasText("Le phare seul", substring = true)).performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Enter) } }
         waitForIdle()
         assertEquals(null, ui.action)
         waitUntil(timeoutMillis = 10_000) { session.project.value[sample.strip]!!.frames.size == frames + 1 && session.calls.value.isEmpty() }
@@ -1147,9 +1154,9 @@ class ProjectInteractionTest {
         assertEquals(null, ui.confirm)
         assertEquals(nodes, session.project.value.nodes.size)
         assertFalse(model.isEmpty())
-        focused.performKeyInput { withKeyDown(Key.MetaLeft) { pressKey(Key.Z) } }
+        focused.performKeyInput { withKeyDown(SHORTCUT_KEY) { pressKey(Key.Z) } }
         assertTrue(model.isEmpty())
-        focused.performKeyInput { withKeyDown(Key.MetaLeft) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } } }
+        focused.performKeyInput { withKeyDown(SHORTCUT_KEY) { withKeyDown(Key.ShiftLeft) { pressKey(Key.Z) } } }
         assertFalse(model.isEmpty())
         // After a click on a tool, its button has the focus: the keys are still the mask's.
         onNodeWithContentDescription(French.rectangle, substring = true).performClick()

@@ -13,8 +13,8 @@ private val logger = LoggerFactory.getLogger("app.kaid.update.Installation")
 
 /**
  * What the [Updater] asks of the system to replace the application that runs: where a new version is downloaded, how it is checked and made to
- * wait, and how it takes the place of the application when it quits. KaID only updates its bundle of macOS ([MacBundleInstallation]) for now,
- * as its release only has the disk image; KaSH and KaTTY have the installer of Windows and the folder of Linux behind the same interface.
+ * wait, and how it takes the place of the application when it quits. The bundle of macOS ([MacBundleInstallation]) and the installer of Windows
+ * ([WindowsInstallation]) differ in all of it, and the rest of the updates is the same (KaSH and KaTTY have the folder of Linux too).
  */
 internal interface Installation {
     /** The file of a release that updates this application, `null` when there is none. */
@@ -54,10 +54,11 @@ internal data class InstallFailure(val version: AppVersion?, val reason: UpdateF
 /** The installation of the system that runs (its [UpdateTarget]), or none that can update itself. */
 internal fun currentInstallation(directories: KaidDirectories): Installation = when (val target = UpdateTarget.of()) {
     UpdateTarget.MACOS -> MacBundleInstallation(locateBundle(), UpdateVerifier(), directories.updates)
+    UpdateTarget.WINDOWS_X64, UpdateTarget.WINDOWS_ARM64 -> WindowsInstallation(target, locateWindowsInstallation(), MsiVerifier(), directories.updates)
     else -> NoInstallation
 }
 
-/** A system that KaID does not update: any but macOS, for now. */
+/** A system that KaID does not update: Linux for now, another Unix, Windows on x86. */
 internal object NoInstallation : Installation {
     override val target: UpdateTarget? = null
     override val unavailable = UpdateUnavailable.NOT_PACKAGED

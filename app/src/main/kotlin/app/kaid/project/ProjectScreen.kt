@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -57,6 +56,7 @@ import app.kaid.core.duplicate
 import app.kaid.core.rename
 import app.kaid.core.position
 import app.kaid.core.retain
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.Kaid
 import app.kaid.ui.KaidButton
 import app.kaid.ui.Strings
@@ -138,7 +138,7 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
  */
 internal fun handleMaskKey(ui: ProjectUi, event: KeyEvent): Boolean {
     val editor = ui.maskOn(ui.resolve(ui.session.project.value)) ?: return false
-    return maskKeys(editor, event.type == KeyEventType.KeyDown, event.key, event.isMetaPressed, event.isShiftPressed, onClose = { ui.action = null })
+    return maskKeys(editor, event.type == KeyEventType.KeyDown, event.key, event.isShortcutPressed, event.isShiftPressed, onClose = { ui.action = null })
 }
 
 /**
@@ -150,7 +150,7 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     val project = ui.session.project.value
     // The window's keys (⌫ deletes the node, ↩, M, F2) do nothing during a mask edit, even while its image is decoded.
     if (ui.actionOn(ui.resolve(project))?.tool == Tool.MaskEdit) {
-        if (event.type == KeyEventType.KeyDown && !event.isMetaPressed && event.key in setOf(Key.Backspace, Key.Delete, Key.Enter, Key.M, Key.F2)) return true
+        if (event.type == KeyEventType.KeyDown && !event.isShortcutPressed && event.key in setOf(Key.Backspace, Key.Delete, Key.Enter, Key.M, Key.F2)) return true
     }
     if (event.type != KeyEventType.KeyDown) return false
     val node = ui.node ?: return false
@@ -158,13 +158,13 @@ internal fun handleProjectKey(ui: ProjectUi, event: KeyEvent): Boolean {
     val marked = ui.markedIn(project).takeIf { it.size > 1 }
     return when {
         event.key == Key.Escape && marked != null -> { ui.unmark(); true }
-        marked != null && event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
-        marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isMetaPressed -> { actions.deleteAll(marked); true }
+        marked != null && event.key == Key.E && event.isShortcutPressed && !event.isShiftPressed -> { actions.exportAll(marked); true }
+        marked != null && (event.key == Key.Backspace || event.key == Key.Delete) && !event.isShortcutPressed -> { actions.deleteAll(marked); true }
         event.key == Key.Escape && ui.actionOn(ui.resolve(project)) != null -> { ui.action = null; true }
         event.key == Key.Escape && ui.rootImage != null -> { ui.selectRootImage(null); true }
         event.key == Key.F2 -> { actions.startRename(node); true }
-        event.key == Key.E && event.isMetaPressed && !event.isShiftPressed -> { actions.export(node); true }
-        event.isMetaPressed -> false
+        event.key == Key.E && event.isShortcutPressed && !event.isShiftPressed -> { actions.export(node); true }
+        event.isShortcutPressed -> false
         event.key == Key.Enter -> { actions.variation(node); true }
         event.key == Key.M -> { actions.maskEdit(node); true }
         (event.key == Key.Backspace || event.key == Key.Delete) && project[node] != null -> { actions.delete(node); true }

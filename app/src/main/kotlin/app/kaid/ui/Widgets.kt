@@ -217,7 +217,7 @@ internal fun KaidButton(
         Text(text, color = content, fontSize = fontSize, fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
         if (shortcut != null && shortcutInLabel) {
             Spacer(Modifier.width(8.dp))
-            Text(shortcut, color = content.copy(alpha = 0.7f), fontSize = fontSize, maxLines = 1)
+            Text(systemKeys(shortcut), color = content.copy(alpha = 0.7f), fontSize = fontSize, maxLines = 1)
         }
     }
     }
@@ -235,7 +235,7 @@ internal fun ShortcutTooltip(label: String, shortcut: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label)
         Spacer(Modifier.width(12.dp))
-        Text(shortcut, modifier = Modifier.alpha(0.65f))
+        Text(systemKeys(shortcut), modifier = Modifier.alpha(0.65f))
     }
 }
 
@@ -480,7 +480,7 @@ internal fun TextInput(
         keyboardOptions = KeyboardOptions.Default,
         modifier = modifier
             .onPreviewKeyEvent { event ->
-                if (onSubmit != null && event.type == KeyEventType.KeyDown && event.key == Key.Enter && (event.isMetaPressed || singleLine)) {
+                if (onSubmit != null && event.type == KeyEventType.KeyDown && event.key == Key.Enter && (event.isShortcutPressed || singleLine)) {
                     onSubmit()
                     true
                 } else {

@@ -1,2 +1,5 @@
 # The server-sent events of the Gemini API end their lines with CRLF, as the recorded answers of the tests must.
 *.sse -text
+# Scripts that a POSIX shell reads keep LF in a checkout made on Windows (Git for Windows' core.autocrlf would make them CRLF).
+*.sh text eol=lf
+gradlew text eol=lf

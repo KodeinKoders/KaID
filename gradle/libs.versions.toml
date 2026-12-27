@@ -3,6 +3,7 @@ buildConfig = "6.1.2"               # https://github.com/gmazzo/gradle-buildconf
 composeMultiplatform = "1.13.0"     # https://github.com/JetBrains/compose-multiplatform/releases
 coroutines = "1.11.0"               # https://github.com/Kotlin/kotlinx.coroutines/releases
 jewel = "0.43.0-263.8311.190"       # https://github.com/JetBrains/intellij-community/releases (Jewel is in the platform/jewel directory; its Maven versions are on https://central.sonatype.com/artifact/org.jetbrains.jewel/jewel-int-ui-standalone)
+jsign = "7.7"                       # https://github.com/ebourg/jsign/releases
 kotlin = "2.5.0"                    # https://kotlinlang.org/docs/releases.html#release-history
 kotlinxSerialization = "1.13.0"     # https://github.com/Kotlin/kotlinx.serialization/releases
 slf4j = "2.0.20"                    # https://www.slf4j.org/news.html
@@ -20,6 +21,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "composeMultiplatform" }
+jsign = { module = "net.jsign:jsign", version.ref = "jsign" }
 
 jewel-decorated-window = { module = "org.jetbrains.jewel:jewel-int-ui-decorated-window", version.ref = "jewel" }
 jewel-int-ui = { module = "org.jetbrains.jewel:jewel-int-ui-standalone", version.ref = "jewel" }

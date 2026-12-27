@@ -36,7 +36,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.ContentScale
@@ -52,6 +51,7 @@ import app.kaid.core.cost
 import app.kaid.core.Project
 import app.kaid.core.ProjectStore
 import app.kaid.core.counts
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.HoverRow
 import app.kaid.ui.Icon
 import app.kaid.ui.IconButton
@@ -175,9 +175,9 @@ private fun TreeRowView(project: Project, row: TreeRow, order: List<NodeId>, ui:
                         if (!menuOfMarked) ui.select(node.id, project)
                         val position = event.changes.first().position
                         menuAt = IntOffset(position.x.toInt(), position.y.toInt())
-                    } else if (keys.isMetaPressed || keys.isShiftPressed) {
+                    } else if (keys.isShortcutPressed || keys.isShiftPressed) {
                         markedByPress = true
-                        ui.mark(node.id, order, range = keys.isShiftPressed && !keys.isMetaPressed, project)
+                        ui.mark(node.id, order, range = keys.isShiftPressed && !keys.isShortcutPressed, project)
                     }
                 },
         ) {

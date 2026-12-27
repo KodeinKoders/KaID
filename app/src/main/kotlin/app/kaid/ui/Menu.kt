@@ -101,7 +101,8 @@ internal fun KaidMenu(entries: List<MenuEntry>, onDismiss: () -> Unit, offset: I
     val latest by rememberUpdatedState(onDismiss)
     val dismiss = remember { { _: InputMode -> latest(); true } }
     val close = remember { { latest() } }
-    val content: MenuScope.() -> Unit = { entries(entries, close) }
+    val s = strings
+    val content: MenuScope.() -> Unit = { entries(entries, close, s) }
     if (offset != null) {
         val position = remember(offset) { AtOffset(offset) }
         PopupMenu(onDismissRequest = dismiss, popupPositionProvider = position, content = content)
@@ -110,12 +111,12 @@ internal fun KaidMenu(entries: List<MenuEntry>, onDismiss: () -> Unit, offset: I
     }
 }
 
-private fun MenuScope.entries(entries: List<MenuEntry>, close: () -> Unit) {
+private fun MenuScope.entries(entries: List<MenuEntry>, close: () -> Unit, strings: Strings) {
     for (entry in entries) {
         when (entry) {
             is MenuAction -> selectableItem(
                 selected = false,
-                keybinding = entry.shortcut?.let { setOf(it) },
+                keybinding = entry.shortcut?.let { setOf(systemKeys(it, strings)) },
                 onClick = { close(); entry.onClick() },
                 enabled = entry.enabled,
             ) {
@@ -135,7 +136,7 @@ private fun MenuScope.entries(entries: List<MenuEntry>, close: () -> Unit) {
                 Text(entry.label, color = Kaid.colors.muted, fontSize = 11.sp, modifier = Modifier.fillMaxWidth())
             }
             MenuDivider -> separator()
-            is MenuSubmenu -> submenu(submenu = { entries(entry.entries, close) }) {
+            is MenuSubmenu -> submenu(submenu = { entries(entry.entries, close, strings) }) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(entry.label)
                     Spacer(Modifier.width(12.dp))

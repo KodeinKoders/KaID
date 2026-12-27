@@ -1,9 +1,9 @@
 name: release
 
-# A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`), as
-# KaTTY's and KaSH's release; macOS only for now.
-# A tag v* publishes it as a GitHub release, with latest.json, which says the latest version and where its disk image is (the tag must be v and
-# the version of the build); a run started by hand only keeps them as artifacts of the run.
+# A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`), and the
+# installers of Windows for x64 and ARM64, signed with KODEIN's certificate of Azure Artifact Signing, as KaTTY's and KaSH's release; not Linux yet.
+# A tag v* publishes them as a GitHub release, with latest.json, which says the latest version and where each is (the tag must be v and the version
+# of the build); a run started by hand only keeps them as artifacts of the run.
 # The job that builds and the one that publishes are apart, as in KaTTY's, so that the builds of other systems can come between them: a release
 # then has every one of them or does not happen.
 # The secrets are the organization's: the certificate of the Developer ID as a base64 .p12 and its password, and an App Store Connect API key
@@ -148,8 +148,153 @@ jobs:
         shell: bash
 
   # Once every system has built its own (macOS only for now): the files of one version, published together when the run is for a tag.
+  # Windows, on both processors: each machine builds the application for its own (jpackage only packages for the system and the processor that run
+  # it), signs it with KODEIN's certificate of Azure Artifact Signing, and makes its installer, which it signs too (KaSH's job, without Chromium).
+  windows:
+    strategy:
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: x64
+          - runner: windows-11-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    # What signs: Azure trusts the jobs of this environment of this repository (a federated credential of its application), and the environment
+    # only lets tags v* and main in, so a run of another branch fails here.
+    environment: release
+    permissions:
+      contents: read
+      # The token of GitHub that the job gives Azure for one of its own.
+      id-token: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # The version is 1.0 and the number of commits before this one: a shallow clone would only count what it fetched, and an installer only
+          # replaces one of a lower version.
+          fetch-depth: 0
+      # The JDK that runs Gradle: Temurin has none for Windows on ARM64, Zulu has (the build itself runs on the JetBrains Runtime of its toolchain).
+      - name: Set up JDK Zulu 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      # The tests, on Windows: those of macOS's updates are left out (app/build.gradle.kts), WindowsCredentialsTest and WindowsInstallationTest run.
+      - name: Build and test
+        run: ./gradlew --stacktrace build
+        shell: bash
+      # The application before it is signed: the step that signs then only signs and packages, in minutes, with a token of Azure that is fresh.
+      - name: Build the application
+        run: ./gradlew --stacktrace :app:createDistributable
+        shell: bash
+      # A Gradle that runs on an x64 JDK of the ARM64 machine (emulated) would build all of it for x64: the runtime of the application and its launcher
+      # must be for the processor that the installer is named after. The processor is the Machine field of their PE header.
+      - name: Check the processor of the application
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          machine() {
+            local offset
+            offset="$(od -An -tu4 -j60 -N4 "$1" | tr -d ' ')"
+            case "$(od -An -tx2 -j$((offset + 4)) -N2 "$1" | tr -d ' ')" in
+              8664) echo x64 ;;
+              aa64) echo arm64 ;;
+              *) echo unknown ;;
+            esac
+          }
+          application=app/build/compose/binaries/main/app/KaID
+          for file in "$application/KaID.exe" "$application/runtime/bin/server/jvm.dll"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::$file is missing: the build does not put it where it did"
+              exit 1
+            fi
+            found="$(machine "$file")"
+            echo "$file: $found"
+            if [[ "$found" != "$ARCH" ]]; then
+              echo "::error::$file is for $found, not $ARCH"
+              exit 1
+            fi
+          done
+        shell: bash
+      # Signs the application with Azure Artifact Signing, packages it and signs the installer (signMsi, with jsign: see app/build.gradle.kts). The
+      # token of Azure comes from the one of GitHub (OpenID Connect, no secret), exchanged for one that may only sign, and is only in this step.
+      - name: Sign and package
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $github = Invoke-RestMethod -Headers @{ Authorization = "bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN" } `
+            -Uri "$env:ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange"
+          Write-Output "::add-mask::$($github.value)"
+          $azure = Invoke-RestMethod -Method Post -Uri "https://login.microsoftonline.com/$env:AZURE_TENANT_ID/oauth2/v2.0/token" -Body @{
+            client_id = $env:AZURE_CLIENT_ID
+            scope = 'https://codesigning.azure.net/.default'
+            grant_type = 'client_credentials'
+            client_assertion_type = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer'
+            client_assertion = $github.value
+          }
+          Write-Output "::add-mask::$($azure.access_token)"
+          $env:KAID_WINDOWS_SIGNING_PASSWORD = $azure.access_token
+          # jsign takes the host of the endpoint.
+          $endpoint = ([Uri]$env:AZURE_SIGNING_ENDPOINT).Host
+          ./gradlew.bat --stacktrace :app:signMsi "-Pkaid.windows.signing.keystore=$endpoint" "-Pkaid.windows.signing.alias=$env:AZURE_SIGNING_ACCOUNT/$env:AZURE_SIGNING_PROFILE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
+      # What Windows says of the signatures, from the installer itself: every executable and library that it installs has a valid signature (KODEIN's
+      # on what had none, Microsoft's or JetBrains' on the rest), and the installer and the launcher, which are always Kodein's to sign, are KODEIN's
+      # and timestamped.
+      - name: Check the signatures
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Check($file, [switch]$Kodein) {
+            $signature = Get-AuthenticodeSignature -FilePath $file
+            $signer = if ($signature.SignerCertificate) { $signature.SignerCertificate.Subject } else { '' }
+            Write-Output "$($signature.Status) $file $signer"
+            if ($signature.Status -ne 'Valid') { Write-Output "::error::$file is not signed validly: $($signature.Status)"; exit 1 }
+            if ($Kodein -and ($signer -notmatch '^CN=KODEIN,' -or -not $signature.TimeStamperCertificate)) {
+              Write-Output "::error::$file is not signed by KODEIN with a timestamp: $signer"; exit 1
+            }
+          }
+          $msi = (Get-ChildItem app/build/compose/binaries/main/msi/KaID-*.msi).FullName
+          Check $msi -Kodein
+          $installed = Join-Path $env:RUNNER_TEMP installed
+          $extraction = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$installed`"" -Wait -PassThru
+          if ($extraction.ExitCode -ne 0) { Write-Output "::error::The installer could not be extracted: $($extraction.ExitCode)"; exit 1 }
+          $application = Join-Path $installed KaID
+          Check (Join-Path $application KaID.exe) -Kodein
+          Get-ChildItem -Recurse -File $application | Where-Object { $_.Extension -in '.exe', '.dll' } | ForEach-Object { Check $_.FullName }
+        shell: pwsh
+      # Both machines make KaID-<version>.msi: the name says the processor, in a folder of their own so that the artifact has them at its root.
+      - name: Keep the installer
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          msis=(app/build/compose/binaries/main/msi/KaID-*.msi)
+          if [[ ${#msis[@]} -ne 1 || ! -f "${msis[0]}" ]]; then
+            echo "::error::One installer was expected, found: ${msis[*]}"
+            exit 1
+          fi
+          name="$(basename "${msis[0]}" .msi)"
+          mkdir -p app/build/release
+          cp "${msis[0]}" "app/build/release/$name-$ARCH.msi"
+          ls -l app/build/release
+        shell: bash
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: KaID-msi-${{ matrix.arch }}
+          path: app/build/release/*
+          if-no-files-found: error
+
   publish:
-    needs: [ macos ]
+    needs: [ macos, windows ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,10 +311,10 @@ jobs:
           cd release
           ls -l
           version="$(jq -r .version latest.json)"
-          expected=("KaID-$version.dmg" latest.json)
+          expected=("KaID-$version.dmg" "KaID-$version-x64.msi" "KaID-$version-arm64.msi" latest.json)
           for file in "${expected[@]}"; do
             if [[ ! -f "$file" ]]; then
-              echo "::error::$file is missing"
+              echo "::error::$file is missing: the systems did not build the same version"
               exit 1
             fi
           done
@@ -179,7 +324,30 @@ jobs:
             exit 1
           fi
         shell: bash
-      # A run started by hand publishes nothing: the files are the artifact of the macOS job.
+      # The installers of Windows in the manifest, by processor, beside the disk image: where each is, its size and its SHA-256. KaID only installs
+      # what it checks itself, whatever this says.
+      - name: Add the installers to the manifest of the updates
+        run: |
+          cd release
+          version="$(jq -r .version latest.json)"
+          download="https://github.com/$GITHUB_REPOSITORY/releases/download/v$version"
+          installer() {
+            jq -n --arg msi "$download/$1" --argjson size "$(wc -c < "$1" | tr -d ' ')" --arg sha256 "$(sha256sum "$1" | cut -d ' ' -f 1)" \
+              '{msi: $msi, size: $size, sha256: $sha256}'
+          }
+          jq --argjson x64 "$(installer "KaID-$version-x64.msi")" --argjson arm64 "$(installer "KaID-$version-arm64.msi")" \
+            '. + {windows: {x64: $x64, arm64: $arm64}}' latest.json > "$RUNNER_TEMP/latest.json"
+          mv "$RUNNER_TEMP/latest.json" latest.json
+          cat latest.json
+        shell: bash
+      # A run started by hand publishes nothing: the manifest that it would have published is kept, the files are the artifacts of the jobs.
+      - name: Upload the manifest
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: manifest
+          path: release/latest.json
+          if-no-files-found: error
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:

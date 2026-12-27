@@ -23,6 +23,8 @@ internal fun chooseSaveFile(title: String, name: String): Path? {
 internal fun chooseFiles(title: String, images: Boolean = true): List<Path> {
     val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD)
     dialog.isMultipleMode = true
+    // Windows' dialog takes no filter, but a pattern as the file's name (KaSH's finding).
+    if (images && onWindows) dialog.file = "*.png;*.jpg;*.jpeg;*.webp"
     if (images) dialog.setFilenameFilter { _, n -> n.lowercase().let { it.endsWith(".png") || it.endsWith(".jpg") || it.endsWith(".jpeg") || it.endsWith(".webp") } }
     dialog.isVisible = true
     return dialog.files.map { it.toPath() }
@@ -30,9 +32,10 @@ internal fun chooseFiles(title: String, images: Boolean = true): List<Path> {
 
 /**
  * The system's dialog that chooses a folder (macOS' own, told to choose folders: `apple.awt.fileDialogForDirectories`), [start] first; null when
- * it is cancelled.
+ * it is cancelled. AWT's dialog of Windows only chooses files: there, Swing's, with the look of Windows.
  */
 internal fun chooseFolder(title: String, start: Path? = null): Path? {
+    if (onWindows) return chooseFolderWithSwing(title, start)
     val property = "apple.awt.fileDialogForDirectories"
     System.setProperty(property, "true")
     try {
@@ -44,6 +47,21 @@ internal fun chooseFolder(title: String, start: Path? = null): Path? {
     } finally {
         System.clearProperty(property)
     }
+}
+
+private val onWindows = System.getProperty("os.name").startsWith("Windows")
+
+/** Swing's dialog of folders, in the look of the system (once: it is Swing's, which nothing else of KaID uses). */
+private fun chooseFolderWithSwing(title: String, start: Path?): Path? {
+    if (javax.swing.UIManager.getLookAndFeel().javaClass.name != javax.swing.UIManager.getSystemLookAndFeelClassName()) {
+        runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
+    }
+    val chooser = javax.swing.JFileChooser(start?.toFile()).apply {
+        dialogTitle = title
+        fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+        isAcceptAllFileFilterUsed = false
+    }
+    return if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) chooser.selectedFile?.toPath() else null
 }
 
 /** [name] made a file name: without the characters that a file system refuses, or [fallback] when nothing is left. */
@@ -67,11 +85,15 @@ internal fun copyToClipboard(text: String) {
     Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
 }
 
-/** Shows [folder] in the Finder. */
+/** Shows [folder] in the Finder, or chosen in File Explorer. */
 internal fun reveal(folder: Path) {
     runCatching {
-        if (System.getProperty("os.name").startsWith("Mac")) {
+        val os = System.getProperty("os.name")
+        if (os.startsWith("Mac")) {
             ProcessBuilder("open", "-R", folder.toString()).start()
+        } else if (os.startsWith("Windows")) {
+            // Two arguments: Java quotes one that has a space, and File Explorer reads "/select,C:\a b" as another folder (KaTTY's finding).
+            ProcessBuilder("explorer", "/select,", folder.toAbsolutePath().toString()).start()
         } else {
             java.awt.Desktop.getDesktop().open(folder.toFile())
         }

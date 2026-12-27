@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +44,7 @@ import app.kaid.core.gemini.GeminiClient
 import app.kaid.project.browse
 import app.kaid.project.chooseFolder
 import app.kaid.project.reveal
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.ChoiceRow
 import app.kaid.ui.HoverRow
 import app.kaid.ui.Kaid
@@ -76,7 +76,7 @@ internal fun SettingsWindow(app: KaidApp, dark: Boolean, updates: app.kaid.updat
         icon = remember { AppIcon.painter() },
         state = state,
         onPreviewKeyEvent = { event ->
-            val close = event.type == KeyEventType.KeyDown && (event.key == Key.Escape || event.isMetaPressed && event.key == Key.W)
+            val close = event.type == KeyEventType.KeyDown && (event.key == Key.Escape || event.isShortcutPressed && event.key == Key.W)
             if (close) onClose()
             close
         },

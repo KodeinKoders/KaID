@@ -5,6 +5,8 @@ import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.Linker
 import java.lang.foreign.MemorySegment
+import java.lang.foreign.MemoryLayout
+import java.lang.foreign.StructLayout
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout
 import java.lang.invoke.MethodHandle
@@ -33,12 +35,13 @@ public interface SecretStore {
         public fun ofSystem(): SecretStore {
             if (System.getProperty("kaid.secrets") == "memory") return MemorySecretStore(System.getProperty("kaid.keyFile")?.let(::readKeyFile))
             val os = System.getProperty("os.name").lowercase()
-            if ("mac" in os) {
-                try {
-                    return MacKeychain()
-                } catch (e: Throwable) {
-                    LoggerFactory.getLogger(SecretStore::class.java).error("Cannot reach the keychain: the API key is kept until KaID quits", e)
+            try {
+                when {
+                    "mac" in os -> return MacKeychain()
+                    "win" in os -> return WindowsCredentials()
                 }
+            } catch (e: Throwable) {
+                LoggerFactory.getLogger(SecretStore::class.java).error("Cannot reach the keychain: the API key is kept until KaID quits", e)
             }
             return MemorySecretStore()
         }
@@ -187,5 +190,109 @@ internal class MacKeychain(
     private companion object {
         /** `errSecItemNotFound`. */
         const val ERR_ITEM_NOT_FOUND = -25300
+    }
+}
+
+/**
+ * The Credential Manager of Windows (its Windows Credentials, which the Control Panel shows): a generic credential of the user, `KaID/gemini-api-key`,
+ * kept on this machine (not roaming with the profile), through `advapi32`'s `CredReadW`, `CredWriteW` and `CredDeleteW`, called with FFM. The key is
+ * the credential's blob, in UTF-8.
+ */
+internal class WindowsCredentials(private val target: String = "KaID/gemini-api-key") : SecretStore {
+    private val linker = Linker.nativeLinker()
+    private val advapi32 = SymbolLookup.libraryLookup("Advapi32", Arena.global())
+
+    /** What the calls leave in `GetLastError`, which the JVM may change before it can be read otherwise. */
+    private val lastError = Linker.Option.captureCallState("GetLastError")
+    private val callState = Linker.Option.captureStateLayout()
+    private val lastErrorHandle = callState.varHandle(MemoryLayout.PathElement.groupElement("GetLastError"))
+
+    private fun function(name: String, descriptor: FunctionDescriptor, vararg options: Linker.Option): MethodHandle =
+        linker.downcallHandle(advapi32.find(name).orElseThrow { UnsatisfiedLinkError(name) }, descriptor, *options)
+
+    private val int = ValueLayout.JAVA_INT
+    private val address = ValueLayout.ADDRESS
+
+    private val credRead = function("CredReadW", FunctionDescriptor.of(int, address, int, int, address), lastError)
+    private val credWrite = function("CredWriteW", FunctionDescriptor.of(int, address, int), lastError)
+    private val credDelete = function("CredDeleteW", FunctionDescriptor.of(int, address, int, int), lastError)
+    private val credFree = function("CredFree", FunctionDescriptor.ofVoid(address))
+
+    /** `CREDENTIALW`, as the 64-bit Windows lays it out (x64 and ARM64 alike). */
+    private val credential: StructLayout = MemoryLayout.structLayout(
+        int.withName("Flags"),
+        int.withName("Type"),
+        address.withName("TargetName"),
+        address.withName("Comment"),
+        ValueLayout.JAVA_LONG.withName("LastWritten"),
+        int.withName("CredentialBlobSize"),
+        MemoryLayout.paddingLayout(4),
+        address.withName("CredentialBlob"),
+        int.withName("Persist"),
+        int.withName("AttributeCount"),
+        address.withName("Attributes"),
+        address.withName("TargetAlias"),
+        address.withName("UserName"),
+    )
+
+    private fun offset(name: String): Long = credential.byteOffset(MemoryLayout.PathElement.groupElement(name))
+
+    private fun wide(arena: Arena, text: String): MemorySegment = arena.allocateFrom(text, Charsets.UTF_16LE)
+
+    @Synchronized
+    override fun read(): String? = Arena.ofConfined().use { arena ->
+        val state = arena.allocate(callState)
+        val pointer = arena.allocate(address)
+        val ok = credRead.invokeWithArguments(state, wide(arena, target), CRED_TYPE_GENERIC, 0, pointer) as Int
+        if (ok == 0) {
+            val error = lastErrorHandle.get(state, 0L) as Int
+            if (error == ERROR_NOT_FOUND) return null
+            error("CredReadW: $error")
+        }
+        val found = pointer.get(address, 0).reinterpret(credential.byteSize())
+        try {
+            val size = found.get(int, offset("CredentialBlobSize"))
+            if (size == 0) return null
+            found.get(address, offset("CredentialBlob")).reinterpret(size.toLong()).toArray(ValueLayout.JAVA_BYTE).toString(Charsets.UTF_8)
+        } finally {
+            credFree.invokeWithArguments(found)
+        }
+    }
+
+    @Synchronized
+    override fun write(key: String) {
+        Arena.ofConfined().use { arena ->
+            val bytes = key.toByteArray(Charsets.UTF_8)
+            val blob = arena.allocate(bytes.size.toLong().coerceAtLeast(1))
+            MemorySegment.copy(bytes, 0, blob, ValueLayout.JAVA_BYTE, 0, bytes.size)
+            val written = arena.allocate(credential)
+            written.set(int, offset("Type"), CRED_TYPE_GENERIC)
+            written.set(address, offset("TargetName"), wide(arena, target))
+            written.set(int, offset("CredentialBlobSize"), bytes.size)
+            written.set(address, offset("CredentialBlob"), blob)
+            written.set(int, offset("Persist"), CRED_PERSIST_LOCAL_MACHINE)
+            written.set(address, offset("UserName"), wide(arena, "KaID"))
+            val state = arena.allocate(callState)
+            val ok = credWrite.invokeWithArguments(state, written, 0) as Int
+            check(ok != 0) { "Cannot write the key in the Credential Manager: ${lastErrorHandle.get(state, 0L)}" }
+        }
+    }
+
+    @Synchronized
+    override fun delete() {
+        Arena.ofConfined().use { arena ->
+            val state = arena.allocate(callState)
+            val ok = credDelete.invokeWithArguments(state, wide(arena, target), CRED_TYPE_GENERIC, 0) as Int
+            if (ok == 0) {
+                val error = lastErrorHandle.get(state, 0L) as Int
+                check(error == ERROR_NOT_FOUND) { "Cannot delete the key from the Credential Manager: $error" }
+            }
+        }
+    }
+
+    private companion object {
+        const val CRED_TYPE_GENERIC = 1
+        const val CRED_PERSIST_LOCAL_MACHINE = 2
+        const val ERROR_NOT_FOUND = 1168
     }
 }

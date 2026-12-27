@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +28,7 @@ import androidx.compose.ui.window.DialogModalityType
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.style.TextOverflow
+import app.kaid.ui.isShortcutPressed
 import app.kaid.ui.KaidColors
 import app.kaid.ui.Kaid
 import app.kaid.ui.strings
@@ -83,7 +83,7 @@ internal fun AboutWindow(updates: app.kaid.update.UpdateControls, onClose: () ->
         resizable = false,
         modalityType = DialogModalityType.ApplicationModal,
         onPreviewKeyEvent = { event ->
-            val close = event.type == KeyEventType.KeyDown && (event.key == Key.Escape || event.isMetaPressed && event.key == Key.W)
+            val close = event.type == KeyEventType.KeyDown && (event.key == Key.Escape || event.isShortcutPressed && event.key == Key.W)
             if (close) onClose()
             close
         },

@@ -225,7 +225,7 @@ class UpdaterTest {
     /** An installation whose last installation of 1.0.11 failed, which counts what it stages. */
     private inner class FailedInstallation : Installation {
         val staged = mutableListOf<AppVersion>()
-        private var failure: InstallFailure? = InstallFailure(AppVersion.parse("1.0.11"), UpdateFailure.Other("install"))
+        private var failure: InstallFailure? = InstallFailure(AppVersion.parse("1.0.11"), UpdateFailure.InstallFailed(AppVersion.parse("1.0.11"), "1603", "install-msi.log"))
         override val target = UpdateTarget.MACOS
         override val unavailable: UpdateUnavailable? = null
         override fun downloadPath(version: AppVersion): Path = directories.updates.resolve("download-$version").also { Files.createDirectories(it.parent) }
@@ -245,7 +245,7 @@ class UpdaterTest {
         )
         updater.start()
         val failed = assertIs<UpdateState.Failed>(updater.awaitState { it is UpdateState.Failed })
-        assertEquals(UpdateFailure.Other("install"), failed.reason)
+        assertEquals(UpdateFailure.InstallFailed(AppVersion.parse("1.0.11"), "1603", "install-msi.log"), failed.reason)
         // The look that the launch makes finds it again, and does not download it.
         runBlocking { withTimeout(10_000) { while (!Files.exists(directories.updates.resolve("last-check"))) kotlinx.coroutines.delay(20) } }
         Thread.sleep(300)
