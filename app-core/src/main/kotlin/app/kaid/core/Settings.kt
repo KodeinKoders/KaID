@@ -99,7 +99,8 @@ public class AppStateFile(path: Path) {
  * @param support The directory of the application's files (`~/Library/Application Support/KaID` on macOS, `%APPDATA%\KaID` on Windows,
  * `~/.local/share/KaID` on Linux).
  * @param home The user's home, under which the projects are by default.
- * @param projects The default folder of the projects, when it is not under [home]: a tried KaID's keeps them in its own [support].
+ * @param projects The default folder of the projects, when it is not `~/Pictures/KaID`: a tried KaID's keeps them in its own [support], and Linux's
+ * pictures are in the folder that the desktop names in the user's language (`~/Images` in French).
  */
 public class KaidDirectories(public val support: Path, public val home: Path, private val projects: Path? = null) {
     /** The settings and the open and recent projects ([AppStateFile]). */
@@ -114,7 +115,10 @@ public class KaidDirectories(public val support: Path, public val home: Path, pr
     /** KaID's log, a file per launch. */
     public val logs: Path get() = support.resolve("logs")
 
-    /** The default folder of the projects: `~/Pictures/KaID`, or the `Projects` of the support directory that `kaid.support` names. */
+    /**
+     * The default folder of the projects: `~/Pictures/KaID` (the `KaID` of the desktop's pictures on Linux), or the `Projects` of the support
+     * directory that `kaid.support` names.
+     */
     public val defaultProjects: Path get() = projects ?: home.resolve("Pictures").resolve("KaID")
 
     public companion object {
@@ -125,8 +129,8 @@ public class KaidDirectories(public val support: Path, public val home: Path, pr
         public fun ofUser(): KaidDirectories {
             val home = Paths.get(System.getProperty("user.home"))
             System.getProperty("kaid.support")?.let { Paths.get(it) }?.let { return KaidDirectories(it, home, it.resolve("Projects")) }
+            val os = System.getProperty("os.name").lowercase()
             val support = run {
-                val os = System.getProperty("os.name").lowercase()
                 when {
                     "mac" in os -> home.resolve("Library").resolve("Application Support").resolve("KaID")
                     "win" in os -> Paths.get(System.getenv("APPDATA") ?: home.resolve("AppData").resolve("Roaming").toString()).resolve("KaID")
@@ -134,7 +138,19 @@ public class KaidDirectories(public val support: Path, public val home: Path, pr
                     else -> Paths.get(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: home.resolve(".local").resolve("share").toString()).resolve("KaID")
                 }
             }
+            if ("linux" in os) return KaidDirectories(support, home, linuxPictures(home).resolve("KaID"))
             return KaidDirectories(support, home)
+        }
+
+        /** The desktop's folder of pictures, as `user-dirs.dirs` of the XDG names it; `~/Pictures` when it names none. */
+        private fun linuxPictures(home: Path): Path {
+            val config = Paths.get(System.getenv("XDG_CONFIG_HOME")?.takeIf { it.isNotEmpty() } ?: home.resolve(".config").toString())
+            val text = try {
+                java.nio.file.Files.readString(config.resolve("user-dirs.dirs"))
+            } catch (_: java.io.IOException) {
+                null
+            }
+            return text?.let { xdgPicturesDir(home, it) } ?: home.resolve("Pictures")
         }
     }
 }
@@ -162,4 +178,18 @@ public class WindowGeometriesFile(path: Path) {
     public fun load(): WindowGeometries = file.load()
 
     public fun save(value: WindowGeometries): Unit = file.save(value)
+}
+
+/**
+ * The folder of pictures that [text] says, the content of `user-dirs.dirs` of the XDG (its line `XDG_PICTURES_DIR="$HOME/Images"`): under [home]
+ * or absolute. Null when it says none, or the home itself, which is how it turns the folder off.
+ */
+internal fun xdgPicturesDir(home: Path, text: String): Path? {
+    val value = text.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("XDG_PICTURES_DIR=") }
+        ?.substringAfter('=')?.trim()?.removeSurrounding("\"")?.trimEnd('/') ?: return null
+    return when {
+        value.startsWith("\$HOME/") -> home.resolve(value.removePrefix("\$HOME/"))
+        value.startsWith("/") -> Paths.get(value)
+        else -> null
+    }
 }

@@ -312,9 +312,10 @@ jobs:
           # The version is 1.0 and the number of commits before this one: a shallow clone would only count what it fetched.
           fetch-depth: 0
       # A display for the tests that draw (Xvfb), the EGL that Skiko loads (the ARM64 image lacks it), the fonts that the renders expect, a session
-      # bus with a keyring for LinuxSecretServiceTest (dbus, gnome-keyring, and gdbus to wait for it), and minisign, which signs the archive.
+      # bus with a keyring for LinuxSecretServiceTest (dbus, gnome-keyring, gdbus to wait for it, and libsecret, which KaID calls), and minisign,
+      # which signs the archive.
       - name: Install what the tests and the signature need
-        run: sudo apt-get update && sudo apt-get install --yes xvfb libegl1 fonts-noto-core dbus gnome-keyring libglib2.0-bin minisign
+        run: sudo apt-get update && sudo apt-get install --yes xvfb libegl1 fonts-noto-core dbus gnome-keyring libglib2.0-bin libsecret-1-0 minisign
       - name: Set up JDK Temurin 25
         uses: actions/setup-java@v6
         with:
