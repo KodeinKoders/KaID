@@ -5,8 +5,9 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
@@ -65,7 +66,8 @@ class ProjectSessionTest {
 
     @AfterTest
     fun stop() {
-        scope.cancel()
+        // Waits for the writer too: Windows does not delete a file that it still has open.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         server.stop(0)
         folder.deleteRecursively()
     }
