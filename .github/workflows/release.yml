@@ -148,7 +148,7 @@ jobs:
           rm -f "$API_KEY"
         shell: bash
 
-  # Once every system has built its own (macOS only for now): the files of one version, published together when the run is for a tag.
+  # Once every system has built its own: the files of one version, published together when the run is for a tag.
   # Windows, on both processors: each machine builds the application for its own (jpackage only packages for the system and the processor that run
   # it), signs it with KODEIN's certificate of Azure Artifact Signing, and makes its installer, which it signs too (KaSH's job, without Chromium).
   windows:
