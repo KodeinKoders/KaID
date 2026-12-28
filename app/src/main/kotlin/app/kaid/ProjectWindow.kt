@@ -1,5 +1,6 @@
 package app.kaid
 
+import app.kaid.ui.KaidTitleBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,7 +52,6 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 import org.jetbrains.jewel.window.utils.clientRegion
 import app.kaid.update.UpdateButton
 import app.kaid.update.UpdateControls
@@ -169,7 +169,7 @@ internal fun ProjectWindow(
             })
             onDispose { target.component = null }
         }
-        TitleBar {
+        KaidTitleBar {
             var menuOpen by remember { mutableStateOf(false) }
             // On Windows, the rest of the title bar is the window's caption, where a press moves the window and a double click maximizes it: each
             // control is a client region of Jewel's (KaSH's finding). Nothing changes on macOS.

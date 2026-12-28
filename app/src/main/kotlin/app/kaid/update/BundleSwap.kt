@@ -21,7 +21,7 @@ private const val LSREGISTER = "/System/Library/Frameworks/CoreServices.framewor
 
 /**
  * Puts [staged] in the place of [installed], and [installed] in the place of [staged], so that the application is never missing from its folder:
- * `renamex_np` with `RENAME_SWAP` exchanges the two names at once (APFS and HFS+).
+ * `renamex_np` with `RENAME_SWAP` exchanges the two names at once (APFS and HFS+), and on Linux [exchange] is `renameat2` with `RENAME_EXCHANGE`.
  * A volume that cannot (an `errno` of [unsupported]: [ENOTSUP] on macOS) gets two renames, and the old application is put back when the second
  * fails. The process that runs from [installed] goes on: its files are open, a rename changes no inode,
  * and it does not touch the pages that the signature covers.

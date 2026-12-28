@@ -438,6 +438,31 @@ internal interface Strings {
     val updatesDisabled: String
     fun downloadKaid(version: String): String
     fun restartToInstall(version: String): String
+
+    // The installation on Linux (KaSH's): an unpacked archive installs itself, and the installed copy is uninstalled from the settings.
+    val installation: String
+    val installTitle: String
+    fun installBody(running: String, app: String): String
+    val replaceTitle: String
+    fun replaceBody(installed: String?, version: String?, app: String): String
+    val notNow: String
+    val install: String
+    val replace: String
+    val installingTitle: String
+    fun installingBody(app: String): String
+    val installFailedTitle: String
+    fun installNotKaid(path: String): String
+    fun installRunning(path: String): String
+    fun installCopyFailed(path: String, detail: String): String
+    fun installedIn(app: String): String
+    fun notInstalled(running: String): String
+    val installKaid: String
+    val replaceKaid: String
+    val uninstallKaid: String
+    val uninstallTitle: String
+    fun uninstallBody(app: String, data: String?): String
+    val uninstallConfirm: String
+    fun uninstallRunning(path: String): String
 }
 
 /** The language's plural: one, or more. */
@@ -447,6 +472,7 @@ private fun plural(count: Int, one: String, many: String, french: Boolean): Stri
 /** The system that KaID runs on, for the few texts that name its parts (the Finder, the keychain). */
 private val onMac = System.getProperty("os.name").startsWith("Mac")
 private val onWindows = System.getProperty("os.name").startsWith("Windows")
+private val onLinux = System.getProperty("os.name").startsWith("Linux")
 
 internal object French : Strings {
     override val language = Language.French
@@ -806,7 +832,8 @@ internal object French : Strings {
 
     override val settingsTitle = "Réglages"
     override val apiKey = "Clé d'API"
-    override val apiKeyText = "KaID appelle l'API Gemini avec cette clé. Elle est stockée dans " + if (onWindows) "le Gestionnaire d'identifiants de Windows." else "le trousseau du système."
+    override val apiKeyText = "KaID appelle l'API Gemini avec cette clé. Elle est stockée dans " +
+        if (onWindows) "le Gestionnaire d'identifiants de Windows." else if (onLinux) "le trousseau de clés du bureau." else "le trousseau du système."
     override val geminiApiKey = "Clé d'API Gemini"
     override val newApiKey = "Nouvelle clé d'API"
     override val edit = "Modifier"
@@ -858,7 +885,8 @@ internal object French : Strings {
     override val showKey = "Afficher la clé"
     override val hideKey = "Masquer la clé"
     override val modelsWithKey = "Modèles accessibles avec cette clé"
-    override val keyStaysHere = "La clé reste sur cet ordinateur, dans " + (if (onWindows) "le Gestionnaire d'identifiants de Windows" else "le trousseau du système") +
+    override val keyStaysHere = "La clé reste sur cet ordinateur, dans " +
+        (if (onWindows) "le Gestionnaire d'identifiants de Windows" else if (onLinux) "le trousseau de clés du bureau" else "le trousseau du système") +
         ". Tu pourras la modifier plus tard dans les réglages."
     override val getKey = "Obtenir une clé dans Google AI Studio"
     override val start = "Commencer"
@@ -916,6 +944,36 @@ internal object French : Strings {
     override val updatesDisabled = "Les mises à jour sont désactivées par ton organisation."
     override fun downloadKaid(version: String) = "Télécharger KaID $version"
     override fun restartToInstall(version: String) = "Redémarrer KaID pour installer $version"
+
+    override val installation = "Installation"
+    override val installTitle = "Installer KaID ?"
+    override fun installBody(running: String, app: String) =
+        "Ce KaID s'exécute depuis $running. L'installer le copie dans $app, l'ajoute au menu des applications et lui permet de se mettre à jour, " +
+            "puis l'ouvre depuis là. Tes projets, ta clé et tes réglages sont conservés."
+    override val replaceTitle = "Remplacer le KaID installé ?"
+    override fun replaceBody(installed: String?, version: String?, app: String) =
+        "${installed?.let { "KaID $it est installé" } ?: "Un KaID est installé"} dans $app. Le remplacer y installe ${version?.let { "KaID $it" } ?: "ce KaID"} à la place, " +
+            "puis l'ouvre depuis là. Tes projets, ta clé et tes réglages sont conservés."
+    override val notNow = "Pas maintenant"
+    override val install = "Installer"
+    override val replace = "Remplacer"
+    override val installingTitle = "Installation de KaID"
+    override fun installingBody(app: String) = "Copie de KaID dans $app…"
+    override val installFailedTitle = "KaID n'a pas pu être installé"
+    override fun installNotKaid(path: String) = "$path n'est pas une copie de KaID : déplace-le ailleurs, puis installe KaID."
+    override fun installRunning(path: String) = "Un KaID s'exécute depuis $path : quitte-le, puis installe celui-ci."
+    override fun installCopyFailed(path: String, detail: String) = "KaID n'a pas pu être copié dans $path : $detail"
+    override fun installedIn(app: String) = "Installé dans $app."
+    override fun notInstalled(running: String) =
+        "Ce KaID s'exécute depuis $running, sans être installé : il ne se met pas à jour et n'est pas dans le menu des applications."
+    override val installKaid = "Installer KaID…"
+    override val replaceKaid = "Remplacer le KaID installé…"
+    override val uninstallKaid = "Désinstaller KaID…"
+    override val uninstallTitle = "Désinstaller KaID ?"
+    override fun uninstallBody(app: String, data: String?) =
+        "KaID se ferme, puis $app et son entrée du menu des applications sont supprimés. Tes projets, ta clé et tes réglages restent${data?.let { " (les réglages dans $it)" }.orEmpty()}."
+    override val uninstallConfirm = "Désinstaller"
+    override fun uninstallRunning(path: String) = "Un autre KaID s'exécute depuis $path : quitte-le, puis désinstalle KaID."
 }
 
 internal object English : Strings {
@@ -1272,7 +1330,8 @@ internal object English : Strings {
 
     override val settingsTitle = "Settings"
     override val apiKey = "API key"
-    override val apiKeyText = "KaID calls the Gemini API with this key. It is kept in " + if (onWindows) "the Windows Credential Manager." else "the system's keychain."
+    override val apiKeyText = "KaID calls the Gemini API with this key. It is kept in " +
+        if (onWindows) "the Windows Credential Manager." else if (onLinux) "the desktop's keyring." else "the system's keychain."
     override val geminiApiKey = "Gemini API key"
     override val newApiKey = "New API key"
     override val edit = "Edit"
@@ -1321,7 +1380,8 @@ internal object English : Strings {
     override val showKey = "Show the key"
     override val hideKey = "Hide the key"
     override val modelsWithKey = "Models available with this key"
-    override val keyStaysHere = "The key stays on this computer, in " + (if (onWindows) "the Windows Credential Manager" else "the system's keychain") +
+    override val keyStaysHere = "The key stays on this computer, in " +
+        (if (onWindows) "the Windows Credential Manager" else if (onLinux) "the desktop's keyring" else "the system's keychain") +
         ". You can change it later in the settings."
     override val getKey = "Get a key in Google AI Studio"
     override val start = "Start"
@@ -1379,6 +1439,36 @@ internal object English : Strings {
     override val updatesDisabled = "Updates are turned off by your organization."
     override fun downloadKaid(version: String) = "Download KaID $version"
     override fun restartToInstall(version: String) = "Restart KaID to install $version"
+
+    override val installation = "Installation"
+    override val installTitle = "Install KaID?"
+    override fun installBody(running: String, app: String) =
+        "This KaID runs from $running. Installing it copies it to $app, adds it to the applications menu and lets it update itself, then opens it " +
+            "from there. Your projects, your key and your settings are kept."
+    override val replaceTitle = "Replace the installed KaID?"
+    override fun replaceBody(installed: String?, version: String?, app: String) =
+        "${installed?.let { "KaID $it is" } ?: "A KaID is"} installed in $app. Replacing it installs ${version?.let { "KaID $it" } ?: "this KaID"} there instead, " +
+            "then opens it from there. Your projects, your key and your settings are kept."
+    override val notNow = "Not now"
+    override val install = "Install"
+    override val replace = "Replace"
+    override val installingTitle = "Installing KaID"
+    override fun installingBody(app: String) = "Copying KaID to $app…"
+    override val installFailedTitle = "Could not install KaID"
+    override fun installNotKaid(path: String) = "$path is not a copy of KaID: move it away, then install KaID."
+    override fun installRunning(path: String) = "A KaID runs from $path: quit it, then install this one."
+    override fun installCopyFailed(path: String, detail: String) = "KaID could not be copied to $path: $detail"
+    override fun installedIn(app: String) = "Installed in $app."
+    override fun notInstalled(running: String) =
+        "This KaID runs from $running and is not installed: it does not update itself and is not in the applications menu."
+    override val installKaid = "Install KaID…"
+    override val replaceKaid = "Replace the installed KaID…"
+    override val uninstallKaid = "Uninstall KaID…"
+    override val uninstallTitle = "Uninstall KaID?"
+    override fun uninstallBody(app: String, data: String?) =
+        "KaID quits, then $app and its entry in the applications menu are removed. Your projects, your key and your settings stay${data?.let { " (the settings in $it)" }.orEmpty()}."
+    override val uninstallConfirm = "Uninstall"
+    override fun uninstallRunning(path: String) = "Another KaID runs from $path: quit it, then uninstall KaID."
 }
 
 /** The texts of [language]. */

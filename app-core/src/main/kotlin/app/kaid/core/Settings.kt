@@ -96,7 +96,8 @@ public class AppStateFile(path: Path) {
 /**
  * Where KaID keeps what it writes.
  *
- * @param support The directory of the application's files (`~/Library/Application Support/KaID` on macOS).
+ * @param support The directory of the application's files (`~/Library/Application Support/KaID` on macOS, `%APPDATA%\KaID` on Windows,
+ * `~/.local/share/KaID` on Linux).
  * @param home The user's home, under which the projects are by default.
  * @param projects The default folder of the projects, when it is not under [home]: a tried KaID's keeps them in its own [support].
  */
@@ -129,7 +130,8 @@ public class KaidDirectories(public val support: Path, public val home: Path, pr
                 when {
                     "mac" in os -> home.resolve("Library").resolve("Application Support").resolve("KaID")
                     "win" in os -> Paths.get(System.getenv("APPDATA") ?: home.resolve("AppData").resolve("Roaming").toString()).resolve("KaID")
-                    else -> Paths.get(System.getenv("XDG_CONFIG_HOME") ?: home.resolve(".config").toString()).resolve("kaid")
+                    // As KaSH's and KaTTY's: next to the installed copy (`KaID-app`, see LinuxInstall.kt), apart from it.
+                    else -> Paths.get(System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotEmpty() } ?: home.resolve(".local").resolve("share").toString()).resolve("KaID")
                 }
             }
             return KaidDirectories(support, home)

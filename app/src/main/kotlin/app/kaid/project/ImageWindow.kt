@@ -1,5 +1,6 @@
 package app.kaid.project
 
+import app.kaid.ui.KaidTitleBar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +67,6 @@ import app.kaid.ui.rememberImage
 import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 import kotlin.math.pow
 
 /**
@@ -177,7 +177,7 @@ internal fun ImageWindow(ui: ProjectUi, image: Image, owner: java.awt.Window) {
         onPreviewKeyEvent = { event -> imageWindowKey(event, zoom, selection, image, actions, close) },
     ) {
         ModalTo(owner, window)
-        TitleBar {
+        KaidTitleBar {
             Text(imageTitle(selection, s), fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.Start).padding(start = 8.dp))
         }
         CompositionLocalProvider(LocalImageActions provides actions) {

@@ -19,6 +19,7 @@ plugins {
 
 // The system that builds: jpackage only packages for it, and some options and icons are its own.
 val buildsOnWindows = System.getProperty("os.name").startsWith("Windows")
+val buildsOnLinux = System.getProperty("os.name").startsWith("Linux")
 val buildsOnMac = System.getProperty("os.name").startsWith("Mac")
 
 buildConfig {
@@ -81,6 +82,11 @@ dependencies {
     implementation(libs.compose.runtime)
     implementation(libs.compose.ui)
 
+    // The desktop of Linux is asked through D-Bus, as KaSH and KaTTY ask it: its theme, its file chooser (the portals of freedesktop) and its file
+    // manager. The transport is the JDK's own Unix domain sockets, with no native library.
+    implementation(libs.dbus.java.core)
+    implementation(libs.dbus.java.transport.native.unixsocket)
+
     implementation(libs.jewel.decorated.window)
     implementation(libs.jewel.int.ui)
 
@@ -97,7 +103,7 @@ dependencies {
 }
 
 // The tests of macOS's updates, which call its programs (codesign, hdiutil, spctl, defaults, a finisher in sh) or take its paths, as KaSH's.
-val onlyOnMac = mapOf(
+val macUpdateTests = mapOf(
     "app.kaid.update.BundleSwapTest" to "macOS's renamex_np, and a finisher in sh",
     "app.kaid.update.ManagedPreferencesTest" to "the managed preferences of macOS (CFPreferences, defaults)",
     "app.kaid.update.RunningBundleTest" to "the paths of a bundle of macOS",
@@ -105,12 +111,22 @@ val onlyOnMac = mapOf(
     "app.kaid.update.UpdaterTest.aNewerVersionIsDownloadedAndInstalledOnQuit" to "a bundle of macOS swapped by renamex_np",
 )
 
+// The tests that do not run on Windows, and why: macOS's updates (Windows has its own, WindowsInstallationTest), and the installation and the
+// updates of Linux, as KaSH's.
+val notOnWindows = macUpdateTests + mapOf(
+    "app.kaid.update.LinuxInstallTest" to "the installation of Linux, its permissions, links and /bin/sh",
+    "app.kaid.update.LinuxUpdateTest" to "the updates of Linux, which unpack with tar and keep permissions and links",
+)
+
+// The tests that do not run on Linux: macOS's updates (Linux has its own, LinuxUpdateTest and LinuxInstallTest).
+val notOnLinux = macUpdateTests
+
 tasks.test {
     // The keychain is called through FFM, and Skia's natives are loaded: both are restricted.
     jvmArgs("--enable-native-access=ALL-UNNAMED")
-    if (!System.getProperty("os.name").startsWith("Mac")) {
-        filter { onlyOnMac.keys.forEach(::excludeTestsMatching) }
-    }
+    val os = System.getProperty("os.name")
+    if (os.startsWith("Windows")) filter { notOnWindows.keys.forEach(::excludeTestsMatching) }
+    if (os.startsWith("Linux")) filter { notOnLinux.keys.forEach(::excludeTestsMatching) }
 }
 
 // The icon of the application is the logo of the repository on a rounded square of this colour, the shape that macOS wants: since macOS 26 it puts
@@ -168,9 +184,33 @@ val windowsIcon = tasks.register<Exec>("windowsIcon") {
     commandLine(java, "-Djava.awt.headless=true", "make-ico.java", logo.absolutePath, ico.get().asFile.absolutePath)
 }
 
-// Each system's icon only: the one of macOS is made with its own tools, which Windows does not have.
+// The icon of the application that is packaged on Linux (the launcher's, and the one that the installation gives the menu entry) is the logo as it
+// is, as on Windows, in one PNG of 256 pixels (KaTTY's and KaSH's make-png.java).
+val linuxIconFile = layout.buildDirectory.file("icons/KaID.png")
+val linuxIcon = tasks.register<Exec>("linuxIcon") {
+    group = "build"
+    description = "Makes the Linux icon (KaID.png, 256 pixels) of the packaged application from the logo."
+    val logo = rootProject.file("logo.png")
+    inputs.file(logo)
+    inputs.file("make-png.java")
+    outputs.file(linuxIconFile)
+    // In a Java process of its own, without a screen, as `appIcon`.
+    val java = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(jvmToolchainVersion)
+        vendor = JvmVendorSpec.JETBRAINS
+    }.get().executablePath.asFile.absolutePath
+    commandLine(java, "-Djava.awt.headless=true", "make-png.java", logo.absolutePath, "256", linuxIconFile.get().asFile.absolutePath)
+}
+
+// Each system's icon only: the one of macOS is made with its own tools, which the others do not have.
 tasks.withType<AbstractJPackageTask>().configureEach {
-    dependsOn(if (buildsOnWindows) windowsIcon else macIcon)
+    dependsOn(
+        when {
+            buildsOnWindows -> windowsIcon
+            buildsOnLinux -> linuxIcon
+            else -> macIcon
+        },
+    )
 }
 
 // A JVM that gives back the memory it does not use: KaID holds big images while it decodes them, then little.
@@ -195,7 +235,7 @@ compose {
 
         nativeDistributions {
             // A disk image on macOS and an installer on Windows: each is made on its own system (`packageDistributionForCurrentOS`), for the
-            // processor that builds.
+            // processor that builds. Linux's archive is `packageTarGz`, of `createDistributable`.
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi)
             packageName = "KaID"
             // The project's: macOS does not accept a version whose first number is 0.
@@ -207,6 +247,10 @@ compose {
             // The Gemini API is called with java.net.http's HttpClient, which the runtime that Compose makes would not have; the others are what
             // `suggestRuntimeModules` finds in the libraries. HTTPS to the API was checked with these modules only (`--limit-modules`).
             modules("java.net.http", "jdk.unsupported", "java.instrument")
+            // D-Bus on Linux (dbus-java): the user's id for the bus's EXTERNAL authentication is jdk.security.auth's `UnixSystem`, and the
+            // credentials of the Unix domain socket are jdk.net's (KaTTY found them with jdeps). Without them the application could not talk to
+            // the desktop.
+            modules("jdk.security.auth", "jdk.net")
             windows {
                 // For the user who installs it, in their profile (`%LOCALAPPDATA%\KaID`): no administrator is needed, and it updates itself there.
                 perUserInstall = true
@@ -217,6 +261,11 @@ compose {
                 // not KaSH's: the same one would replace KaSH. `KAID_UPGRADE_CODE` of the updates is the same.
                 upgradeUuid = "ce154219-28ca-43ac-b09b-f299815e8101"
                 iconFile.set(layout.buildDirectory.file("icons/KaID.ico"))
+            }
+
+            linux {
+                // jpackage puts it in the application's folder (`lib/KaID.png`), where the installation takes it for the menu entry.
+                iconFile.set(linuxIconFile)
             }
 
             macOS {
@@ -579,4 +628,36 @@ val signMsi = tasks.register<SignWindowsFiles>("signMsi") {
     outputs.upToDateWhen { false }
     targets.from(layout.buildDirectory.file("compose/binaries/main/msi/KaID-${project.version}.msi"))
     signer()
+}
+
+// The archive of Linux, as KaSH's and KaTTY's: the folder of the application that createDistributable makes, in a folder named after the version
+// (two archives unpacked side by side are two folders), with the permissions of its files, which make its launcher and the runtime's helper
+// executable. The processor is the one that builds, which the runtime is for. The archive installs itself (LinuxInstall.kt) and is what the updates
+// of Linux download.
+val linuxArchitecture = when (val arch = System.getProperty("os.arch")) {
+    "aarch64", "arm64" -> "arm64"
+    "amd64", "x86_64" -> "x64"
+    else -> arch
+}
+tasks.register<Tar>("packageTarGz") {
+    group = "compose desktop"
+    description = "Packages the application that createDistributable makes in a tar.gz archive, for Linux."
+    // A value of the task, not of the script, which the configuration cache cannot keep.
+    val onLinux = buildsOnLinux
+    onlyIf("jpackage only makes the application of the system it runs on") { onLinux }
+    dependsOn("createDistributable")
+    // Gradle writes every file of an archive as 0644 by default: the launcher and the helpers would not run. What is executable in the folder is
+    // 0755 in the archive, the rest 0644, whatever the umask of the machine that builds.
+    eachFile {
+        val executable = file.canExecute()
+        permissions { unix(if (executable) "0755" else "0644") }
+    }
+    dirPermissions { unix("0755") }
+    from(layout.buildDirectory.dir("compose/binaries/main/app/KaID")) { into("KaID-${project.version}") }
+    archiveFileName = "KaID-${project.version}-linux-$linuxArchitecture.tar.gz"
+    destinationDirectory = layout.buildDirectory.dir("compose/binaries/main/tar")
+    compression = Compression.GZIP
+    // The archive of a build is the same bytes whatever the times of its files, in an order that does not depend on the file system.
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
 }

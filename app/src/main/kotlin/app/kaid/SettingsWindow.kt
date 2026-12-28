@@ -1,5 +1,6 @@
 package app.kaid
 
+import app.kaid.ui.KaidTitleBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,7 +58,6 @@ import app.kaid.ui.strings
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 import java.nio.file.Path
 
 /** The sections of the settings. */
@@ -81,7 +81,7 @@ internal fun SettingsWindow(app: KaidApp, dark: Boolean, updates: app.kaid.updat
             close
         },
     ) {
-        TitleBar { Text(s.settingsTitle, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.CenterHorizontally)) }
+        KaidTitleBar { Text(s.settingsTitle, fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.CenterHorizontally)) }
         SettingsContent(
             settings = appState.settings,
             key = key,
@@ -148,6 +148,8 @@ internal fun SettingsContent(
                     SettingsSection.Storage -> StorageSection(settings, projectsFolder, onChange)
                     SettingsSection.Updates -> {
                         SectionTitle(s.updates, s.versionText(BuildConfig.VERSION, BuildConfig.GIT_COMMIT))
+                        // On Linux, whether this copy is installed: only the installed one updates itself.
+                        InstallationSection(LocalInstall.current)
                         app.kaid.update.UpdatesSection(settings, updates, onChange)
                     }
                 }

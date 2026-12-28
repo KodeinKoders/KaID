@@ -7,9 +7,13 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import app.kaid.platform.linux.portalDarkAppearance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.jewel.intui.standalone.theme.darkThemeDefinition
@@ -127,20 +131,36 @@ internal fun KaidTheme(dark: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-/** Whether the system is dark now, read before the first window is drawn. */
-internal fun readSystemDark(): Boolean = try {
+/**
+ * Whether the system is dark now, read before the first window is drawn. On Linux, the settings portal says it (Skiko reads nothing there), asked
+ * for 2 s at most (KaSH's `readSystemDarkAtStart`).
+ */
+internal fun readSystemDarkAtStart(): Boolean {
+    if (onLinux) runBlocking { withTimeoutOrNull(2_000) { portalDarkAppearance().firstOrNull() } }?.let { return it }
+    return readSystemDark()
+}
+
+/** What Skiko says of the system's theme: macOS' and Windows' (dark when it cannot be read). */
+private fun readSystemDark(): Boolean = try {
     currentSystemTheme == SystemTheme.DARK
 } catch (_: Throwable) {
     true
 }
 
+private val onLinux = System.getProperty("os.name").startsWith("Linux")
+
 /**
  * Whether the system is dark, read again every second while [follow] is true. Compose's `isSystemInDarkTheme()` reads it only inside a window, and
- * the theme is decided outside the windows.
+ * the theme is decided outside the windows. On Linux, the settings portal says each change, and the theme is read every second only without it.
  */
 @Composable
 internal fun rememberSystemDark(follow: Boolean, initial: Boolean): State<Boolean> = produceState(initial, follow) {
     if (!follow) return@produceState
+    if (onLinux) {
+        var said = false
+        withContext(Dispatchers.IO) { portalDarkAppearance().collect { said = true; value = it } }
+        if (said) return@produceState
+    }
     while (true) {
         value = withContext(Dispatchers.IO) { readSystemDark() }
         delay(1_000)

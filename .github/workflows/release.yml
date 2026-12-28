@@ -1,7 +1,8 @@
 name: release
 
 # A disk image signed with the Developer ID of Kodein and notarized, with the application in it notarized too (`./gradlew :app:notarize`), and the
-# installers of Windows for x64 and ARM64, signed with KODEIN's certificate of Azure Artifact Signing, as KaTTY's and KaSH's release; not Linux yet.
+# installers of Windows for x64 and ARM64, signed with KODEIN's certificate of Azure Artifact Signing, and the archives of Linux for x64 and ARM64,
+# signed with minisign by the organization's key (LINUX_MINISIGN_KEY), as KaTTY's and KaSH's release.
 # A tag v* publishes them as a GitHub release, with latest.json, which says the latest version and where each is (the tag must be v and the version
 # of the build); a run started by hand only keeps them as artifacts of the run.
 # The job that builds and the one that publishes are apart, as in KaTTY's, so that the builds of other systems can come between them: a release
@@ -293,8 +294,91 @@ jobs:
           path: app/build/release/*
           if-no-files-found: error
 
+  linux:
+    strategy:
+      matrix:
+        include:
+          # Ubuntu 24.04 and its glibc (2.39): the oldest that the archive says it runs on (scripts/check-linux-archive.sh).
+          - runner: ubuntu-24.04
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          # The version is 1.0 and the number of commits before this one: a shallow clone would only count what it fetched.
+          fetch-depth: 0
+      # A display for the tests that draw (Xvfb), the EGL that Skiko loads (the ARM64 image lacks it), the fonts that the renders expect, a session
+      # bus with a keyring for LinuxSecretServiceTest (dbus, gnome-keyring, and gdbus to wait for it), and minisign, which signs the archive.
+      - name: Install what the tests and the signature need
+        run: sudo apt-get update && sudo apt-get install --yes xvfb libegl1 fonts-noto-core dbus gnome-keyring libglib2.0-bin minisign
+      - name: Set up JDK Temurin 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+      # In a bus of its own with a keyring of its own, so that the test of the Secret Service runs; on a display of its own.
+      - name: Build and test
+        run: scripts/with-test-keyring.sh xvfb-run --auto-servernum ./gradlew --stacktrace build
+        shell: bash
+      - name: Build the archive
+        run: ./gradlew --stacktrace :app:packageTarGz
+        shell: bash
+      # Its launcher and the JVM must be for the processor it is named after, its launcher and helper executable, and no library may ask for a glibc
+      # newer than Ubuntu 24.04's.
+      - name: Check the archive
+        run: scripts/check-linux-archive.sh app/build/compose/binaries/main/tar/*-linux-${{ matrix.arch }}.tar.gz ${{ matrix.arch }}
+        shell: bash
+      # What KaID checks before it updates itself from the archive, as KaSH's: Ed25519 over its BLAKE2b-512 (minisign's default for an Ed25519 key),
+      # with the name of the archive as the trusted comment, which KaID compares with the name it expects (KaSH's and KaTTY's archives, signed by the
+      # same key, are named otherwise). The key is the organization's secret, made by `minisign -G -E -W` (no password: minisign documents no other
+      # way to sign without a terminal), written to a file of the run only while it signs.
+      - name: Sign the archive
+        env:
+          LINUX_MINISIGN_KEY: ${{ secrets.LINUX_MINISIGN_KEY }}
+        run: |
+          if [[ -z "$LINUX_MINISIGN_KEY" ]]; then
+            echo "::error::No LINUX_MINISIGN_KEY: the repository has not been given access to the organization's secret"
+            exit 1
+          fi
+          archive="$(ls app/build/compose/binaries/main/tar/*-linux-${{ matrix.arch }}.tar.gz)"
+          name="$(basename "$archive")"
+          key="$RUNNER_TEMP/minisign.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$LINUX_MINISIGN_KEY" > "$key")
+          minisign -S -s "$key" -m "$archive" -t "$name" < /dev/null
+          rm -f "$key"
+          # With the public key that KaID pins: a secret key that is not its pair is seen here, not by the copies that would refuse the update.
+          public="$(sed -n 's/^public const val KAID_LINUX_SIGNING_KEY: String = "\(.*\)"$/\1/p' app-core/src/main/kotlin/app/kaid/core/Minisign.kt)"
+          if [[ -z "$public" ]]; then
+            echo "::error::The public key of KaID was not found in Minisign.kt"
+            exit 1
+          fi
+          minisign -V -P "$public" -m "$archive"
+          # KaID only takes the format that hashes the file first (ED); a minisign that signed in the legacy one (Ed) would pass the check above
+          # and be refused by every copy.
+          if [[ "$(sed -n 2p "$archive.minisig" | base64 -d | head -c 2)" != "ED" ]]; then
+            echo "::error::The signature is not in the format that KaID reads (Ed25519 over the BLAKE2b-512 of the file)"
+            exit 1
+          fi
+          mkdir -p app/build/release
+          cp "$archive" "$archive.minisig" app/build/release/
+          ls -l app/build/release
+        shell: bash
+      - name: Upload the archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: KaID-linux-${{ matrix.arch }}
+          path: app/build/release/*
+          if-no-files-found: error
+
   publish:
-    needs: [ macos, windows ]
+    needs: [ macos, windows, linux ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -312,6 +396,9 @@ jobs:
           ls -l
           version="$(jq -r .version latest.json)"
           expected=("KaID-$version.dmg" "KaID-$version-x64.msi" "KaID-$version-arm64.msi" latest.json)
+          for arch in x64 arm64; do
+            expected+=("KaID-$version-linux-$arch.tar.gz" "KaID-$version-linux-$arch.tar.gz.minisig")
+          done
           for file in "${expected[@]}"; do
             if [[ ! -f "$file" ]]; then
               echo "::error::$file is missing: the systems did not build the same version"
@@ -324,9 +411,9 @@ jobs:
             exit 1
           fi
         shell: bash
-      # The installers of Windows in the manifest, by processor, beside the disk image: where each is, its size and its SHA-256. KaID only installs
-      # what it checks itself, whatever this says.
-      - name: Add the installers to the manifest of the updates
+      # The installers of Windows and the archives of Linux in the manifest, by processor, beside the disk image: where each is, its size and its
+      # SHA-256, and the text of an archive's signature. KaID only installs what it checks itself, whatever this says.
+      - name: Add the installers and the archives to the manifest of the updates
         run: |
           cd release
           version="$(jq -r .version latest.json)"
@@ -335,8 +422,13 @@ jobs:
             jq -n --arg msi "$download/$1" --argjson size "$(wc -c < "$1" | tr -d ' ')" --arg sha256 "$(sha256sum "$1" | cut -d ' ' -f 1)" \
               '{msi: $msi, size: $size, sha256: $sha256}'
           }
+          archive() {
+            jq -n --arg tarball "$download/$1" --argjson size "$(wc -c < "$1" | tr -d ' ')" --arg sha256 "$(sha256sum "$1" | cut -d ' ' -f 1)" \
+              --rawfile minisig "$1.minisig" '{tarball: $tarball, size: $size, sha256: $sha256, minisig: $minisig}'
+          }
           jq --argjson x64 "$(installer "KaID-$version-x64.msi")" --argjson arm64 "$(installer "KaID-$version-arm64.msi")" \
-            '. + {windows: {x64: $x64, arm64: $arm64}}' latest.json > "$RUNNER_TEMP/latest.json"
+            --argjson linuxX64 "$(archive "KaID-$version-linux-x64.tar.gz")" --argjson linuxArm64 "$(archive "KaID-$version-linux-arm64.tar.gz")" \
+            '. + {windows: {x64: $x64, arm64: $arm64}, linux: {x64: $linuxX64, arm64: $linuxArm64}}' latest.json > "$RUNNER_TEMP/latest.json"
           mv "$RUNNER_TEMP/latest.json" latest.json
           cat latest.json
         shell: bash

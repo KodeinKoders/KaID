@@ -42,8 +42,7 @@ public class AppVersion private constructor(public val numbers: List<Int>) : Com
  * where its file is, how big it is and its SHA-256: the disk image of macOS at the top level (`dmg`, `size`, `sha256`, as the first versions read
  * it), the installers of Windows under `windows`, by processor (`{"x64": {"msi": …, "size": …, "sha256": …}, "arm64": …}`), and the archives of
  * Linux under `linux`, the same way, with the text of their signature of minisign (`{"x64": {"tarball": …, "size": …, "sha256": …, "minisig": …}}`).
- * The format is KaTTY's and KaSH's; KaID's release has the disk image of macOS and the installers of Windows, not Linux's archives for now. The
- * application reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of the release that is the latest, and which is not its REST
+ * The format is KaTTY's and KaSH's. The application reads it at `releases/latest/download/latest.json`, which GitHub sends to the file of the release that is the latest, and which is not its REST
  * API (no limit of requests for an address). [parseManifest] gives what it says for one [UpdateTarget].
  */
 public data class UpdateManifest(

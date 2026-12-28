@@ -1,5 +1,6 @@
 package app.kaid
 
+import app.kaid.ui.KaidTitleBar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +48,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.window.DecoratedWindow
-import org.jetbrains.jewel.window.TitleBar
 
 /** Where Google gives keys. */
 internal const val AI_STUDIO_KEYS = "https://aistudio.google.com/apikey"
@@ -109,7 +109,7 @@ internal fun WelcomeWindow(app: KaidApp, onStart: () -> Unit, onClose: () -> Uni
     val s = strings
     val state = rememberWindowState(position = WindowPosition(Alignment.Center), size = DpSize(760.dp, 600.dp))
     DecoratedWindow(onCloseRequest = onClose, title = "KaID", icon = remember { AppIcon.painter() }, state = state, resizable = false) {
-        TitleBar { Text("KaID", fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.CenterHorizontally)) }
+        KaidTitleBar { Text("KaID", fontWeight = FontWeight.Medium, modifier = Modifier.align(Alignment.CenterHorizontally)) }
         WelcomeContent(app.key.value.orEmpty(), app.client, onStart = { key ->
             app.saveKey(key)
             onStart()

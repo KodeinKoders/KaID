@@ -39,6 +39,7 @@ public interface SecretStore {
                 when {
                     "mac" in os -> return MacKeychain()
                     "win" in os -> return WindowsCredentials()
+                    "linux" in os -> return LinuxSecretService()
                 }
             } catch (e: Throwable) {
                 LoggerFactory.getLogger(SecretStore::class.java).error("Cannot reach the keychain: the API key is kept until KaID quits", e)
@@ -294,5 +295,130 @@ internal class WindowsCredentials(private val target: String = "KaID/gemini-api-
         const val CRED_TYPE_GENERIC = 1
         const val CRED_PERSIST_LOCAL_MACHINE = 2
         const val ERROR_NOT_FOUND = 1168
+    }
+}
+
+/**
+ * The keyring of the Linux desktop, through the Secret Service of freedesktop.org (GNOME Keyring, KWallet, KeePassXC…), asked by libsecret, whose
+ * `secret_password_*_sync` functions are called with FFM: a password of the default collection (the login keyring), labelled `KaID`, found by its
+ * schema `app.kaid.ApiKey` and its attribute `account` (`gemini-api-key`). Neither KaSH nor KaTTY keeps a secret: this one is KaID's own.
+ *
+ * libsecret talks to the service over the session bus, and asks the desktop to unlock the collection when it is locked (a dialog of the desktop,
+ * which the call waits for). Without libsecret, the store cannot be made, and [SecretStore.ofSystem] keeps the key in memory; without a service, each
+ * call fails with libsecret's message. [collection] is where the key is written, the default one (null) for KaID; a test writes in `session`, which
+ * the service keeps in memory and never asks about (the default one of a keyring just made asks the desktop for a password).
+ */
+internal class LinuxSecretService(
+    private val schemaName: String = "app.kaid.ApiKey",
+    private val account: String = "gemini-api-key",
+    private val collection: String? = null,
+) : SecretStore {
+    private val linker = Linker.nativeLinker()
+    private val libsecret = SymbolLookup.libraryLookup("libsecret-1.so.0", Arena.global())
+    private val glib = SymbolLookup.libraryLookup("libglib-2.0.so.0", Arena.global())
+
+    private val int = ValueLayout.JAVA_INT
+    private val address = ValueLayout.ADDRESS
+
+    private fun function(lookup: SymbolLookup, name: String, descriptor: FunctionDescriptor, vararg options: Linker.Option): MethodHandle =
+        linker.downcallHandle(lookup.find(name).orElseThrow { UnsatisfiedLinkError(name) }, descriptor, *options)
+
+    // The functions end with the pairs of attributes' names and values, then NULL: variadic arguments, which FFM has to be told of.
+    private val store = function(
+        libsecret, "secret_password_store_sync",
+        FunctionDescriptor.of(int, address, address, address, address, address, address, address, address, address),
+        Linker.Option.firstVariadicArg(6),
+    )
+    private val lookup = function(
+        libsecret, "secret_password_lookup_sync",
+        FunctionDescriptor.of(address, address, address, address, address, address, address),
+        Linker.Option.firstVariadicArg(3),
+    )
+    private val clear = function(
+        libsecret, "secret_password_clear_sync",
+        FunctionDescriptor.of(int, address, address, address, address, address, address),
+        Linker.Option.firstVariadicArg(3),
+    )
+    private val passwordFree = function(libsecret, "secret_password_free", FunctionDescriptor.ofVoid(address))
+    private val errorFree = function(glib, "g_error_free", FunctionDescriptor.ofVoid(address))
+
+    /** `SecretSchemaAttribute`: a name and its type. */
+    private val attribute: StructLayout = MemoryLayout.structLayout(address.withName("name"), int.withName("type"), MemoryLayout.paddingLayout(4))
+
+    /** `SecretSchema` of 64-bit Linux: its name, flags, 32 attributes (the first ones used, then a null name), and what libsecret keeps for itself. */
+    private val schemaLayout: StructLayout = MemoryLayout.structLayout(
+        address.withName("name"),
+        int.withName("flags"),
+        MemoryLayout.paddingLayout(4),
+        MemoryLayout.sequenceLayout(32, attribute).withName("attributes"),
+        int.withName("reserved"),
+        MemoryLayout.paddingLayout(4),
+        MemoryLayout.sequenceLayout(7, address).withName("reserved1to7"),
+    )
+
+    /** The schema, made once and kept as long as the process (libsecret may keep its address). */
+    private val schema: MemorySegment = Arena.global().let { arena ->
+        arena.allocate(schemaLayout).apply {
+            set(address, 0, arena.allocateFrom(schemaName))
+            set(int, 8, SECRET_SCHEMA_NONE)
+            val attributes = schemaLayout.byteOffset(MemoryLayout.PathElement.groupElement("attributes"))
+            set(address, attributes, arena.allocateFrom(ATTRIBUTE))
+            set(int, attributes + 8, SECRET_SCHEMA_ATTRIBUTE_STRING)
+        }
+    }
+
+    /** Throws the `GError` that a call left in [error], freed, when it left one. */
+    private fun throwIfError(error: MemorySegment, call: String) {
+        val found = error.get(address, 0)
+        if (found == MemorySegment.NULL) return
+        // `GError`: a quark and a code (two 32-bit integers), then the message.
+        val message = found.reinterpret(16).get(address, 8).reinterpret(Long.MAX_VALUE).getString(0)
+        errorFree.invokeWithArguments(found)
+        error("$call: $message")
+    }
+
+    @Synchronized
+    override fun read(): String? = Arena.ofConfined().use { arena ->
+        val error = arena.allocate(address)
+        val password = lookup.invokeWithArguments(
+            schema, MemorySegment.NULL, error, arena.allocateFrom(ATTRIBUTE), arena.allocateFrom(account), MemorySegment.NULL,
+        ) as MemorySegment
+        throwIfError(error, "secret_password_lookup_sync")
+        if (password == MemorySegment.NULL) return null
+        try {
+            password.reinterpret(Long.MAX_VALUE).getString(0).takeIf { it.isNotEmpty() }
+        } finally {
+            passwordFree.invokeWithArguments(password)
+        }
+    }
+
+    @Synchronized
+    override fun write(key: String) {
+        Arena.ofConfined().use { arena ->
+            val error = arena.allocate(address)
+            val where = collection?.let(arena::allocateFrom) ?: MemorySegment.NULL
+            val ok = store.invokeWithArguments(
+                schema, where, arena.allocateFrom("KaID"), arena.allocateFrom(key), MemorySegment.NULL, error,
+                arena.allocateFrom(ATTRIBUTE), arena.allocateFrom(account), MemorySegment.NULL,
+            ) as Int
+            throwIfError(error, "Cannot write the key in the keyring")
+            check(ok != 0) { "Cannot write the key in the keyring" }
+        }
+    }
+
+    @Synchronized
+    override fun delete() {
+        Arena.ofConfined().use { arena ->
+            val error = arena.allocate(address)
+            // False without an error when there was nothing to delete.
+            clear.invokeWithArguments(schema, MemorySegment.NULL, error, arena.allocateFrom(ATTRIBUTE), arena.allocateFrom(account), MemorySegment.NULL)
+            throwIfError(error, "Cannot delete the key from the keyring")
+        }
+    }
+
+    private companion object {
+        const val ATTRIBUTE = "account"
+        const val SECRET_SCHEMA_NONE = 0
+        const val SECRET_SCHEMA_ATTRIBUTE_STRING = 0
     }
 }

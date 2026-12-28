@@ -18,6 +18,14 @@ tasks.test {
     // KAID_LIVE_TESTS=1 runs the tests that call the real Gemini API, with the key of `.nano-banana-test.env` (paid calls: never by default).
     inputs.property("liveTests", providers.environmentVariable("KAID_LIVE_TESTS").orElse(""))
     environment("KAID_TEST_ENV_FILE", rootProject.file(".nano-banana-test.env").absolutePath)
+    // KAID_SECRET_SERVICE_TESTS=1 runs the test of the Secret Service of Linux, on the session bus that DBUS_SESSION_BUS_ADDRESS says (a bus of its
+    // own, with a keyring of its own: see AGENTS.md). Both are given as they are now: the configuration cache would give the test the environment of
+    // the run that made it, and a bus of an earlier run is gone.
+    for (variable in listOf("KAID_SECRET_SERVICE_TESTS", "DBUS_SESSION_BUS_ADDRESS")) {
+        val value = providers.environmentVariable(variable).orElse("")
+        inputs.property(variable, value)
+        environment(variable, value.get())
+    }
 }
 
 dependencies {
