@@ -14,7 +14,7 @@ KaID calls the Gemini API with *your own key*, which stays in the keychain of yo
 It *collects nothing about you*: no telemetry, no account, no server of its own.
 Your images are plain PNG files in a folder of your disk, with a `project.json` that says how they are related.
 
-KaID runs on macOS (Apple silicon) and on Windows (tried on ARM64; the release builds and tests x64 too, which nobody ran yet).
+KaID runs on macOS (Apple silicon), on Windows and on Linux (both tried on ARM64; the release builds and tests x64 too, which nobody ran yet).
 Its code is portable (the keychain is called through FFM, as the rest of the platform), but Linux is not packaged yet.
 
 toc::[]
@@ -85,7 +85,8 @@ A call that is limited by the API waits and tries again by itself.
 
 The project's actions are in the menu of its name, in the title bar: recent projects, the projects of the folder, *New…* (⌘N), *Open…* (⌘O) and *Rename*.
 KaID has no menu bar of its own, and opens again the projects that were open when it quit.
-On Windows, the shortcuts are Ctrl's where macOS has ⌘ (Ctrl+N, Ctrl+Entrée, Ctrl-click), the key is kept in the Credential Manager, and About is at the bottom of the settings.
+On Windows and Linux, the shortcuts are Ctrl's where macOS has ⌘ (Ctrl+N, Ctrl+Entrée, Ctrl-click), and About is at the bottom of the settings.
+The key is kept in the Credential Manager on Windows, and in the desktop's keyring on Linux (GNOME Keyring, KWallet, or any Secret Service).
 
 
 == Installing
@@ -93,7 +94,8 @@ On Windows, the shortcuts are Ctrl's where macOS has ⌘ (Ctrl+N, Ctrl+Entrée, 
 The releases of KaID are on https://github.com/KodeinKoders/KaID/releases[GitHub]:
 
 * for the Macs with Apple silicon, a disk image signed by Kodein and notarized by Apple: open it and drag KaID into your Applications;
-* for Windows on x64 and ARM64 (from the first release that has them), an installer signed by Kodein, which installs KaID for you alone, without administrator rights, with an entry in the Start menu.
+* for Windows on x64 and ARM64 (from the first release that has them), an installer signed by Kodein, which installs KaID for you alone, without administrator rights, with an entry in the Start menu;
+* for Linux on x64 and ARM64 (from the first release that has them; the ARM64 one asks for glibc 2.28 or later), an archive signed by Kodein with minisign: unpack it and run `bin/KaID`, which offers to install itself in `~/.local/share/KaID-app`, with an entry in the applications menu.
 
 It then updates itself, as KaSH and KaTTY do: it only installs a version signed by Kodein (and notarized by Apple on macOS), and a button of the title bar restarts it on a version that is ready.
 On macOS, an organization can impose the updates with a configuration profile of the domain `app.kaid` (`UpdatesDisabled`, `UpdateCheck`, `UpdateAction`, `UpdateFeedURL`).
@@ -111,6 +113,7 @@ It refuses to replace a KaID that runs from its destination.
 The bundle is signed ad hoc by the build, and is not notarized: it opens on the Mac that built it.
 
 On Windows, `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` builds the installer and installs it for you, in `%LOCALAPPDATA%\KaID`.
+On Linux, `./gradlew :app:packageTarGz` builds the archive in `app/build/compose/binaries/main/tar`, which installs itself as a release's does.
 
 
 == Building
