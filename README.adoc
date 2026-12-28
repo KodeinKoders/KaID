@@ -14,7 +14,7 @@ KaID calls the Gemini API with *your own key*, which stays in the keychain of yo
 It *collects nothing about you*: no telemetry, no account, no server of its own.
 Your images are plain PNG files in a folder of your disk, with a `project.json` that says how they are related.
 
-KaID runs on macOS (Apple silicon) and on Windows (tried on ARM64; the release builds x64 too, which nobody ran yet).
+KaID runs on macOS (Apple silicon) and on Windows (tried on ARM64; the release builds and tests x64 too, which nobody ran yet).
 Its code is portable (the keychain is called through FFM, as the rest of the platform), but Linux is not packaged yet.
 
 toc::[]
