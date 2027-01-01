@@ -20,6 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +71,10 @@ import org.jetbrains.jewel.ui.component.VerticallyScrollableContainer
 /** A row of the tree: a node, at its depth. */
 internal data class TreeRow(val node: Node, val depth: Int, val hasChildren: Boolean)
 
-/** The rows of the tree, depth first: the roots in their order, each followed by its children when it is [expanded]. */
+/**
+ * The rows of the tree, depth first: the tops of the trees in their order (the roots, and the strips that start from a file), each followed by its
+ * children when it is [expanded].
+ */
 internal fun treeRows(project: Project, expanded: Set<NodeId>): List<TreeRow> {
     val rows = ArrayList<TreeRow>()
     fun add(node: Node, depth: Int) {
@@ -76,7 +82,7 @@ internal fun treeRows(project: Project, expanded: Set<NodeId>): List<TreeRow> {
         rows += TreeRow(node, depth, children.isNotEmpty())
         if (node.id in expanded) children.forEach { add(it, depth + 1) }
     }
-    project.roots.forEach { add(it, 0) }
+    project.tops.forEach { add(it, 0) }
     return rows
 }
 
@@ -89,7 +95,8 @@ internal fun originNumber(project: Project, node: Node): Int? {
 }
 
 /**
- * The left panel: the project's name and the button of a new discussion, the tree of the nodes, and the counts at the bottom. A right click on a
+ * The left panel: the project's name, the buttons of a new discussion and of a new strip from an image file ([ProjectUi.importImages]), the tree
+ * of the nodes, and the counts at the bottom. A right click on a
  * row opens the node's menu ([nodeMenu]); F2 renames the selected node, ⌫ deletes it. ⌘-click and ⇧-click choose several nodes
  * ([ProjectUi.marked]), whose menu ([nodesMenu]) exports or deletes them all.
  */
@@ -107,6 +114,8 @@ internal fun TreePanel(
     Column(modifier.fillMaxHeight().background(colors.panel)) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 15.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(projectName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            val scope = rememberCoroutineScope()
+            IconButton(Icons.Picture, s.stripFromImage, onClick = { importImages(ui, scope) })
             IconButton(Icons.Plus, s.newDiscussion, onClick = { ui.startNewDiscussion() })
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
@@ -237,9 +246,11 @@ private fun TreeRowView(project: Project, row: TreeRow, order: List<NodeId>, ui:
                 val sub = if (node.isRoot) {
                     listOf(s.prompts(node.turns.size), s.images(node.rootImages.size), ImageModels.known(node.model).short)
                 } else {
+                    // A strip that starts from a file says the model of its first image that a model made, none before.
+                    val model = if (node.frames.firstOrNull()?.operation == app.kaid.core.Operation.Import) node.frames.getOrNull(1)?.params?.model else node.model
                     listOfNotNull(
                         if (node.frames.size == 1) s.operation(node.frames.first().operation) else s.images(node.frames.size),
-                        ImageModels.known(node.model).short,
+                        model?.let { ImageModels.known(it).short },
                         originNumber(project, node)?.let { s.fromImage(it) },
                     )
                 }
@@ -336,4 +347,10 @@ internal fun nodeMenu(project: Project, node: Node, actions: NodeActions, s: app
         divider()
         action(if (node.isRoot) s.deleteDiscussion else s.deleteNode, "⌫", danger = true) { actions.delete(node.id) }
     }
+}
+
+/** Asks for image files in the system's dialog and starts a strip from each ([ProjectUi.importImages]). */
+internal fun importImages(ui: ProjectUi, scope: CoroutineScope) {
+    val chosen = chooseFiles(ui.strings.chooseImages)
+    if (chosen.isNotEmpty()) scope.launch { ui.importImages(chosen) }
 }

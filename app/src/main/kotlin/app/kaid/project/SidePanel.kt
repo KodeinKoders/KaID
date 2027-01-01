@@ -398,7 +398,8 @@ private fun InfoTab(project: Project, selection: Resolved?, ui: ProjectUi) {
     }
     val rows = listOfNotNull(
         s.type to s.operation(frame?.operation ?: app.kaid.core.Operation.Generation),
-        s.model to ImageModels.known(params.model).label,
+        // An image that the user brought was made by no model: its file says where it comes from.
+        if (frame?.operation == app.kaid.core.Operation.Import) s.importedFile to frame.title else s.model to ImageModels.known(params.model).label,
         s.format to params.aspectRatio,
         s.size to "${image.width} × ${image.height}",
         s.context to when {

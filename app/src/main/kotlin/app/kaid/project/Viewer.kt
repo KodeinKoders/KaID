@@ -126,10 +126,14 @@ internal fun Viewer(
         if (selection == null) {
             Box(Modifier.weight(1f).fillMaxWidth().background(colors.stage), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    val empty = project.roots.isEmpty() && !ui.drafting
+                    val empty = project.tops.isEmpty() && !ui.drafting
                     Text(if (empty) strings.noDiscussion else strings.newDiscussion, color = colors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                     Spacer(Modifier.height(6.dp))
                     Text(if (empty) strings.noDiscussionHint else strings.newDiscussionHint, color = colors.muted)
+                    // Or a strip that starts from an image of the user's, rather than from a prompt.
+                    Spacer(Modifier.height(16.dp))
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    app.kaid.ui.KaidButton(strings.stripFromImageButton, onClick = { importImages(ui, scope) })
                 }
             }
             return@Column
@@ -234,8 +238,12 @@ internal fun ActionBar(project: Project, selection: Resolved, ui: ProjectUi, act
         Spacer(Modifier.weight(1f))
         val shown = image ?: node.rootImages.lastOrNull()
         val params = shown?.params ?: selection.frame?.params ?: shown?.let { selection.turnOf(it) }?.params ?: ui.params
+        // An image that the user brought was made by no model: its size in pixels, rather than the panel's size and model that it took.
+        val imported = selection.frame?.operation == app.kaid.core.Operation.Import && shown != null
         Text(
-            listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.known(params.model).label).joinToString(" · "),
+            if (imported) "${params.aspectRatio} · ${shown.width} × ${shown.height}" else {
+                listOfNotNull(params.aspectRatio, params.imageSize, ImageModels.known(params.model).label).joinToString(" · ")
+            },
             color = colors.muted,
             fontSize = 12.sp,
         )

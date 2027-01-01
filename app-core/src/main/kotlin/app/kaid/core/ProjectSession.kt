@@ -355,6 +355,22 @@ public class ProjectSession(
         }
     }
 
+    /**
+     * Starts a new strip, with no parent, from the image file [source] ([Project.addImportedStrip]), copied into the project off the UI thread
+     * ([ProjectStore.importImage]); [params] gives the parameters that the panel shows for it from its width and height. Returns the strip.
+     *
+     * @throws NotAnImage when the file is not an image that KaID reads.
+     */
+    public suspend fun importImage(source: java.nio.file.Path, convert: (ByteArray) -> ByteArray? = { null }, params: (Int, Int) -> Params): NodeId {
+        val imported = withContext(Dispatchers.IO) { store.importImage(source, convert) }
+        val now = System.currentTimeMillis()
+        val image = Image(id = ImageId.random(), file = imported.file, width = imported.width, height = imported.height, createdAt = now)
+        val title = source.fileName.toString().substringBeforeLast('.').ifBlank { source.fileName.toString() }
+        var id: NodeId? = null
+        update { project -> project.addImportedStrip(image, title, params(imported.width, imported.height), now).also { id = it.second }.first }
+        return id!!
+    }
+
     /** Writes [bytes] (a mask, an image that the user brought) in the project's folder, off the UI thread, and returns its name. */
     public suspend fun writeFile(bytes: ByteArray, extension: String = "png"): String = withContext(Dispatchers.IO) { store.writeImage(bytes, extension) }
 

@@ -46,6 +46,11 @@ internal interface Strings {
     val noDiscussion: String
     val noDiscussionHint: String
     fun operation(operation: Operation): String
+    val stripFromImage: String
+    val stripFromImageButton: String
+    val chooseImages: String
+    fun notImages(names: List<String>): String
+    val importedFile: String
 
     // The viewer.
     val actionsOnImage: String
@@ -509,7 +514,13 @@ internal object French : Strings {
     override fun strips(count: Int) = plural(count, "bande", "bandes", true)
     override fun fromImage(number: Int) = "↳ image $number"
     override val noDiscussion = "Aucune discussion"
-    override val noDiscussionHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous."
+    override val noDiscussionHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous. Pour partir d'une image à toi, ouvre-la dans une nouvelle bande."
+    override val stripFromImage = "Nouvelle bande depuis une image…"
+    override val stripFromImageButton = "Partir d'une image…"
+    override val chooseImages = "Choisis les images des nouvelles bandes"
+    override fun notImages(names: List<String>) =
+        if (names.size == 1) "${names.single()} n'est pas une image que KaID sait lire." else "Ce ne sont pas des images que KaID sait lire : ${names.joinToString()}."
+    override val importedFile = "Fichier"
     override fun operation(operation: Operation) = when (operation) {
         Operation.Generation -> "Génération"
         Operation.Variation -> "Variation"
@@ -518,7 +529,7 @@ internal object French : Strings {
         Operation.Segmentation -> "Segmentation"
         Operation.Upscaling -> "Upscaling"
         Operation.Outpaint -> "Extension du cadre"
-        Operation.Import -> "Import"
+        Operation.Import -> "Image importée"
     }
 
     override val actionsOnImage = "Actions sur cette image"
@@ -1011,7 +1022,13 @@ internal object English : Strings {
     override fun strips(count: Int) = plural(count, "strip", "strips", false)
     override fun fromImage(number: Int) = "↳ image $number"
     override val noDiscussion = "No discussion"
-    override val noDiscussionHint = "Start a discussion with the + button, or write a prompt below."
+    override val noDiscussionHint = "Start a discussion with the + button, or write a prompt below. To start from an image of yours, open it in a new strip."
+    override val stripFromImage = "New strip from an image…"
+    override val stripFromImageButton = "Start from an image…"
+    override val chooseImages = "Choose the images of the new strips"
+    override fun notImages(names: List<String>) =
+        if (names.size == 1) "${names.single()} is not an image that KaID reads." else "These are not images that KaID reads: ${names.joinToString()}."
+    override val importedFile = "File"
     override fun operation(operation: Operation) = when (operation) {
         Operation.Generation -> "Generation"
         Operation.Variation -> "Variation"
@@ -1020,7 +1037,7 @@ internal object English : Strings {
         Operation.Segmentation -> "Segmentation"
         Operation.Upscaling -> "Upscaling"
         Operation.Outpaint -> "Frame extension"
-        Operation.Import -> "Import"
+        Operation.Import -> "Imported image"
     }
 
     override val actionsOnImage = "Actions on this image"

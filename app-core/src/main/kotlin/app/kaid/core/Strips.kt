@@ -4,7 +4,8 @@ package app.kaid.core
  * What happens to the tree when an action starts from an image, which the composer's button says before the user runs it.
  *
  * The rules (the spec's section on strips): a node other than a root is a strip, a sequence of images; only its last image has children, and it
- * has none or at least two (one would be a strip in disguise). A root is a conversation, whose images can each have any number of children.
+ * has none or at least two (one would be a strip in disguise). A root is a conversation, whose images can each have any number of children. A strip
+ * has no parent when it starts from an image that the user brought ([addImportedStrip]): it is then the top of its tree, as a root.
  */
 public enum class Continuation {
     /** A new prompt of a root, from nothing: a turn more, no node. */
@@ -151,6 +152,17 @@ public fun Project.addTurn(root: NodeId, turn: Turn): Project {
 public fun Project.addDiscussion(turn: Turn, now: Long = System.currentTimeMillis()): Pair<Project, NodeId> {
     val root = Node(id = NodeId.random(), kind = NodeKind.Root, model = turn.params.model, turns = listOf(turn), createdAt = now)
     return copy(nodes = nodes + root) to root.id
+}
+
+/**
+ * Adds a new strip, after the others, with no parent, that starts from [image]: an image that the user brought from a file, which no call made
+ * (its frame has no prompt and no call, and the image no signature: the calls from it send it as the user's). [params] are those that the panel
+ * shows for it. Returns the project and the strip's id.
+ */
+public fun Project.addImportedStrip(image: Image, title: String, params: Params, now: Long = System.currentTimeMillis()): Pair<Project, NodeId> {
+    val frame = Frame(id = StepId.random(), operation = Operation.Import, title = title, prompt = "", params = params, versions = listOf(image), createdAt = now)
+    val strip = Node(id = NodeId.random(), kind = NodeKind.Strip, model = params.model, frames = listOf(frame), createdAt = now)
+    return copy(nodes = nodes + strip) to strip.id
 }
 
 /**

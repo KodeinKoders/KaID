@@ -384,6 +384,47 @@ internal class ProjectUi(val session: ProjectSession) {
     }
 
     /**
+     * Starts a new strip, with no parent, from each image file of [paths] (the user's choice: an image of theirs to change, enlarge, cut out…),
+     * and selects the last one; says which files are not images that KaID reads. Each strip takes the panel's parameters, at the format and the
+     * size of its image ([importParams]).
+     */
+    suspend fun importImages(paths: List<java.nio.file.Path>) {
+        var last: NodeId? = null
+        val refused = ArrayList<String>()
+        for (path in paths) {
+            try {
+                last = session.importImage(path, ::decodedAsPng) { width, height -> importParams(width, height) }
+            } catch (_: app.kaid.core.NotAnImage) {
+                refused += path.fileName.toString()
+            } catch (e: java.io.IOException) {
+                logger.warn("Cannot import {}", path, e)
+                refused += path.fileName.toString()
+            }
+        }
+        last?.let { id ->
+            select(id)
+            resolve(session.project.value)?.let(::takeParamsOf)
+        }
+        if (refused.isNotEmpty()) toast = strings.notImages(refused)
+    }
+
+    /**
+     * The parameters that the panel shows for an image of [width] × [height] that the user brought: the panel's, without the files of the prompt
+     * being written, at the format of its pixels and the size of its longer side.
+     */
+    internal fun importParams(width: Int, height: Int): Params {
+        val model = ImageModels.of(params.model)
+        val longer = maxOf(width, height)
+        val size = when {
+            longer <= 1536 -> "1K"
+            longer <= 3072 -> "2K"
+            else -> "4K"
+        }
+        val format = formatOf(width, height, listOf(customFormat))
+        return params.copy(files = emptyList(), imageSize = size, aspectRatio = format).forModel(model)
+    }
+
+    /**
      * Starts a new discussion where the project's are shown ("+"): nothing is selected, the panel takes the parameters of [newDiscussionParams],
      * and the composer takes the focus.
      */
@@ -414,7 +455,7 @@ internal class ProjectUi(val session: ProjectSession) {
             }
             return
         }
-        node = project.roots.firstOrNull()?.id
+        node = project.tops.firstOrNull()?.id
         frame = null
         version = null
         rootImage = null
@@ -615,3 +656,15 @@ internal data class OutpaintSetup(
 }
 
 private fun Double.roundToIntSafely(): Int = if (this.isNaN()) 0 else kotlin.math.round(this).coerceIn(0.0, 1e6).toInt()
+
+private val logger = org.slf4j.LoggerFactory.getLogger(ProjectUi::class.java)
+
+/** The PNG of the image [bytes] that ImageIO does not read (a WebP), as Skia decodes it; null when Skia does not read it either. */
+internal fun decodedAsPng(bytes: ByteArray): ByteArray? = runCatching {
+    val image = org.jetbrains.skia.Image.makeFromEncoded(bytes)
+    try {
+        image.encodeToData(org.jetbrains.skia.EncodedImageFormat.PNG)?.bytes
+    } finally {
+        image.close()
+    }
+}.getOrNull()

@@ -289,4 +289,72 @@ class StripsTest {
         assertEquals(2, whole.children(wholeCopy).size)
         whole.checkRules()
     }
+
+    /** A strip with no parent, from an image that the user brought, and its project. */
+    private fun imported(project: Project = Project()): Pair<Project, NodeId> =
+        project.addImportedStrip(image(), "photo", Params(aspectRatio = "4:3"))
+
+    @Test
+    fun aStripFromAFileHasNoParentAndIsTheTopOfItsTree() {
+        val (withRoot, root) = discussion()
+        val (project, strip) = imported(withRoot)
+        val node = project.node(strip)
+        assertNull(node.parent)
+        assertEquals(NodeKind.Strip, node.kind)
+        assertEquals(Operation.Import, node.frames.single().operation)
+        assertEquals("", node.frames.single().prompt)
+        assertEquals("photo", node.displayName)
+        // After the discussion, a top of its own, not a discussion.
+        assertEquals(listOf(root.id, strip), project.tops.map { it.id })
+        assertEquals(listOf(root.id), project.roots.map { it.id })
+        assertEquals(ProjectCounts(discussions = 1, strips = 1, images = 4), project.counts())
+        assertEquals(strip, project.rootOf(strip).id)
+    }
+
+    @Test
+    fun aStripFromAFileGoesOnAsAnyStrip() {
+        val (project, strip) = imported()
+        val photo = project.node(strip).frames.single().shown!!
+        // A variation of the image is added to the strip.
+        assertEquals(Continuation.Append, project.continuation(strip, photo.id))
+        val (appended, first) = project.place(strip, photo.id, listOf(frame("night")))
+        assertEquals(strip, first.targets.single().node)
+        assertEquals(2, appended.node(strip).frames.size)
+        // From the photo again: the strip is cut after it, and both go on as its children.
+        assertEquals(Continuation.Cut, appended.continuation(strip, photo.id))
+        val (cut, second) = appended.place(strip, photo.id, listOf(frame("day")))
+        val children = cut.children(strip)
+        assertEquals(2, children.size)
+        assertEquals(strip, cut.node(second.targets.single().node).parent)
+        assertEquals(listOf(strip), cut.tops.map { it.id })
+        cut.checkRules()
+        // Deleting one child joins the other to the strip, which stays without a parent.
+        val joined = cut.deleteNode(second.targets.single().node)
+        assertEquals(2, joined.node(strip).frames.size)
+        assertNull(joined.node(strip).parent)
+        joined.checkRules()
+    }
+
+    @Test
+    fun aStripFromAFileIsDuplicatedAndDeletedAsATop() {
+        val (project, strip) = imported()
+        val (copied, copy) = project.duplicate(strip, { "$it copy" })
+        assertNull(copied.node(copy).parent)
+        assertEquals(listOf(strip, copy), copied.tops.map { it.id })
+        val deleted = copied.deleteNode(strip)
+        assertEquals(listOf(copy), deleted.tops.map { it.id })
+        // Its first frame is the strip: deleting from it deletes the strip.
+        assertTrue(deleted.deleteFrom(copy, 0).nodes.isEmpty())
+    }
+
+    @Test
+    fun theContextOfAStripFromAFileStartsFromItsImage() {
+        val (project, strip) = imported()
+        val photo = project.node(strip).frames.single().shown!!
+        val (appended, _) = project.place(strip, photo.id, listOf(frame("night")))
+        val night = appended.node(strip).frames.last().shown!!
+        val context = appended.context(strip, night.id)
+        assertEquals(listOf("", "night"), context.map { it.prompt })
+        assertEquals(photo.id, context.first().output.id)
+    }
 }

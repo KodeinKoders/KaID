@@ -64,7 +64,7 @@ public enum class Operation {
     /** An image whose frame was made bigger, what is out of it drawn by the model. */
     @SerialName("outpaint") Outpaint,
 
-    /** An image that the user brought (by dropping it on the tree), not made by a model. */
+    /** An image that the user brought from a file, not made by a model: the first frame of a strip that has no parent ([Project.addImportedStrip]). */
     @SerialName("import") Import,
 }
 
@@ -230,7 +230,8 @@ public enum class NodeKind {
 /**
  * A node of a discussion's tree.
  *
- * @property parent The node that this one comes from; null for a root.
+ * @property parent The node that this one comes from; null for a root, and for a strip that starts from an image that the user brought
+ *   ([Operation.Import]).
  * @property origin The image of [parent] that this node starts from: an image of one of its turns for a root's child, the retained version of
  *   its last frame for a strip's child.
  * @property name The name that the user gave; null to show the default one ([displayName]).
@@ -281,6 +282,9 @@ public data class Project(
     /** The roots of the discussions, in their order. */
     val roots: List<Node> get() = nodes.filter { it.isRoot }
 
+    /** The nodes that have no parent, in their order, which the tree shows first: the roots, and the strips that start from a file. */
+    val tops: List<Node> get() = nodes.filter { it.parent == null }
+
     public operator fun get(id: NodeId): Node? = nodes.firstOrNull { it.id == id }
 
     public fun node(id: NodeId): Node = get(id) ?: throw NoSuchElementException("No node $id")
@@ -314,7 +318,7 @@ public data class Project(
         return result
     }
 
-    /** The root of the discussion that [id] is in. */
+    /** The top of the tree that [id] is in ([tops]): the root of its discussion, or a strip that starts from a file. */
     public fun rootOf(id: NodeId): Node = ancestors(id).lastOrNull() ?: node(id)
 
     /** How deep [id] is in its tree: 0 for a root. */

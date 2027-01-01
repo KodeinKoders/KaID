@@ -74,6 +74,17 @@ public class ProjectStore(public val folder: Path) {
     }
 
     /**
+     * Copies the image [source], which the user brought to start a strip from, into `images/` as KaID keeps images ([normalizeImage]: a PNG or a
+     * JPEG as it is, turned upright when its EXIF says so, another format as a PNG, [convert] making one of what ImageIO does not read).
+     *
+     * @throws NotAnImage when it is not an image that KaID reads.
+     */
+    public fun importImage(source: Path, convert: (ByteArray) -> ByteArray? = { null }): ImportedImage {
+        val (bytes, extension, decoded) = normalizeImage(Files.readAllBytes(source), convert)
+        return ImportedImage(writeImage(bytes, extension), decoded.width, decoded.height)
+    }
+
+    /**
      * Deletes the files of `images/` that [project] does not name: those of the images, versions and nodes that were deleted. A file being
      * written ([writeImage]'s temporary one) is not one of them; one written but not yet named (a call whose image came between the save and this)
      * is kept for a while ([graceMillis]), as the files of [keep] (the references of a prompt being written).

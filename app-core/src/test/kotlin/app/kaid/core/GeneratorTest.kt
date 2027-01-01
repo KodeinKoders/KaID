@@ -255,6 +255,28 @@ class GeneratorTest {
     }
 
     @Test
+    fun aVariationOfAnImageThatTheUserBroughtSendsItAsTheUsers() {
+        val photo = store.importImage(jpegFile(640, 480))
+        val image = Image(ImageId.random(), photo.file, photo.width, photo.height)
+        val (project, strip) = Project().addImportedStrip(image, "photo", Params(aspectRatio = "4:3"))
+        val contents = generator.request(project, Action.Variation(strip, image.id, "at night", Params(aspectRatio = "4:3"))).contents
+        // One message of the user: the photo, as a JPEG, said to be the image to change, then the prompt.
+        assertEquals(listOf("user"), contents.map { it.role })
+        val parts = contents.single().parts
+        assertEquals("image/jpeg", (parts[0] as Part.Blob).mimeType)
+        assertNull((parts[0] as Part.Blob).signature)
+        assertEquals(Generator.CURRENT_IMAGE, (parts[1] as Part.Text).text)
+        assertEquals("at night", (parts.last() as Part.Text).text)
+    }
+
+    private fun jpegFile(width: Int, height: Int): Path {
+        val picture = java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val file = folder.resolve("photo-${width}x$height.jpg")
+        javax.imageio.ImageIO.write(picture, "jpeg", file.toFile())
+        return file
+    }
+
+    @Test
     fun theContextKeepsTheNearestExchangesThatFit() {
         val (project, node) = branch(image(), image(), image(), image())
         val last = project.node(node).frames.last().shown!!

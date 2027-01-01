@@ -81,7 +81,7 @@ internal fun ProjectScreen(ui: ProjectUi, projectName: String, onOpenSettings: (
     val notices by session.notices.collectAsState()
     SideEffect { ui.strings = s }
     LaunchedEffect(project) {
-        if (ui.node == null && !ui.drafting) ui.select(project.roots.firstOrNull()?.id, project) else ui.ensureSelection(project)
+        if (ui.node == null && !ui.drafting) ui.select(project.tops.firstOrNull()?.id, project) else ui.ensureSelection(project)
     }
     val selection = ui.resolve(project)
     // The panel's parameters follow the image shown, when another is (a click, the keys, the first image of a new frame).
@@ -229,7 +229,7 @@ private class WindowNodeActions(private val ui: ProjectUi) : NodeActions {
         ui.confirm = Confirmation(if (n.isRoot) s.deleteDiscussion else s.deleteNode, s.confirmDelete(n.displayName), s.delete) {
             val parent = n.parent
             session.update { it.deleteNode(node) }
-            ui.select(parent ?: session.project.value.roots.firstOrNull()?.id)
+            ui.select(parent ?: session.project.value.tops.firstOrNull()?.id)
         }
     }
 
@@ -258,7 +258,7 @@ private class WindowNodeActions(private val ui: ProjectUi) : NodeActions {
             val parents = nodes.mapNotNull { before[it]?.parent }
             session.update { it.deleteNodes(nodes) }
             val after = session.project.value
-            ui.select(parents.firstOrNull { after[it] != null } ?: after.roots.firstOrNull()?.id)
+            ui.select(parents.firstOrNull { after[it] != null } ?: after.tops.firstOrNull()?.id)
         }
     }
 }
@@ -298,7 +298,7 @@ internal class WindowImageActions(private val ui: ProjectUi) : ImageActions {
             val parent = node.parent
             session.update { it.deleteFrom(node.id, frameIndex) }
             val project = session.project.value
-            if (project[node.id] == null) ui.select(parent ?: project.roots.firstOrNull()?.id) else ui.select(node.id)
+            if (project[node.id] == null) ui.select(parent ?: project.tops.firstOrNull()?.id) else ui.select(node.id)
         }
     }
 

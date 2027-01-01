@@ -234,4 +234,29 @@ class StatesRenderTest {
             render("results-upscale-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
     }
+
+    @Test
+    fun aStripFromAnImageFile() {
+        // A photo of the user's, and a file that is not an image, brought at once: a strip with no parent for the photo, a word for the other.
+        val photo = folder.parent.resolve("Pointe du Raz.jpg")
+        ImageIO.write(picture(Scene.Dusk, 1200, 900), "jpeg", photo.toFile())
+        val notes = folder.parent.resolve("notes.txt").also { Files.writeString(it, "not an image") }
+        val ui = ui()
+        kotlinx.coroutines.runBlocking { ui.importImages(listOf(photo, notes)) }
+        val project = session.project.value
+        val strip = project.tops.last()
+        assertEquals(null, strip.parent)
+        assertEquals(app.kaid.core.Operation.Import, strip.frames.single().operation)
+        assertEquals("Pointe du Raz", strip.displayName)
+        assertEquals(strip.id, ui.node)
+        assertEquals(1200 to 900, strip.frames.single().shown!!.let { it.width to it.height })
+        // The panel takes the image's format and size, and keeps its model.
+        assertEquals("4:3", ui.params.aspectRatio)
+        assertEquals("1K", ui.params.imageSize)
+        assertEquals(French.notImages(listOf("notes.txt")), ui.toast)
+        ui.toast = null
+        for (dark in listOf(true, false)) {
+            render("strip-from-file-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+    }
 }
