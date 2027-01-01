@@ -129,7 +129,12 @@ internal fun Viewer(
                     val empty = project.tops.isEmpty() && !ui.drafting
                     Text(if (empty) strings.noDiscussion else strings.newDiscussion, color = colors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
                     Spacer(Modifier.height(6.dp))
-                    Text(if (empty) strings.noDiscussionHint else strings.newDiscussionHint, color = colors.muted)
+                    Text(
+                        if (empty) strings.noDiscussionHint else strings.newDiscussionHint,
+                        color = colors.muted,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 620.dp).padding(horizontal = 24.dp),
+                    )
                     // Or a strip that starts from an image of the user's, rather than from a prompt.
                     Spacer(Modifier.height(16.dp))
                     val scope = androidx.compose.runtime.rememberCoroutineScope()

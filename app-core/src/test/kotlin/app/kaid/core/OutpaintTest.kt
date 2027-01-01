@@ -86,4 +86,13 @@ class OutpaintTest {
         val exchange = Exchange(Outpainting.historyPrompt(frame.prompt), frame.params.files, image)
         assertTrue(exchange.prompt.startsWith("Extend the picture") && exchange.prompt.endsWith("a beach"))
     }
+
+    @Test
+    fun aFrameBroughtDownToTheBudgetStaysInIt() {
+        // A phone's photo made half as wide again, and a 2K image of Nano Banana 3 in 16:9: rounded, their heights took a row of patches more.
+        for ((width, height) in listOf(4032 to 3024, 2720 to 1530)) {
+            val plan = Outpainting.plan(width, height, width / 2, 0, Anchor.Left)!!
+            assertEquals(plan.width to plan.height, maskSize(plan.width, plan.height), "$width × $height")
+        }
+    }
 }

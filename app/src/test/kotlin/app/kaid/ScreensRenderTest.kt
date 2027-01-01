@@ -250,4 +250,13 @@ class ScreensRenderTest {
         }
     }
 
+    @Test
+    fun anEmptyProject() {
+        // Nothing in it yet: the tree and the stage say how to start, from a prompt or from an image.
+        session.update { app.kaid.core.Project() }
+        val ui = ProjectUi(session)
+        for (dark in listOf(true, false)) {
+            render("project-empty-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        }
+    }
 }

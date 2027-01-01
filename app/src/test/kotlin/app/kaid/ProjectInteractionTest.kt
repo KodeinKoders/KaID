@@ -716,11 +716,12 @@ class ProjectInteractionTest {
         onNodeWithText("high").assertIsNotEnabled()
         onNodeWithText("high").assertIsSelectedChoice()
         assertEquals("minimal", ui.params.thinkingLevel, "The panel's level stays for the variations")
-        // An upscale: its size is chosen in the panel, among those that enlarge the image (1920 × 1080: 2K and 4K).
+        // An upscale: its size is chosen in the panel, among those that enlarge the image enough (1920 × 1080: 4K; 2K would barely enlarge it).
         onNodeWithText(French.upscale).performClick()
         waitForIdle()
-        onNodeWithText(French.runUpscale("2K")).assertExists()
+        onNodeWithText(French.runUpscale("4K")).assertExists()
         onNodeWithText("1K").assertIsNotEnabled()
+        onNodeWithText("2K").assertIsNotEnabled()
         onNodeWithText("8K").assertIsNotEnabled()
         onNodeWithText("4K").performClick()
         waitForIdle()

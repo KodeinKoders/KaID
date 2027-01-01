@@ -126,7 +126,7 @@ internal fun TreePanel(
                 Column(Modifier.padding(16.dp)) {
                     Text(s.noDiscussion, color = colors.text, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(4.dp))
-                    Text(s.noDiscussionHint, color = colors.muted, fontSize = 12.sp)
+                    Text(s.noDiscussionTreeHint, color = colors.muted, fontSize = 12.sp)
                 }
             }
             VerticallyScrollableContainer(scrollState = scroll, modifier = Modifier.fillMaxSize()) {

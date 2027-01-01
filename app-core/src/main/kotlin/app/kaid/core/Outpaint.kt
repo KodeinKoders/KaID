@@ -79,8 +79,11 @@ public object Outpainting {
         // The API takes a base image of 512 pixels at least on each side.
         val smallest = min(w, h) * scale
         if (smallest < 512) scale *= 512 / smallest
-        val canvasWidth = (w * scale).roundToInt()
-        val canvasHeight = (h * scale).roundToInt()
+        // Brought down to the budget, the frame is the size that fits it: its other side rounded up would take a row of patches more (6048 × 3024
+        // gave 2881 × 1441, over the budget, which the API refuses).
+        val toBudget = smallest >= 512 && (fw != w || fh != h)
+        val canvasWidth = if (toBudget) fw else (w * scale).roundToInt()
+        val canvasHeight = if (toBudget) fh else (h * scale).roundToInt()
         val imageWidth = (width * scale).roundToInt().coerceAtMost(canvasWidth)
         val imageHeight = (height * scale).roundToInt().coerceAtMost(canvasHeight)
         val x = ((canvasWidth - imageWidth) * anchor.x).roundToInt()

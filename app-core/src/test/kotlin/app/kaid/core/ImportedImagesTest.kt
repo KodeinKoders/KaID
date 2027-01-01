@@ -28,14 +28,26 @@ class ImportedImagesTest {
 
     private fun encoded(image: BufferedImage, format: String): ByteArray = ByteArrayOutputStream().also { ImageIO.write(image, format, it) }.toByteArray()
 
-    /** [jpeg] with an EXIF whose orientation is [orientation], as a camera writes it right after the start of the file. */
-    private fun withOrientation(jpeg: ByteArray, orientation: Int): ByteArray {
-        val tiff = byteArrayOf(
-            0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // "MM", 42, the first IFD at 8
-            0x00, 0x01, // one entry
-            0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation.toByte(), 0x00, 0x00, // Orientation, a SHORT
-            0x00, 0x00, 0x00, 0x00, // no next IFD
-        )
+    /**
+     * [jpeg] with an EXIF whose orientation is [orientation], as a camera writes it right after the start of the file: big-endian (`MM`), or
+     * little-endian (`II`) as most phones write it.
+     */
+    private fun withOrientation(jpeg: ByteArray, orientation: Int, little: Boolean = false): ByteArray {
+        val tiff = if (little) {
+            byteArrayOf(
+                0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, // "II", 42, the first IFD at 8
+                0x01, 0x00, // one entry
+                0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, orientation.toByte(), 0x00, 0x00, 0x00, // Orientation, a SHORT
+                0x00, 0x00, 0x00, 0x00, // no next IFD
+            )
+        } else {
+            byteArrayOf(
+                0x4D, 0x4D, 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08, // "MM", 42, the first IFD at 8
+                0x00, 0x01, // one entry
+                0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, orientation.toByte(), 0x00, 0x00, // Orientation, a SHORT
+                0x00, 0x00, 0x00, 0x00, // no next IFD
+            )
+        }
         val payload = "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1) + tiff
         val length = payload.size + 2
         val app1 = byteArrayOf(0xFF.toByte(), 0xE1.toByte(), (length shr 8).toByte(), length.toByte()) + payload
@@ -71,6 +83,13 @@ class ImportedImagesTest {
         assertTrue(isRed(upright.getRGB(16, 8)))
         assertTrue(isBlue(upright.getRGB(16, 56)))
         assertEquals(null, jpegOrientation(bytes))
+        // A phone's EXIF, little-endian: turned a quarter counterclockwise (8), the left side, red, is at the bottom.
+        val phone = withOrientation(encoded(picture(), "jpeg"), 8, little = true)
+        assertEquals(8, jpegOrientation(phone))
+        val turned = ImageIO.read(ByteArrayInputStream(normalizeImage(phone) { null }.first))
+        assertEquals(32 to 64, turned.width to turned.height)
+        assertTrue(isBlue(turned.getRGB(16, 8)))
+        assertTrue(isRed(turned.getRGB(16, 56)))
     }
 
     @Test

@@ -258,5 +258,21 @@ class StatesRenderTest {
         for (dark in listOf(true, false)) {
             render("strip-from-file-${if (dark) "dark" else "light"}", 1440, 920, dark) { ProjectScreen(ui, "Phares de Bretagne", {}) }
         }
+        // Its Infos: its file rather than a model, no cost.
+        ui.tab = app.kaid.project.SideTab.Info
+        render("strip-from-file-infos-light", 1440, 920, false) { ProjectScreen(ui, "Phares de Bretagne", {}) }
+        ui.tab = app.kaid.project.SideTab.Params
+        // A tool on it, through the server: an extended frame, which puts the photo's own pixels back over the model's, follows it in its strip.
+        val source = strip.frames.single().shown!!
+        val plan = app.kaid.core.Outpainting.plan(source.width, source.height, source.width / 2, 0, app.kaid.core.Anchor.Left)!!
+        val composition = app.kaid.core.Outpainting.compose(Files.readAllBytes(sample.store.image(source.file)), plan)
+        handler = { answer(it, 200, image(picture(Scene.Dusk, plan.width, plan.height)) + done) }
+        val action = Action.Outpaint(strip.id, source.id, "", Params(model = app.kaid.core.ImageModels.nanoBanana3.id), plan, composition)
+        val target = session.start(action, 1)!!
+        waitFor { session.calls.value.isEmpty() }
+        assertEquals(strip.id, target.node)
+        val extended = session.project.value.node(strip.id).frames
+        assertEquals(listOf(app.kaid.core.Operation.Import, app.kaid.core.Operation.Outpaint), extended.map { it.operation })
+        assertEquals(plan.width to plan.height, extended.last().shown!!.let { it.width to it.height })
     }
 }

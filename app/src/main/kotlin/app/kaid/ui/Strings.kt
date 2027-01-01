@@ -45,6 +45,7 @@ internal interface Strings {
     fun fromImage(number: Int): String
     val noDiscussion: String
     val noDiscussionHint: String
+    val noDiscussionTreeHint: String
     fun operation(operation: Operation): String
     val stripFromImage: String
     val stripFromImageButton: String
@@ -514,7 +515,8 @@ internal object French : Strings {
     override fun strips(count: Int) = plural(count, "bande", "bandes", true)
     override fun fromImage(number: Int) = "↳ image $number"
     override val noDiscussion = "Aucune discussion"
-    override val noDiscussionHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous. Pour partir d'une image à toi, ouvre-la dans une nouvelle bande."
+    override val noDiscussionHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous."
+    override val noDiscussionTreeHint = "Crée une discussion avec le bouton +, ou écris un prompt ci-dessous. Le bouton de l'image part d'une image à toi, dans une nouvelle bande."
     override val stripFromImage = "Nouvelle bande depuis une image…"
     override val stripFromImageButton = "Partir d'une image…"
     override val chooseImages = "Choisis les images des nouvelles bandes"
@@ -1022,7 +1024,8 @@ internal object English : Strings {
     override fun strips(count: Int) = plural(count, "strip", "strips", false)
     override fun fromImage(number: Int) = "↳ image $number"
     override val noDiscussion = "No discussion"
-    override val noDiscussionHint = "Start a discussion with the + button, or write a prompt below. To start from an image of yours, open it in a new strip."
+    override val noDiscussionHint = "Start a discussion with the + button, or write a prompt below."
+    override val noDiscussionTreeHint = "Start a discussion with the + button, or write a prompt below. The picture button starts a new strip from an image of yours."
     override val stripFromImage = "New strip from an image…"
     override val stripFromImageButton = "Start from an image…"
     override val chooseImages = "Choose the images of the new strips"

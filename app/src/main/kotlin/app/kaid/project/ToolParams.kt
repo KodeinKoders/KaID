@@ -31,17 +31,23 @@ internal data class ToolParams(
 internal val UpscaleSides = linkedMapOf("2K" to 2048, "4K" to 4096, "8K" to 8192)
 
 /**
- * The sizes that an upscale cannot make from an image whose longer side is [longer]: 1K, those that do not enlarge it, and 8K from under 2K, which
- * would invent too much (the API refuses it: the deviations' file says why).
+ * How much a target must enlarge an image to be offered: a model's image is enlarged one and a half times at least (a 2K of 2720 pixels to 4K),
+ * a photo that the user brought, of 4032 pixels, would be paid for 4K and barely enlarged.
+ */
+private const val UPSCALE_ENLARGES = 1.25
+
+/**
+ * The sizes that an upscale cannot make from an image whose longer side is [longer]: 1K, those that do not enlarge it enough
+ * ([UPSCALE_ENLARGES]), and 8K from under 2K, which would invent too much (the API refuses it: the deviations' file says why).
  */
 internal fun upscaleDisabled(longer: Int): Set<String> = buildSet {
     add("1K")
     if (longer < 2048) add("8K")
-    UpscaleSides.forEach { (size, side) -> if (side <= longer) add(size) }
+    UpscaleSides.forEach { (size, side) -> if (side < longer * UPSCALE_ENLARGES) add(size) }
 }
 
-/** The size that an upscale makes from an image whose longer side is [longer], unless another is chosen: the first that enlarges it. */
-internal fun upscaleDefault(longer: Int): String = UpscaleSides.entries.firstOrNull { it.value > longer }?.key ?: "4K"
+/** The size that an upscale makes from an image whose longer side is [longer], unless another is chosen: the first that enlarges it enough. */
+internal fun upscaleDefault(longer: Int): String = UpscaleSides.entries.firstOrNull { it.value >= longer * UPSCALE_ENLARGES }?.key ?: "4K"
 
 /**
  * The format of an image of [width] × [height], which a mask edit, the layers, the objects keep: a format of the models that it is of; else the

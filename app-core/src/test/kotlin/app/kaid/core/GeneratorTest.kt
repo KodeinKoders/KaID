@@ -269,6 +269,38 @@ class GeneratorTest {
         assertEquals("at night", (parts.last() as Part.Text).text)
     }
 
+    @Test
+    fun everyToolTakesAnImageThatTheUserBroughtOfAnySize() {
+        // A photo off the API's grid, under the 2K budget, and a phone's, over it.
+        for ((width, height) in listOf(1000 to 667, 4032 to 3024)) {
+            val photo = store.importImage(jpegFile(width, height))
+            val image = Image(ImageId.random(), photo.file, photo.width, photo.height)
+            val (project, strip) = Project().addImportedStrip(image, "photo", Params())
+            val nb3 = Params(model = ImageModels.nanoBanana3.id)
+            fun sent(action: Action) = generator.request(project, action).contents.single().parts.first() as Part.Blob
+
+            // The mask edit sends the image as it is when it is in the budget; the editor makes it smaller otherwise (maskSize), the mask too.
+            val (mw, mh) = maskSize(width, height)
+            assertEquals(width <= 2048 && height <= 2048, mw == width && mh == height)
+            val mask = Formats.fullMask(mw, mh)
+            val base = if (mw != width) Formats.canvas(mw, mh) else null
+            val edited = sent(Action.MaskEdit(strip, image.id, "a hat", nb3, mask, base))
+            assertEquals(if (base == null) "image/jpeg" else "image/png", edited.mimeType)
+            assertEquals("image/jpeg", sent(Action.Layers(strip, image.id, "", nb3)).mimeType)
+            assertEquals("image/jpeg", sent(Action.Segmentation(strip, image.id, "", nb3)).mimeType)
+            val upscale = generator.request(project, Action.Upscale(strip, image.id, nb3.copy(imageSize = "4K")))
+            assertEquals("UPSCALE", upscale.task)
+            assertEquals("image/jpeg", (upscale.contents.single().parts.single() as Part.Blob).mimeType)
+
+            // The extended frame is drawn at the API's budget at most, the photo brought down with it.
+            val plan = Outpainting.plan(width, height, width / 2, 0, Anchor.Left)!!
+            assertTrue(plan.width <= 2048 * 2 && maskSize(plan.width, plan.height) == (plan.width to plan.height))
+            val composition = Outpainting.compose(Files.readAllBytes(store.image(photo.file)), plan)
+            val outpaint = generator.request(project, Action.Outpaint(strip, image.id, "", nb3, plan, composition))
+            assertEquals(Formats.sizeOf(plan.width, plan.height), outpaint.imageSize)
+        }
+    }
+
     private fun jpegFile(width: Int, height: Int): Path {
         val picture = java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB)
         val file = folder.resolve("photo-${width}x$height.jpg")
